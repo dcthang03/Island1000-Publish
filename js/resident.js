@@ -40,6 +40,7 @@ const residentPanel=(()=>{
   document.body.classList.add('reading')
   sheet.reset()
   state('opening')
+  if(current.tab==='wall')islandAudio.effect('wall-open')
   renderResident(current.e,current.tab)
   slide(true,()=>state('open'))
  }
@@ -63,6 +64,7 @@ const residentPanel=(()=>{
  function show(e,tab){
   if(current?.e===e&&target?.e===e){
    if(current.tab!==tab){
+    if(tab==='wall')islandAudio.effect('wall-open')
     current.tab=tab
     renderResident(e,tab)
    }

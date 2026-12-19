@@ -81,7 +81,7 @@ function swapIsland(list,notes){
  const before=[entries,stories]
  entries=list;stories=notes
  if(!save()){[entries,stories]=before;return}
- jobs.clear();state=contextFor(entries)
+ islandAudio.work(false,false);state=contextFor(entries)
  $('#work').hidden=true;$('#library').hidden=true
  select(null);syncBubbles();time='sun';timeDisplay();villageView();update()
 }

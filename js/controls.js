@@ -2,7 +2,7 @@ function mapControls(){
  $('#visit').onclick=visit;$('#return').onclick=leave
  $('#hideLibrary').onclick=()=>$('#library').hidden=true
  $('#close').onclick=()=>select(null)
- for(const b of $$('#places button,#zoom button'))b.addEventListener('click',stopCameraSlide)
+ for(const b of $$('#places button,#zoom button:not(#audio)'))b.addEventListener('click',stopCameraSlide)
  $('#fit').onclick=fullView;$('#village').onclick=villageView
  $('#port').onclick=()=>{camera.pos=[-370,55];camera.scale=Math.min(innerWidth/239,innerHeight/174);invalidate()}
  $('#plus').onclick=()=>zoomBy(1.38);$('#minus').onclick=()=>zoomBy(1/1.38)

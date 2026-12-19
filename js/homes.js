@@ -96,7 +96,6 @@ const onlineHome=(()=>{
     const signature=JSON.stringify(spec)
     subject.chosenName=name
     if(subject.signature!==signature){subject.requestKey=crypto.randomUUID();subject.signature=signature}
-    soundStart()
     id=await islandData.build({...spec,request_id:subject.requestKey})
    }
    if(me()?.user_id!==who.user_id)return

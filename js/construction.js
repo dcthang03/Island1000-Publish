@@ -1,34 +1,3 @@
-let audioCtx,muted=false
-const jobs=new Map()
-function soundStart(){
- if(!window.AudioContext)return
- audioCtx??=new AudioContext()
- if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})
-}
-function tone(hz,duration,gain=.05,type='sine',delay=0){
- if(!audioCtx||muted)return
- const now=audioCtx.currentTime+delay
- const node=audioCtx.createOscillator(),volume=audioCtx.createGain()
- node.frequency.value=hz;node.type=type
- volume.gain.setValueAtTime(.0001,now)
- volume.gain.linearRampToValueAtTime(gain,now+.012)
- volume.gain.exponentialRampToValueAtTime(.0001,now+duration)
- node.connect(volume);volume.connect(audioCtx.destination)
- node.start(now);node.stop(now+duration+.02)
-}
-function siteSounds(t,e){
- if(t<7)return
- const beat=Math.floor(t*2.6)
- if(jobs.get(e)===beat)return
- jobs.set(e,beat)
- if(t<13){
-  if(beat%6<3){
-   tone(151,.16,.07,'triangle');tone(970,.05,.028,'square')
-  }else{
-   for(let j=0;j<9;j++)tone(170+Math.random()*88,.07,.009,'sawtooth',j*.026)
-  }
- }else if(beat===34)[523,659,784,1046].forEach((h,i)=>tone(h,.84,.06,'sine',i*.155))
-}
 const workAge=e=>(Date.now()-e.residence.startedAt)/1000
 function workPanel(e){
  $('#work').hidden=false
@@ -40,15 +9,15 @@ function progressWork(){
   const t=workAge(e)
   if(t>=15){
    e.residence.constructionStatus='completed'
-   jobs.delete(e)
    done=true
    continue
   }
-  open=true;siteSounds(t,e)
+  open=true
   $('#work').hidden=false
   $('#progress').value=clamp(t/15)
   $('#work span').textContent=(t<3?'Dọn mặt bằng':t<7?'Mở đường và làm móng':t<13?'Dựng nhà':'Hoàn thiện vườn')+' · '+Math.ceil(15-t)+' s'
  }
+ islandAudio.work(open,done)
  if(done){save();update();syncBubbles();notice('Đã xây xong nhà')}
  if(!open)$('#work').hidden=true
 }

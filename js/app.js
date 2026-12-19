@@ -43,7 +43,7 @@ function save(){
 }
 const toolbar='<div id="places" class="glass bar">'+button('fit','Toàn đảo','<span>Toàn đảo</span>')+button('village','Về làng','<span>Về làng</span>','home')+button('port','Thương cảng','<span>Thương cảng</span>','anchor')+'</div>'+
  '<div class="glass bar build">'+button('build','Chọn mẫu và đặt nhà','Xây nhà','plus')+'</div>'+
- '<div id="zoom" class="glass bar">'+button('archive','Dữ liệu đảo','','layers')+button('audio','Âm thanh xây dựng','','sound')+button('minus','Thu nhỏ')+button('plus','Phóng to')+'</div>'
+ '<div id="zoom" class="glass bar">'+button('archive','Dữ liệu đảo','','layers')+button('audio','Cài đặt âm thanh','','sound')+button('minus','Thu nhỏ')+button('plus','Phóng to')+'</div>'
 $('#tools').innerHTML=toolbar+
  '<aside id="library" class="card glass" hidden><div class="title"><h2>Chọn kiểu nhà</h2>'+button('hideLibrary','Đóng','','close')+'</div><div class="filters"></div><div class="models"></div></aside>'+
  '<div class="glass card" id="detail" hidden><div class="title"><small></small>'+button('close','Bỏ chọn')+'</div><h2>Đất đã sở hữu</h2><p></p><div class="row">'+button('rebuild','Dựng lại căn nhà đã dỡ','Dựng lại','home')+'</div></div>'+
@@ -127,12 +127,14 @@ function hit(pt){
   if(harbour.contains(pt)){harbour.arrive();return}
  }
  const e=pickHouse(pt)
+ if(e&&completed(e))islandAudio.effect('house-click')
+ else if(e||polyDist(worldAt(pt),shoreLine)<0&&polyDist(worldAt(pt),lake)>0)islandAudio.effect('land-click')
  select(e===selected?null:e)
 }
 function controls(){
  mapControls();journalControls();roomControls()
  for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
- $('#audio').onclick=()=>{muted=!muted;$('#audio').innerHTML=icon(muted?'quiet':'sound');if(!muted)soundStart()}
+ islandAudio.bind()
  bindBlueprint()
  $('#build').onclick=()=>{select(null);openLibrary()}
  if(shared){onlineHome.bind();community.bind();thoughts.bind();harbour.bind();return}
@@ -148,7 +150,7 @@ function controls(){
  $('#rebuild').onclick=()=>{
   const e=selected
   e.residence.constructionStatus='building';e.residence.startedAt=Date.now()
-  soundStart();select(null);save();state=contextFor(entries);update();workPanel(e)
+  select(null);save();state=contextFor(entries);update();workPanel(e)
  }
 }
 async function boot(){

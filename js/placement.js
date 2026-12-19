@@ -77,6 +77,7 @@ function cancelDraft(){
 }
 function rotateDraft(i){
  if(!draft)return
+ if(i!==draft.dir)islandAudio.effect('house-rotate')
  draft.dir=i;draft.manual=true;magnet.clear()
  moveDraft([...draft.parcel.center],true,true)
 }
@@ -112,6 +113,7 @@ function moveDraft(raw,instant=false,fixed=false){
  else autoTimer=setTimeout(finish,125)
 }
 function pin(raw){
+ islandAudio.effect('land-click')
  draft.locked=true
  moveDraft(raw,true)
 }
@@ -123,7 +125,6 @@ function accept(){
  let e
  try{e=confirmSite(draft,state)}catch(error){notice(error.message);return}
  commitImport(e)
- soundStart()
  cancelDraft()
  entries.push(e)
  state=contextFor(entries)

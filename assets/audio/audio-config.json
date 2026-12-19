@@ -1,0 +1,15 @@
+{
+  "master": 1,
+  "music": 0.35,
+  "ambient": 0.45,
+  "sfx": 0.7,
+  "welcome": true,
+  "mute": false,
+  "welcomeVolume": 0.6,
+  "welcomeFadeIn": 0.5,
+  "welcomeFadeOut": 2,
+  "musicFade": 2.5,
+  "breakMin": 30,
+  "breakMax": 60,
+  "ambientSources": 3
+}

@@ -143,6 +143,7 @@ function postItem(feed,e,msg,wall){
    msg[key]=b.getAttribute('aria-pressed')!=='true'
    if(key==='starred')delete msg.liked
    reflect();renderStats(wall);save()
+   if(msg[key])islandAudio.effect(b.className)
   }
   reflect()
  }
@@ -180,6 +181,7 @@ function postItem(feed,e,msg,wall){
   input.value=''
   element(replies,'p',text)
   reflect();save()
+  islandAudio.effect('comment')
   form.scrollIntoView({block:'nearest'})
  }
 }

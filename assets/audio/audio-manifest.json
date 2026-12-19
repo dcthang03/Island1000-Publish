@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "tracks": {
+    "ambient/birds": [
+      {
+        "file": "ambient/birds/birds.mp3",
+        "hash": "628f70f17defe439a3f1"
+      }
+    ],
+    "ambient/harbor": [
+      {
+        "file": "ambient/harbor/harbor.mp3",
+        "hash": "6b19b89f39be4e5b68c9"
+      }
+    ],
+    "ambient/night": [
+      {
+        "file": "ambient/night/night.mp3",
+        "hash": "34fc80f85fa3bf659b44"
+      }
+    ],
+    "ambient/ocean": [
+      {
+        "file": "ambient/ocean/ocean.mp3",
+        "hash": "109c6afd0e6420e33acd"
+      }
+    ],
+    "ambient/village": [
+      {
+        "file": "ambient/village/village.mp3",
+        "hash": "18967ded0e994bdc2547"
+      }
+    ],
+    "ambient/wind": [
+      {
+        "file": "ambient/wind/wind.mp3",
+        "hash": "97420b55ba8711ab5378"
+      }
+    ],
+    "sfx/comment": [
+      {
+        "file": "sfx/comment.mp3",
+        "hash": "13be888220a994534b64"
+      }
+    ],
+    "sfx/construction-complete": [
+      {
+        "file": "sfx/construction-complete.mp3",
+        "hash": "e9cc932f7d5a29f71688"
+      }
+    ],
+    "sfx/construction": [
+      {
+        "file": "sfx/construction.mp3",
+        "hash": "9d15df8590a826099fb6"
+      }
+    ],
+    "sfx/house-click": [
+      {
+        "file": "sfx/house-click.mp3",
+        "hash": "e7e15ace5db0d04f9edf"
+      }
+    ],
+    "sfx/house-rotate": [
+      {
+        "file": "sfx/house-rotate.mp3",
+        "hash": "b6cad174e18ee26e5df2"
+      }
+    ],
+    "sfx/land-click": [
+      {
+        "file": "sfx/land-click.mp3",
+        "hash": "8672f10cd84bc5cb27fb"
+      }
+    ],
+    "sfx/shell": [
+      {
+        "file": "sfx/shell.mp3",
+        "hash": "ace8fbef7dea1c0366db"
+      }
+    ],
+    "sfx/star": [
+      {
+        "file": "sfx/star.mp3",
+        "hash": "6797f0057b74843cff77"
+      }
+    ],
+    "sfx/ui-click": [
+      {
+        "file": "sfx/ui-click.mp3",
+        "hash": "10c119aee55cd6da480d"
+      }
+    ],
+    "sfx/wall-open": [
+      {
+        "file": "sfx/wall-open.mp3",
+        "hash": "a8e4cb0c19a51747909e"
+      }
+    ],
+    "welcome": [
+      {
+        "file": "welcome/welcome.mp3",
+        "hash": "78bf21ac147c425fdda6"
+      }
+    ]
+  }
+}

@@ -62,10 +62,17 @@ const community=(()=>{
   const start=epoch,signature=JSON.stringify([cmd,id,content,qty])
   if(btn.signature!==signature){btn.signature=signature;btn.key=crypto.randomUUID()}
   btn.disabled=true
+  const sending=cmd==='comment'&&active(wall)?wall:null
+  if(sending)sending.sending.add(id)
   try{
    await islandData.send(cmd,id,content,qty,btn.key)
    if(start!==epoch)return false
    btn.key=null;btn.signature=null
+   if(cmd==='star'||cmd==='gift')islandAudio.effect(cmd==='gift'?'shell':'star')
+   if(cmd==='comment'){
+    islandAudio.effect('comment')
+    sending?.counts.delete(id)
+   }
    if(['publish','edit','delete'].includes(cmd))thoughts.change(null)
    if(active(wall))load(wall)
    return true
@@ -75,7 +82,7 @@ const community=(()=>{
     else notice(feedback(e))
    }
    return false
-  }finally{btn.disabled=false}
+  }finally{sending?.sending.delete(id);btn.disabled=false}
  }
  async function publish(e,text){
   if(!livesHere(e))return
@@ -233,6 +240,9 @@ const community=(()=>{
     rows.push(...data.items.slice(0,16));hasMore=data.items.length>16
    }while(hasMore&&rows.length<w.limit)
    for(const child of [...feed.children])if(child.tagName!=='ARTICLE')child.remove()
+   // Only increases on already visible posts count as incoming comments.
+   if(rows.some(r=>w.counts.get(r.id)<r.comments&&!w.sending.has(r.id)))islandAudio.effect('comment')
+   w.counts=new Map(rows.map(r=>[r.id,r.comments]))
    const ids=new Set(rows.map(r=>r.id))
    for(const [id,el] of w.nodes)if(!ids.has(id)){el.remove();w.nodes.delete(id)}
    if(!rows.length){
@@ -260,7 +270,7 @@ const community=(()=>{
   }
  }
  function show(e,feed){
-  wall={e,feed,epoch,pass:0,limit:16,nodes:new Map()}
+  wall={e,feed,epoch,pass:0,limit:16,nodes:new Map(),counts:new Map(),sending:new Set()}
   load(wall)
  }
  function bind(){

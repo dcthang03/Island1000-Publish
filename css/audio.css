@@ -1,0 +1,18 @@
+#soundPanel{width:min(342px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 36px);padding:16px 23px 18px;overflow:auto;background:rgba(249,252,249,.92);border-radius:23px}
+#soundPanel::backdrop{background:rgba(21,49,53,.16)}
+#soundPanel .title{display:flex;align-items:center;justify-content:space-between;margin:0 -8px 14px 0}
+#soundPanel h2{margin:0;font:600 22px var(--serif)}
+#soundPanel label{font-size:14px;cursor:pointer}
+#soundPanel .volume{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1px 8px;margin:0 0 8px}
+#soundPanel output{font-size:13px;font-variant-numeric:tabular-nums;color:var(--deep);font-weight:600}
+#soundPanel input{margin:0;appearance:none;-webkit-appearance:none;cursor:pointer;accent-color:var(--deep)}
+#soundPanel input[type=range]{grid-column:1/-1;width:100%;height:32px;border-radius:6px;background:linear-gradient(to right,var(--deep) var(--fill),#d5e2df var(--fill)) center/100% 5px no-repeat;touch-action:pan-y}
+#soundPanel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:white;border:2px solid var(--deep);box-shadow:0 2px 6px var(--shade)}
+#soundPanel input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:white;border:2px solid var(--deep);box-shadow:0 2px 6px var(--shade)}
+#soundPanel .soundSwitches{border-top:1px solid var(--divider);margin-top:6px;padding-top:7px}
+#soundPanel .soundSwitches label{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#soundPanel input[type=checkbox]{width:42px;height:24px;background:#adbfbe;border-radius:14px;padding:3px}
+#soundPanel input[type=checkbox]:checked{background:var(--deep)}
+#soundPanel input[type=checkbox]::after{content:'';display:block;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 2px 4px var(--shade)}
+#soundPanel input:checked::after{transform:translateX(18px)}
+@media(prefers-reduced-motion:no-preference){#soundPanel input[type=checkbox]::after{transition:transform .18s var(--enter)}}
