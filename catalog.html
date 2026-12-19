@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thư viện kiến trúc · Diary Island</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/island.css">
+<link rel="stylesheet" href="css/catalog.css">
+<script defer src="data/models.js"></script>
+<script defer src="data/trees.js"></script>
+<script defer src="data/wilderness.js"></script>
+<script defer src="js/habitat.js"></script>
+<script defer src="js/geometry.js"></script>
+<script defer src="js/parcels.js"></script>
+<script defer src="js/common.js"></script>
+<script defer src="js/textures.js"></script>
+<script defer src="js/props.js"></script>
+<script defer src="js/shell.js"></script>
+<script defer src="js/patio.js"></script>
+<script defer src="js/catalog.js"></script>
+</head><body class="catalog">
+<header></header>
+<main id="collection">
+<aside class="glass" id="tools"></aside>
+<section id="display">
+<div id="caption"><small id="code"></small><h2 id="title"></h2><p id="lot"></p></div>
+<canvas id="view" aria-label="Mẫu kiến trúc đang chọn"></canvas>
+<div class="glass" id="variants"></div>
+</section>
+<aside class="glass" id="inspector">
+<div id="compass"></div>
+<div id="links">
+<small id="origin"></small>
+<a id="source" download></a>
+<div><a id="nightFile" download>Đèn đêm</a><a id="json" download>JSON</a><button id="copy">Sao chép</button></div>
+<a id="place" class="primary">Đặt trên đảo</a>
+</div>
+</aside>
+</main>
+<div id="busy">Đang mở thư viện…</div><div id="toast" hidden role="status"></div>
+</body></html>
