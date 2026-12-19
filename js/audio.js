@@ -28,9 +28,10 @@ const islandAudio=(()=>{
  async function json(name){
   if(base.protocol==='file:')return null
   try{
-   const url=new URL(name+'.json',base)
-   url.searchParams.set('v',revision)
-   const r=await fetch(url,{cache:'no-store'})
+   const url=new URL(assetUrl('assets/audio/'+name+'.json'),document.baseURI)
+   const versioned=url.searchParams.has('v')
+   if(!versioned)url.searchParams.set('v',revision)
+   const r=await fetch(url,{cache:versioned?'default':'no-store'})
    if(r.ok)return await r.json()
   }catch{}
   return null

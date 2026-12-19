@@ -2,7 +2,7 @@ let draft=null,token=0,autoTimer,shiftDown=false
 const magnet=new Magnet()
 function blueprintUI(){
  return '<section id="blueprint" class="glass card" hidden><div class="title"><small>ĐẶT NHÀ</small>'+button('cancel','Hủy · Esc','Hủy','close')+'</div>'+
- '<div class="which">'+sizeTabs()+'<strong id="stock"></strong></div><h2 id="model"></h2><div id="area"></div>'+
+ '<div class="which">'+(shared?'':sizeTabs())+'<strong id="stock"></strong></div><h2 id="model"></h2><div id="area"></div>'+
  '<div class="wheel">'+compass()+'</div><div class="row">'+button('snap','Bật hoặc tắt hút cạnh','Hút cạnh','pin')+
  button('suggest','Tự đề xuất hướng','Gợi ý','compass')+'</div><p id="condition" role="status"></p><button class="primary" id="accept">Xác nhận xây</button></section>'
 }
@@ -43,6 +43,7 @@ function draftLabel(){
 function changeModel(size){
  const d=draft
  size=modelKey(size)
+ if(shared&&!onlineHome.canBuild(size))return
  if(pendingImport&&pendingImport.code!==size)pendingImport=null
  d.size=size
  magnet.clear()

@@ -1,4 +1,42 @@
 'use strict'
+// Keep model IDs and texture cache keys independent of network URLs.
+const assetGroups=new Map()
+function assetPath(input){
+ if(!globalThis.diaryManifest||typeof input!=='string'||/^(?:[a-z][\w+.-]*:|\/|#|\?)/i.test(input))return ''
+ try{return decodeURIComponent(input.split(/[?#]/,1)[0].replace(/^\.\//,''))}catch{return ''}
+}
+function assetUrl(input){
+ const key=assetPath(input),hash=key&&diaryManifest.files[key]
+ if(!/^[a-f0-9]{16,20}$/.test(hash))return input
+ const [,path,query='',fragment='']=/^([^?#]*)(?:\?([^#]*))?(#.*)?$/.exec(input)
+ const params=query.split('&').filter(p=>p&&p.split('=')[0]!=='v')
+ params.push('v='+hash)
+ return path+'?'+params.join('&')+fragment
+}
+async function resolveAsset(input){
+ const key=assetPath(input)
+ if(!key)return input
+ const folder=key.slice(0,key.lastIndexOf('/')+1),manifest=diaryManifest.groups[folder]
+ if(manifest&&!Object.hasOwn(diaryManifest.files,key)){
+  if(!assetGroups.has(folder)){
+   const loading=fetch(manifest,{signal:AbortSignal.timeout(8000)}).then(async response=>{
+    if(!response.ok)throw Error()
+    const rows=await response.json()
+    for(const [file,id] of Object.entries(rows))diaryManifest.files[folder+file]=id
+   }).catch(()=>assetGroups.delete(folder))
+   assetGroups.set(folder,loading)
+  }
+  await assetGroups.get(folder)
+ }
+ return assetUrl(input)
+}
+
+// A dialog can close before its write settles.
+let diaryWrites=0
+async function trackWrite(task,...args){
+ ++diaryWrites
+ try{return await task(...args)}finally{--diaryWrites}
+}
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s))
 const preview=document.body.classList.contains('compass-preview')
 const comparison=document.body.classList.contains('comparison')
@@ -42,6 +80,7 @@ function fail(e){
 }
 function stageReady(){
  $('#busy').hidden=true
+ window.restoreDiaryView?.()
  if(!window.firstPaintMS)window.firstPaintMS=performance.now()
 }
 function contour(ctx,poly,close=true){

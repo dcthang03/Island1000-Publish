@@ -29,7 +29,7 @@ class TextureManager{
     rec.ready=true;ok(rec.img);this.trim()
    }
    rec.img.onerror=()=>{rec.promise=null;no(Error('Không đọc được '+path))}
-   rec.img.src=path
+   resolveAsset(path).then(url=>{rec.img.src=url},no)
   })
   return rec.promise
  }

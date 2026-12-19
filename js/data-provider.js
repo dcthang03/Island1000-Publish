@@ -7,7 +7,8 @@ const islandData=(()=>{
  const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
  const tableFields='id,island_id,house_model_id,house_number,house_name,position_x,position_y,rotation_index,metadata,is_demo,version,created_at'
  const pageSize=250
- let api,island,library,expires=0
+ let api,island
+ const library=new Map()
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  async function read(make){
   for(let attempt=0;attempt<3;attempt++){
@@ -35,7 +36,7 @@ const islandData=(()=>{
     !/^sb_publishable_[\w-]+$/.test(diaryCloud.publishableKey))throw Error('configuration')
   if(!window.supabase)await new Promise((ok,no)=>{
    const script=document.createElement('script')
-   script.src='vendor/supabase-2.120.1.js'
+   script.src=assetUrl('vendor/supabase-2.120.1.js')
    script.onload=ok;script.onerror=no
    document.head.append(script)
   })
@@ -45,27 +46,30 @@ const islandData=(()=>{
    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
   })
  }
- async function catalog(){
-  if(library&&expires>Date.now())return library
-  const rows=await pages(()=>api.from('house_models')
-   .select('id,model_code,name,asset_key,rotation_count,category,version').eq('is_active',true))
-  const next=new Map()
-  for(const row of rows){
-   const m=models[row.model_code]
-   if(!Object.hasOwn(models,row.model_code)||m.size!==row.category||row.asset_key!==m.modelId||
-      row.rotation_count!==16||!uuid.test(row.id))throw Error('catalog')
-   next.set(row.id,row)
+ async function catalog(houses){
+  // Rendering needs only models actually present on this map. The private
+  // collection comes from its own RPC and never enumerates house_models.
+  const ids=[...new Set(houses.map(h=>h.house_model_id))]
+  if(ids.some(id=>!uuid.test(id)))throw Error('catalog')
+  const missing=ids.filter(id=>!(library.get(id)?.expires>Date.now()))
+  for(let i=0;i<missing.length;i+=40){
+   const batch=missing.slice(i,i+40)
+   const rows=await read(()=>api.from('house_models')
+    .select('id,model_code,name,asset_key,rotation_count,category,version').eq('is_active',true).in('id',batch))
+   for(const row of rows){
+    const m=models[row.model_code]
+    if(!Object.hasOwn(models,row.model_code)||m.size!==row.category||row.asset_key!==m.modelId||
+       row.rotation_count!==16||!uuid.test(row.id))throw Error('catalog')
+    library.set(row.id,{...row,expires:Date.now()+300000})
+   }
+   if(batch.some(id=>!rows.some(row=>row.id===id)))throw Error('catalog')
   }
-  if(!next.size)throw Error('catalog')
-  library=next;expires=Date.now()+300000
   return library
  }
  async function open(){
   await connect()
-  const [info]=await Promise.all([
-   read(()=>api.from('islands').select('id,name,slug,map_key,map_version,world_config')
-    .eq('slug','diary-island').eq('status','active').eq('visibility','public').single()),catalog()
-  ])
+  const info=await read(()=>api.from('islands').select('id,name,slug,map_key,map_version,world_config')
+   .eq('slug','diary-island').eq('status','active').eq('visibility','public').single())
   const cfg=info.world_config
   if(!uuid.test(info.id)||info.map_key!=='wilderness'||info.map_version!==13||
     cfg.unit!=='m'||cfg.wild_seed!==wildSeed||cfg.rotation_step!==22.5||
@@ -79,8 +83,7 @@ const islandData=(()=>{
  }
  async function homes(ids){
   const rows=ids?await read(()=>scope().in('id',ids)):await pages(scope)
-  if(rows.some(row=>!library.has(row.house_model_id)))expires=0
-  const catalogRows=await catalog()
+  const catalogRows=await catalog(rows)
   return rows.map(row=>{
    const model=catalogRows.get(row.house_model_id)
    if(row.island_id!==island.id||!model||!uuid.test(row.id)||
@@ -90,6 +93,13 @@ const islandData=(()=>{
      !Number.isSafeInteger(row.version)||row.version<1)throw Error('house')
    return {...row,model}
   })
+ }
+ async function choices(member){
+  const data=await read(()=>api.rpc('my_house_choices',{p_island:island.id}))
+  const codes=data?.models
+  if(data?.membership_id!==member||typeof data.owned!=='boolean'||!Array.isArray(codes)||
+     codes.length>12||new Set(codes).size!==codes.length||codes.some(code=>typeof code!=='string'||!Object.hasOwn(models,code)))throw Error('choices')
+  return data
  }
  function community(view,target=null,cursor=null){
   return read(()=>api.rpc('community_read',{p_island:island.id,p_view:view,p_target:target,
@@ -182,6 +192,6 @@ const islandData=(()=>{
    if(channel)api.removeChannel(channel)
   }
  }
- return {enabled,open,homes,community,send,build,watch,get client(){return api},
-  availableModels:()=>[...library.values()].sort((a,b)=>a.model_code.localeCompare(b.model_code))}
+ return {enabled,open,homes,community,send:(...args)=>trackWrite(send,...args),
+  build:spec=>trackWrite(build,spec),choices:member=>trackWrite(choices,member),watch,get client(){return api}}
 })()

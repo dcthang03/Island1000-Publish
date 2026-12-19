@@ -1,7 +1,7 @@
 'use strict'
 // One SDK client for Auth, PostgREST and the map. Keep credentials in the SDK.
 const identity=(()=>{
- let api,listener,subscription,userId=null,version=0,record=null,phase='visitor',refreshAt,readVersion=0
+ let api,listener,subscription,userId=null,version=0,record=null,phase='loading',refreshAt,readVersion=0
  const current=()=>({phase,record})
  function clear(next='visitor'){
   ++version;userId=null;record=null
@@ -36,15 +36,25 @@ const identity=(()=>{
    }
   },0)
  }
- async function reload(){
+ async function reload(refresh=false){
   const start=version
-  const {data,error}=await api.auth.getSession()
-  if(start!==version)return
-  if(error){clear('expired');return}
-  sync(data.session,true)
+  try{
+   const {data,error}=await api.auth.getSession()
+   if(start!==version)return
+   if(error)throw error
+   sync(data.session)
+   if(refresh&&record&&start===version)await refreshProfile()
+  }catch{
+   // The SDK emits SIGNED_OUT for revoked sessions. A failed network
+   // request alone must not discard a session or prompt for a password.
+   if(start===version&&!record)clear('unavailable')
+  }
  }
  function authChanged(event,session){
   if(event==='SIGNED_OUT'){clear();return}
+  // INITIAL_SESSION can also be null when a stored token could not be
+  // refreshed. Check the SDK result outside the callback before showing Login.
+  if(event==='INITIAL_SESSION'&&!session){setTimeout(()=>{if(subscription)reload()},0);return}
   // A successful password change also sends USER_UPDATED. Keep the form's
   // success message when neither the account nor the address has changed.
   sync(session,event==='USER_UPDATED'&&session?.user?.email!==record?.email)
@@ -52,21 +62,25 @@ const identity=(()=>{
  function bind(client,update){
   if(subscription)return
   api=client;listener=update
-  subscription=api.auth.onAuthStateChange(authChanged).data.subscription
+  watchAgain()
   addEventListener('pagehide',()=>{
-   clearTimeout(refreshAt);clear()
+   clearTimeout(refreshAt);clear('loading')
    subscription?.unsubscribe();subscription=null
   })
   addEventListener('pageshow',e=>{if(e.persisted&&!subscription)watchAgain()})
   function watchAgain(){
    subscription=api.auth.onAuthStateChange(authChanged).data.subscription
   }
-  addEventListener('online',()=>{if(phase==='unavailable')reload()})
-  document.addEventListener('visibilitychange',()=>{
-   if(!document.hidden&&userId&&phase==='ready'){
-    clearTimeout(refreshAt)
-    refreshAt=setTimeout(()=>{if(userId&&phase==='ready')refreshProfile()},300)
-   }
+  function resume(){
+   clearTimeout(refreshAt)
+   refreshAt=setTimeout(()=>{if(subscription)reload(true)},300)
+  }
+  addEventListener('online',resume)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()})
+  // Supabase normally uses BroadcastChannel. Re-read through the SDK on
+  // storage changes too, including browsers where broadcasts are blocked.
+  addEventListener('storage',e=>{
+   if(subscription&&(e.key===null||e.key===api.auth.storageKey))reload()
   })
  }
  async function refreshProfile(){
@@ -97,7 +111,6 @@ const identity=(()=>{
   const result=register?await api.auth.signUp(credentials):await api.auth.signInWithPassword(credentials)
   if(result.error)throw result.error
   if(!result.data.session)throw {code:'missing_session'}
-  if(!register)onlineHome.signedIn(result.data.session.user.id)
   if(generation===version)sync(result.data.session)
  }
  async function edit(display_name,bio,avatar_key){

@@ -38,6 +38,8 @@ function reconcileHomes(current,rows,ids){
 }
 async function syncHomes(rows,ids){
  const list=reconcileHomes(entries,rows,ids)
+ // A full read also happens after reconnect, even if the map looks unchanged.
+ onlineHome.syncChoices()
  if(list.length===entries.length&&list.every((e,i)=>e===entries[i])&&committed===rev)return
  const old=selected||visiting
  if(old&&!list.includes(old)){

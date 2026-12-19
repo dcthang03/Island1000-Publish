@@ -14,7 +14,10 @@ Object.assign(icons,{
  eye:'M1 12q11-16 22 0-11 16-22 0m14 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0'
 })
 const nav=[['index','home','Đảo của tôi'],['demo','anchor','Đảo mẫu'],['catalog','layers','Thư viện']]
-const brand='<a class="glass" id="brand" href="index.html"><svg viewBox="0 0 40 40"><circle fill="#376578" stroke="none" cx="20" cy="20" r="19"/><g stroke="#fff"><path d="M8 25q5-3 12 0t12 0M12 30q4-2 8 0t8 0"/><path fill="#fff" d="M9 21q8-5 10-13v13z"/><path fill="#d5a642" stroke="#eab768" d="M22 11v10h8z"/></g></svg><span>Diary Island</span></a>'
+const brandArt='<svg viewBox="0 0 40 40" aria-hidden="true"><circle fill="#376578" stroke="none" cx="20" cy="20" r="19"/><g stroke="#fff"><path d="M8 25q5-3 12 0t12 0M12 30q4-2 8 0t8 0"/><path fill="#fff" d="M9 21q8-5 10-13v13z"/><path fill="#d5a642" stroke="#eab768" d="M22 11v10h8z"/></g></svg><span>Diary Island</span>'
+const brand=page==='index'&&islandData.enabled
+ ?'<button class="glass" id="brand" type="button" aria-label="Diary Island · Tài khoản" aria-haspopup="dialog" aria-controls="office" disabled>'+brandArt+'</button>'
+ :'<a class="glass" id="brand" href="index.html" aria-label="Diary Island">'+brandArt+'</a>'
 $('header').innerHTML=brand+'<nav class="glass">'+nav.map(([key,g,label])=>'<a href="'+key+'.html" title="'+label+'" aria-label="'+label+'" '+(page===key?'aria-current="page"':'')+'>'+icon(g)+'<span>'+label+'</span></a>').join('')+'</nav><div id="time" class="glass">'+Object.entries(hours).filter(([id])=>!preview||['sun','moon'].includes(id)).map(([id,[label]])=>button(id,label)).join('')+'</div>'
 $('nav a').href='index.html?mode=local'
 $('nav a[href="catalog.html"]').href='catalog.html?mode=local'

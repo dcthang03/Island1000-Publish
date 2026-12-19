@@ -13,7 +13,7 @@ function showList(){
  const term=normalized($('#find').value.trim())
  const rows=Object.values(models).filter(o=>(!filter||filter===o.size)&&normalized(o.name+' '+o.modelId+' '+o.legacyId).includes(term))
  $('#counter').textContent=rows.length+' / '+Object.keys(models).length
- $('#shelf').innerHTML=rows.map(o=>'<button data-home="'+o.modelId+'"><img loading="lazy" alt="" src="'+o.thumb+'"><span>'+o.name+'<small>'+o.modelId+' · '+num(sizes[o.size][0]*sizes[o.size][1])+' m²</small></span></button>').join('')||'<p>Không tìm thấy mẫu nhà.</p>'
+ $('#shelf').innerHTML=rows.map(o=>'<button data-home="'+o.modelId+'"><img loading="lazy" alt="" src="'+assetUrl(o.thumb)+'"><span>'+o.name+'<small>'+o.modelId+' · '+num(sizes[o.size][0]*sizes[o.size][1])+' m²</small></span></button>').join('')||'<p>Không tìm thấy mẫu nhà.</p>'
  for(const b of $$('[data-home]')){
   pressed(b,b.dataset.home===inspection.size)
   b.onclick=()=>{play(false);chooseSize(b.dataset.home)}
@@ -26,17 +26,18 @@ $('#copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('#source').getAttribute('href'));notice('Đã sao chép đường dẫn ảnh')}
  catch{notice($('#source').getAttribute('href'))}
 }
-function metadata(e){
+async function metadata(e,token){
  const m=viewOf(e),i=inspection.dir,hd=inspection.hd
  $('#title').textContent=m.name
  $('#code').textContent=m.modelId+'   /   '+winds[i]+'   /   '+angleText(i)
  $('#lot').textContent=dimensions(m.size)
- $('#source').href=hd?m.hd:m.sprite
+ $('#source').href=assetUrl(hd?m.hd:m.sprite)
  $('#source').textContent=(hd?'HD':'Map')+' · '+m.frame.map(n=>n/(hd?1:3)).join(' × ')
- $('#json').href='data/views/'+m.modelId+'_'+String(i).padStart(2,'0')+'.json'
- $('#nightFile').href=hd?m.night:m.nightMap
+ $('#json').removeAttribute('href');$('#nightFile').removeAttribute('href')
  $('#place').href='index.html?mode=local&build='+m.modelId+'&direction='+i
  $('#origin').textContent=inspection.anchor?'Tâm lô xanh · Neo cam '+m.anchor.x.toFixed(3)+' / '+m.anchor.y.toFixed(3):'Kéo ngang hoặc nhấn Q / E'
+ const [json,night]=await Promise.all([resolveAsset('data/views/'+m.modelId+'_'+String(i).padStart(2,'0')+'.json'),resolveAsset(hd?m.night:m.nightMap)])
+ if(token===revision){$('#json').href=json;$('#nightFile').href=night}
 }
 function inspectFrame(e,img,light){
  const p=e.parcel,m=viewOf(e)
@@ -88,7 +89,7 @@ async function display(){
  if(token!==revision)return
  inspectFrame(e,loaded[0],time==='moon'?loaded[1]:null)
  current=e;shown=token
- metadata(e)
+ metadata(e,token)
  stageReady()
 }
 function refresh(){return display().catch(fail)}

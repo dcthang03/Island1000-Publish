@@ -52,14 +52,13 @@ $('#tools').innerHTML=toolbar+
  '<dialog id="confirm"><h2></h2><p></p><div class="row">'+button('dismiss','Hủy','Hủy',null)+button('proceed','Xác nhận','Xác nhận','check')+'</div></dialog>'+blueprintUI()+journalUI()+archiveUI()+roomUI()
 let shelf='S'
 function openLibrary(){
- if(shared&&!onlineHome.canBuild())return
- const choices=shared?islandData.availableModels().map(m=>models[m.asset_key]):Object.values(models)
+ if(shared)return onlineHome.openCollection()
+ const choices=Object.values(models)
  $('#library').hidden=false
  $('.filters').innerHTML=['S','M','L'].map(s=>'<button data-size="'+s+'">'+s+' · '+choices.filter(m=>m.size===s).length+' mẫu</button>').join('')+'<a href="catalog.html?mode=local">Xem 16 hướng '+icon('right')+'</a>'
- if(shared)$('.filters a').remove()
  function display(){
   for(const el of $$('.filters button'))pressed(el,shelf===el.dataset.size)
-  $('.models').innerHTML=choices.filter(m=>m.size===shelf).map(m=>'<button data-home="'+m.modelId+'"><img loading="lazy" alt="" src="'+m.thumb+'"><span><b>'+m.name+'</b><small>'+m.modelId+' · '+num(sizes[shelf][0]*sizes[shelf][1])+' m²</small></span></button>').join('')
+  $('.models').innerHTML=choices.filter(m=>m.size===shelf).map(m=>'<button data-home="'+m.modelId+'"><img loading="lazy" alt="" src="'+assetUrl(m.thumb)+'"><span><b>'+m.name+'</b><small>'+m.modelId+' · '+num(sizes[shelf][0]*sizes[shelf][1])+' m²</small></span></button>').join('')
   $('.models').scrollTop=0
   for(const b of $$('[data-home]'))b.onclick=()=>chooseModel(b.dataset.home)
  }

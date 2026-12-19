@@ -1,4 +1,18 @@
 @import url("fonts.css");
+#office #buildInfo{display:block;margin-top:14px;text-align:center;font:10.5px var(--sans);color:#738487}
+#releaseNotice{
+ position:fixed;left:50%;top:calc(max(var(--edge),env(safe-area-inset-top)) + 58px);
+ transform:translateX(-50%);z-index:20;max-width:calc(100vw - 24px);width:max-content;
+ gap:12px;padding:8px 10px 8px 17px;background:var(--paper);font-size:13px
+}
+#releaseNotice div{display:flex;gap:4px;flex-shrink:0}
+#releaseNotice button{min-height:36px;padding:0 12px;white-space:nowrap}
+.reading #releaseNotice{left:calc((100% - var(--reserved,0px))/2);max-width:calc(100vw - var(--reserved,0px) - 24px)}
+@media(max-width:780px){
+ .reading #releaseNotice,.placing #releaseNotice{display:none}
+ #releaseNotice{top:calc(max(var(--edge),env(safe-area-inset-top)) + 100px);flex-direction:column;gap:7px;padding:12px 16px 9px;text-align:center}
+ #releaseNotice button{min-height:40px}
+}
 :root{
  --deep:#376578;--heading:#243d46;--ink:#344b50;--secondary:#718386;--muted:#50686e;
  --glass:rgba(255,255,255,.72);--glass-border:rgba(255,255,255,.65);

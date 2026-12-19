@@ -23,6 +23,8 @@ jobs:
           node-version: 24
       - name: Scan audio and prepare the static site
         run: node .github/scripts/audio.cjs --pages
+      - name: Version static assets and validate the Pages artifact
+        run: node .github/scripts/cache-busting.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

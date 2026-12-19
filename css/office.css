@@ -1,3 +1,7 @@
+button#brand{touch-action:manipulation}
+@media(hover:hover) and (pointer:fine){
+ button#brand:enabled:hover{background:var(--paper)}
+}
 /* The office stays anchored to the visible viewport while a touch keyboard is open. */
 #portKey,#portHint{position:absolute;top:0;left:0;z-index:2}
 #portKey{border:2px solid #fffdf3;border-radius:50%;background:var(--deep);color:#fff8da;box-shadow:0 3px 12px #163d4d4d;min-width:32px;min-height:32px;width:32px;height:32px;padding:0;margin:-16px}
@@ -77,10 +81,6 @@
 #office fieldset button{width:57px;height:57px;padding:0;border-radius:50%}
 #office fieldset .face{width:48px;height:48px}
 #office fieldset button[aria-pressed=true]{box-shadow:0 0 0 2px var(--deep)}
-.officeModels{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:min(40dvh,350px);overflow:auto;padding:4px;scrollbar-width:thin}
-.officeModels button{height:123px;flex-direction:column;font-size:11px;background:var(--mist);padding:4px}
-.officeModels img{height:70px;max-width:100%;object-fit:contain}
-.officeModels button[aria-pressed=true]{outline:2px solid var(--deep)}
 @media(max-width:780px){
  #office{--panel-pad:22px;top:auto;right:0;left:0;margin:0 auto;width:min(100%,500px);
   max-height:calc(var(--visible-height) - 10px - env(safe-area-inset-top));border-radius:22px 22px 0 0;

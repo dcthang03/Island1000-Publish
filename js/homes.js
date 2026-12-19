@@ -1,9 +1,103 @@
 'use strict'
 // Construction and navigation on the shared island only.
 const onlineHome=(()=>{
- let modal,marker,active,login,previous,highlightTimer,owner,requesting=false
+ let modal,marker,active,previous,highlightTimer,owner,requesting=false
  const me=()=>identity.current().record
- const canBuild=code=>!!me()&&!me().house_id&&(!code||islandData.availableModels().some(m=>m.model_code===code))
+ let offers=null,choice='',revision=0,verified=false
+ const canBuild=code=>!!me()&&!me().house_id&&(!code||!!offers?.includes(code))
+ const empty='Hiện tại hòn đảo đã hết mẫu nhà khả dụng.'
+ const taken='Mẫu nhà này vừa được một cư dân khác lựa chọn. Chúng tôi đã cập nhật bộ sưu tập của bạn.'
+ function collectionLabel(message){
+  const count=offers?.length||0
+  $('#modelChoice').textContent=message||(choice?'Đã chọn '+choice:count?count+' mẫu khả dụng':empty)
+  $('#placeChoice').disabled=!verified||!choice
+  $('#placeChoice').hidden=!count
+  for(const b of $$('#library [data-home]')){
+   b.disabled=!verified
+   pressed(b,b.dataset.home===choice)
+  }
+ }
+ function showCollection(){
+  const grid=$('#library .models'),scroll=grid.scrollTop
+  grid.replaceChildren()
+  for(const code of offers){
+   const m=models[code],[w,d]=sizes[m.size]
+   const card=element(grid,'button'),image=element(card,'img')
+   card.type='button';card.dataset.home=code;card.title=code
+   image.alt='';image.loading='lazy';image.src=assetUrl(m.thumb)
+   const label=element(card,'span')
+   element(label,'b',m.name)
+   element(label,'small','Cỡ '+m.size+' · '+num(w*d)+' m²')
+   card.onclick=()=>{
+    if(!canBuild(code)||!verified)return
+    $('#collectionChange').hidden=true
+    choice=code;collectionLabel()
+   }
+  }
+  grid.scrollTop=scroll
+  collectionLabel()
+ }
+ async function refreshChoices(){
+  const member=me()?.membership_id,request=++revision
+  if(!member||!canBuild())return false
+  try{
+   const data=await islandData.choices(member)
+   if(request!==revision||member!==me()?.membership_id||!canBuild())return false
+   if(data.owned){
+    offers=null;verified=false;choice=''
+    $('#library').hidden=true
+    $('#library .models').replaceChildren()
+    if(draft){modal.close();cancelDraft()}
+    await identity.refreshProfile()
+    return false
+   }
+   const prior=offers
+   offers=data.models;verified=true
+   const lost=prior?.some(code=>!offers.includes(code))
+   if(!canBuild(choice))choice=''
+   if(draft&&!canBuild(draft.size)){
+    modal.close();cancelDraft()
+    $('#library').hidden=false
+   }
+   if(!$('#library').hidden){
+    const cards=$$('#library [data-home]')
+    if(cards.length!==offers.length||cards.some((b,i)=>b.dataset.home!==offers[i]))showCollection()
+    else collectionLabel()
+   }
+   if(lost&&!$('#library').hidden){
+    const change=$('#collectionChange')
+    change.textContent=taken+(offers.length&&offers.length<12?' Còn '+offers.length+' mẫu.':'')
+    change.hidden=false
+   }
+   return true
+  }catch{
+   if(request===revision){
+    verified=false
+    collectionLabel('Chưa tải được bộ sưu tập. Hãy mở lại khi có kết nối.')
+    if(draft)notice('Chưa thể kiểm tra mẫu nhà. Hãy thử lại khi có kết nối.')
+   }
+   return false
+  }
+ }
+ function syncChoices(){
+  if(!requesting&&canBuild()&&(offers||!$('#library').hidden))return refreshChoices()
+ }
+ function openCollection(){
+  if(!canBuild()||requesting)return
+  $('#collectionChange').hidden=true
+  $('#library').hidden=false
+  verified=false
+  collectionLabel('Đang kiểm tra mẫu nhà…')
+  return refreshChoices()
+ }
+ function bindCollection(){
+  $('#library h2').textContent='Bộ sưu tập kiến trúc của bạn'
+  $('.filters').className='collectionIntro'
+  $('.collectionIntro').textContent='Mỗi kiến trúc chỉ có một chủ nhân trên đảo. Hãy lựa chọn ngôi nhà dành cho bạn.'
+  $('.collectionIntro').insertAdjacentHTML('afterend','<div id="collectionChange" role="status" hidden></div>')
+  $('#library').insertAdjacentHTML('beforeend','<div class="row collectionActions"><span role="status" id="modelChoice"></span><button type="button" class="primary" id="placeChoice" disabled>Đặt trên đảo</button></div>')
+  $('#placeChoice').onclick=()=>{if(verified&&choice&&canBuild(choice))chooseModel(choice)}
+ }
  const nextNumber=()=>entries.reduce((n,e)=>Math.max(n,Number(e.parcel.parcelId.slice(1))+1),1)
  const positionKey='diary-island:camera'
  function recheck(){
@@ -11,13 +105,16 @@ const onlineHome=(()=>{
   draft.id=nextNumber()
   moveDraft([...draft.parcel.center],true,true)
  }
- function session(record,background){
+ function session(record,navigation){
   const id=record?.user_id,home=record?.house_id
   $('.build').hidden=!record||!!home
-  if(!record||home){
+  if(!record||home||previous!==id){
+   ++revision;offers=null;choice='';verified=false
+   $('#library .models').replaceChildren()
+   collectionLabel('')
    $('#library').hidden=true
    if(draft)cancelDraft()
-   if(!record||active?.parcel)modal.close()
+   if(!record||active?.parcel||previous!==id)modal.close()
   }
   if(previous!==id||owner!==home){
    if(previous&&previous!==id){
@@ -28,16 +125,13 @@ const onlineHome=(()=>{
    previous=id;owner=home
    community.reset()
   }
-  if(!record||background)return
-  const arriving=id===login
-  login=null
   if(!home)return
-  if(arriving){
+  if(navigation==='home'){
    $('#office').close()
    returnHome(true)
    return
   }
-  if(office.isOpen()||selected||visiting)return
+  if(navigation!=='restore'||office.isOpen()||selected||visiting)return
   try{
    const saved=JSON.parse(sessionStorage.getItem(positionKey))
    if(saved?.id===id&&saved.pos?.length===2&&saved.pos.every(Number.isFinite)&&saved.scale>0&&saved.scale<=44){
@@ -91,6 +185,10 @@ const onlineHome=(()=>{
     id=subject.remote.id
     await islandData.send('rename',id,name)
    }else{
+    if(!await refreshChoices()||subject!==draft||!canBuild(subject.size)){
+     if(modal.open)warning.textContent='Chưa xác nhận được mẫu nhà. Hãy thử lại.'
+     return
+    }
     const [x,y]=subject.parcel.center
     const spec={model:subject.size,x,y,rotation:subject.dir,name}
     const signature=JSON.stringify(spec)
@@ -108,7 +206,9 @@ const onlineHome=(()=>{
    }catch{notice('Đã lưu. Đang chờ đồng bộ bản đồ.')}
   }catch(e){
    if(me()?.user_id!==who.user_id)return
-   if(['occupied','stale_site'].includes(e.message)){
+   if(e.message==='invalid_model'){
+    if(!await refreshChoices()&&modal.open)warning.textContent='Chưa thể cập nhật bộ sưu tập. Hãy thử lại.'
+   }else if(['occupied','stale_site'].includes(e.message)){
     modal.close()
     notice('Vị trí vừa thay đổi hoặc đã có người xây. Hãy chọn lại vị trí.',4500)
     try{await syncHomes(await islandData.homes(),null)}catch{}
@@ -120,6 +220,7 @@ const onlineHome=(()=>{
   }finally{requesting=false;btn.disabled=$('#abortHome').disabled=false;btn.textContent=label}
  }
  function bind(){
+  bindCollection()
   $('#tools').insertAdjacentHTML('beforeend','<button hidden id="homeMarker" title="Nhà của bạn" aria-label="Nhà của bạn">'+icon('home')+'</button>'+
    '<dialog class="islandAction" id="nameHome" aria-labelledby="housePrompt"><form><h2 id="housePrompt"></h2><input id="houseName" aria-label="Tên nhà" placeholder="Ví dụ: Nhà Có Nắng" autocomplete="off"><small>1–40 ký tự</small><div role="status" id="houseError"></div><div class="row"><button type="button" id="abortHome">Hủy</button><button class="primary" id="saveHome"></button></div></form></dialog>')
   modal=$('#nameHome');marker=$('#homeMarker')
@@ -135,5 +236,5 @@ const onlineHome=(()=>{
    try{sessionStorage.setItem(positionKey,JSON.stringify({id:me().user_id,pos:camera.pos,scale:camera.scale}))}catch{}
   })
  }
- return {bind,canBuild,confirm,session,returnHome,nextNumber,recheck,signedIn:id=>{login=id}}
+ return {bind,canBuild,confirm,session,returnHome,nextNumber,recheck,openCollection,syncChoices}
 })()

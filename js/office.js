@@ -20,7 +20,8 @@ const office=(()=>{
  const email='<div class="officeField"><label for="officeEmail">Email</label><input id="officeEmail" type="email" name="email" required autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="ban@example.com"></div>'
  const again=password('officeRepeat','Nhập lại mật khẩu','new-password')
  const eyeClosed='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M3 9l-1 3q8 11 16 5M7 6q8-4 15 6l-2 3M10 10a3 3 0 0 0 4 4"/></svg>'
- let dialog,content,invite,mode,returnFocus,pending=false,revision=0,choice='',selectedAvatar
+ let dialog,content,invite,mode,returnFocus,pending=false,revision=0,selectedAvatar
+ let fromLogo=false,afterAuth=null,restoring=true,buildRequested=false
  function message(text='',good=false){
   const el=$('#officeMessage')
   el.textContent=text;el.hidden=!text;el.classList.toggle('success',good)
@@ -39,7 +40,7 @@ const office=(()=>{
   return '<div class="residentCard">'+face(r.avatar_key)+'<div><h2 id="officeHeading" dir="auto"></h2><strong id="residentNumber"></strong></div></div>'+
    '<p id="residentBio" dir="auto"></p><dl class="officeDetails"><dt>Ngày gia nhập</dt><dd>'+date+'</dd><dt>Nhà ở</dt><dd>'+(r.house_id?'Đã có nhà':'Chưa có nhà')+'</dd></dl>'+
    '<div class="officeCounts"><span>'+icon('star')+' Star <b id="myStars"></b></span><span>'+icon('shell')+' Shell <b id="myShell">…</b></span></div>'+
-   '<p id="accountEmail"></p>'+action('editProfile','Chỉnh sửa hồ sơ',true)+action('browseHomes','Xem mẫu nhà')+
+   '<p id="accountEmail"></p>'+action('editProfile','Chỉnh sửa hồ sơ',true)+(r.house_id?'':action('browseHomes','Bộ sưu tập kiến trúc'))+
    '<div class="officePair">'+action('changePassword','Đổi mật khẩu')+action('logout','Đăng xuất')+'</div>'
  }
  function editForm(r){
@@ -54,7 +55,7 @@ const office=(()=>{
  function show(next){
   const {record:r,phase}=identity.current()
   ++revision
-  mode=phase==='ready'?(['catalog','edit','password'].includes(next)?next:'profile'):
+  mode=phase==='ready'?(['edit','password'].includes(next)?next:'profile'):
     phase==='visitor'||phase==='expired'?(next==='register'?'register':'login'):phase
   const prevEmail=$('#officeEmail')?.value||''
   if(mode==='login'||mode==='register')content.innerHTML=formFor(mode==='register')
@@ -67,17 +68,6 @@ const office=(()=>{
    content.innerHTML='<h2 id="officeHeading">Đổi mật khẩu</h2><form id="officeForm" novalidate>'+
      password('oldPassword','Mật khẩu hiện tại','current-password')+
      password('officePassword','Mật khẩu mới','new-password')+again+submit('Lưu mật khẩu')+'</form>'+action('backToCard','Hủy')
-  }else if(mode==='catalog'){
-   content.innerHTML='<h2 id="officeHeading">Mẫu nhà trên đảo</h2><p id="modelChoice"></p><div class="officeModels"></div>'+action('backToCard','Về hồ sơ')
-   const wrap=$('.officeModels')
-   for(const m of islandData.availableModels()){
-    const b=element(wrap,'button'),img=element(b,'img')
-    b.type='button';b.dataset.model=m.model_code;img.alt='';img.loading='lazy';img.src=models[m.asset_key].thumb
-    element(b,'span',m.model_code+' · '+m.name)
-    pressed(b,choice===m.model_code)
-   }
-   if(!r.house_id)content.insertAdjacentHTML('beforeend',action('placeChoice','Đặt trên đảo',true))
-   choiceLabel()
   }else{
    content.innerHTML=card(r)
    $('#officeHeading').textContent=r.display_name
@@ -93,17 +83,23 @@ const office=(()=>{
   dialog.dataset.mode=mode;dialog.scrollTop=0
   if(!reduceMotion.matches)content.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:185})
  }
- function choiceLabel(){
-  const place=$('#placeChoice')
-  if(place)place.disabled=!choice
-  $('#modelChoice').textContent=choice?'Đã chọn '+choice+'.':'Chọn mẫu bạn thích.'
- }
  function onIdentity({record,phase},background){
-  if(!record)choice=''
   const b=$('#village'),home=!!record?.house_id,label=home?'Nhà của tôi':'Về làng'
   b.title=label;b.setAttribute('aria-label',label);b.querySelector('span').textContent=label
   if(record)dismissInvite()
-  onlineHome.session(record,background)
+  // Only a login initiated at the harbour travels home. Logo and other-tab
+  // sign-ins leave the current map, zoom and selection in place.
+  const intent=dialog.open?afterAuth:null
+  if(record&&intent==='close')dialog.close()
+  onlineHome.session(record,restoring?'restore':intent)
+  if(record||phase==='visitor'||phase==='expired'){
+   if(restoring&&buildRequested&&!dialog.open){
+    if(record)harbour.arrive()
+    else invite.hidden=false
+   }
+   restoring=false;afterAuth=null
+  }
+  window.restoreDiaryView?.()
   if(dialog.open&&(!background||mode==='profile')){
    if(phase==='visitor'||phase==='expired')content.replaceChildren()
    show()
@@ -138,7 +134,7 @@ const office=(()=>{
   const send=content.querySelector('button[type=submit]'),label=send?.textContent
   if(send)send.textContent='Đang xử lý…'
   try{
-   await task()
+   await trackWrite(task)
    if(start===revision&&dialog.open)done?.()
   }catch(error){
    if(start===revision&&dialog.open)message(failText(error))
@@ -164,7 +160,12 @@ const office=(()=>{
   if([...password].length<8)return invalid('#officePassword','Mật khẩu cần ít nhất 8 ký tự.')
   if($('#officeRepeat')&&$('#officeRepeat').value!==password)return invalid('#officeRepeat','Mật khẩu nhập lại không khớp.')
   if(mode==='password')return processAction(()=>identity.changePassword($('#oldPassword').value,password),()=>{show();message('Đã đổi mật khẩu.',true)})
-  return processAction(()=>identity.authenticate(mode==='register',mail,password))
+  const register=mode==='register'
+  return processAction(async()=>{
+   afterAuth=fromLogo?'close':register?null:'home'
+   try{await identity.authenticate(register,mail,password)}
+   catch(error){afterAuth=null;throw error}
+  })
  }
  function click(event){
   const b=event.target.closest('button')
@@ -177,24 +178,21 @@ const office=(()=>{
   }else if(b.dataset.avatar){
    selectedAvatar=b.dataset.avatar
    for(const item of $$('[data-avatar]'))pressed(item,item===b)
-  }else if(b.dataset.model){
-   choice=b.dataset.model;choiceLabel()
-   for(const item of $$('.officeModels button'))pressed(item,item===b)
   }else switch(b.id){
    case 'forgot':message('Khôi phục mật khẩu qua email chưa được mở. Chưa có email nào được gửi.');break
    case 'register':case 'login':show(b.id);break
    case 'editProfile':show('edit');break
-   case 'browseHomes':show('catalog');break
+   case 'browseHomes':dialog.close();select(null);openLibrary();break
    case 'backToCard':show();break
-   case 'placeChoice':if(choice&&onlineHome.canBuild(choice)){dialog.close();villageView();chooseModel(choice)}break
    case 'changePassword':show('password');break
    case 'retryProfile':identity.reload();break
    case 'logout':processAction(identity.logout);break
   }
  }
  function dismissInvite(){if(invite)invite.hidden=true}
- function open(register=false){
+ function open(register=false,source='port'){
   dismissInvite()
+  fromLogo=source==='logo';afterAuth=null
   returnFocus=document.activeElement
   show(register?'register':'login')
   if(!dialog.open)dialog.showModal()
@@ -214,12 +212,22 @@ const office=(()=>{
    '<dialog id="office" aria-labelledby="officeHeading"><div id="officeGrip"></div><div class="officeHead">'+heading+button('officeClose','Đóng văn phòng cảng','','close')+'</div>'+
    '<div id="officeBody"></div><p id="officeMessage" hidden role="status" aria-live="polite"></p></dialog>')
   dialog=$('#office');content=$('#officeBody');invite=$('#portInvite')
+  const build=document.documentElement.dataset.build
+  element(dialog,'small','Diary Island · '+(build?'Build '+build:'Local Development')).id='buildInfo'
+  const logo=$('#brand')
+  logo.disabled=false
+  // Keep Enter on the logo from also confirming a placement on the map.
+  logo.onkeydown=e=>{if(e.key==='Enter')e.stopPropagation()}
+  logo.onclick=()=>{
+   stopCameraSlide()
+   open(false,'logo')
+  }
   $('#officeClose').onclick=()=>dialog.close()
   $('#goRegister').onclick=()=>harbour.arrive(true)
   $('#inviteClose').onclick=dismissInvite
   dialog.onclose=()=>{
    if(dialog.open)return
-   ++revision;content.replaceChildren();message();hoverHouse(null);invalidate()
+   ++revision;afterAuth=null;content.replaceChildren();message();hoverHouse(null);invalidate()
    if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})
   }
   dialog.onclick=e=>{
@@ -236,16 +244,13 @@ const office=(()=>{
   for(const key of ['resize','scroll'])window.visualViewport?.addEventListener(key,fit)
   dialog.onfocusin=fit
   addEventListener('pagehide',()=>{if(dialog.open)dialog.close();content.replaceChildren()})
-  identity.bind(islandData.client,onIdentity)
-  if(new URLSearchParams(location.search).has('build')){
-   const url=new URL(location.href)
+  const url=new URL(location.href)
+  buildRequested=url.searchParams.has('build')
+  if(buildRequested){
    url.searchParams.delete('build');url.searchParams.delete('direction')
    history.replaceState(null,'',url)
-   islandData.client.auth.getSession().then(({data})=>{
-    if(!data.session&&!dialog.open)invite.hidden=false
-    else if(data.session)harbour.arrive()
-   })
   }
+  identity.bind(islandData.client,onIdentity)
  }
  return {bind,open,face,dismissInvite,isOpen:()=>!!dialog?.open}
 })()
