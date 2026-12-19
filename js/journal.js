@@ -35,6 +35,7 @@ function journalControls(){
  }
  $('#composer').onsubmit=ev=>{
   ev.preventDefault()
+  if(shared)return
   const e=residentPanel.entry,text=$('#composer textarea').value.trim()
   if(!text||!e||e!==(selected||visiting))return
   const rec=stories[e.parcel.parcelId]??={wall:[],mail:[]}
@@ -66,6 +67,7 @@ function renderFeed(){
  const e=residentPanel.entry,feed=$('#stream'),journal=$('#journal')
  journal.scrollTop=0
  feed.replaceChildren()
+ if(shared)return sharedWall(e,feed)
  function failure(){
   stopFeed()
   feed.replaceChildren()

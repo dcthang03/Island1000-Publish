@@ -16,6 +16,7 @@ Object.assign(icons,{
 const nav=[['index','home','Đảo của tôi'],['demo','anchor','Đảo mẫu'],['catalog','layers','Thư viện']]
 const brand='<a class="glass" id="brand" href="index.html"><svg viewBox="0 0 40 40"><circle fill="#376578" stroke="none" cx="20" cy="20" r="19"/><g stroke="#fff"><path d="M8 25q5-3 12 0t12 0M12 30q4-2 8 0t8 0"/><path fill="#fff" d="M9 21q8-5 10-13v13z"/><path fill="#d5a642" stroke="#eab768" d="M22 11v10h8z"/></g></svg><span>Diary Island</span></a>'
 $('header').innerHTML=brand+'<nav class="glass">'+nav.map(([key,g,label])=>'<a href="'+key+'.html" title="'+label+'" aria-label="'+label+'" '+(page===key?'aria-current="page"':'')+'>'+icon(g)+'<span>'+label+'</span></a>').join('')+'</nav><div id="time" class="glass">'+Object.entries(hours).filter(([id])=>!preview||['sun','moon'].includes(id)).map(([id,[label]])=>button(id,label)).join('')+'</div>'
+$('nav a').href='index.html?mode=local'
 timeDisplay()
 const angleText=i=>bearing(i).toLocaleString('vi-VN',{minimumFractionDigits:1})+'°'
 const axisLabel=i=>winds[i]+' · '+angleText(i)

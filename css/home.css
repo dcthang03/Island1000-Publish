@@ -25,6 +25,13 @@
 #puffs button:hover{background:#fff}
 .placing #archive{display:none}
 #toast{max-width:88vw}
+#connection{left:var(--edge);bottom:calc(var(--edge) + 65px);padding:9px 14px;font-size:12px;max-width:calc(100vw - 100px)}
+#connection:before{content:"";flex-shrink:0;width:8px;height:8px;border-radius:50%;background:var(--shell);margin-right:4px}
+#connection[data-state="live"]:before{background:#318169}
+#connection button{font-size:12px;min-height:28px;background:var(--mist)}
+.shared .build a{padding:0 16px;border-radius:22px}
+.visiting #connection,.reading #connection{display:none}
+@media(max-width:460px){.shared .build a{padding:0 8px;font-size:12px}}
 @media(max-width:780px){
  #library{padding:12px;width:calc(100vw - 22px);bottom:77px}
  .filters button,.filters a{font-size:11px;padding:0 6px;min-width:0}

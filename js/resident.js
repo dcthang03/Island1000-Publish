@@ -122,6 +122,7 @@ function residentUI(){
  </aside><div id="puffs"></div>`
 }
 function residentName(e){
+ if(e.remote)return e.remote.demo?'Nhà mẫu · Chưa có chủ':'Nhà trên đảo chung'
  const id=e.parcel.ownerId
  return id==='visitor'?'Bạn':String(id).replace(/^islander-(\d+)$/,'Cư dân $1')
 }
@@ -148,7 +149,7 @@ function renderResident(e,tab){
  residentPanel.menu(false)
  $('#more').hidden=!!visiting
  $('#remove').hidden=p.ownerId!=='visitor'
- $('#openMail').hidden=!wall
+ $('#openMail').hidden=shared||!wall
  $('#dimensions').textContent=e.residence.modelId+' · '+axisLabel(p.directionIndex)+' · '+dimensions(p.size)
  const date=new Date(p.createdAt)
  $('#address').textContent='Nhà số '+p.parcelId.slice(1).padStart(3,'0')
@@ -158,7 +159,8 @@ function renderResident(e,tab){
  portrait($('.portrait'),p.ownerId)
  $('#wallBack').hidden=wall
  $('.wallHeading h3').textContent=wall?'Wall':'Hộp thư'
- $('.wallHeading span').textContent='Lưu trên máy này'
+ $('.wallHeading span').textContent=shared?'Công khai · Chỉ đọc':'Lưu trên máy này'
+ $('#composer').hidden=$('#totals').hidden=shared
  pressed($('#posts'),!!visiting&&wall)
  pressed($('#mail'),!!visiting&&!wall)
  channel=tab

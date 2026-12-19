@@ -1,9 +1,10 @@
 'use strict'
 const isDemo=page==='demo'
+const shared=!isDemo&&islandData.enabled
 const storageKey='Island1000.diary.parcels.v5'+(isDemo?'.demo':'')
 let entries=[],state,selected=null,visiting=null,previous,stories={},readOnly=false
 const completed=e=>e.residence.constructionStatus==='completed'
-const nameOf=e=>models[e.residence.modelId].name
+const nameOf=e=>e.remote?.name||models[e.residence.modelId].name
 function hydrate(e){
  const o=structuredClone(e),p=o.parcel,r=o.residence
  if(!Object.hasOwn(models,r.modelId)||r.modelId[0]!==p.size||!Number.isInteger(p.directionIndex)||p.directionIndex<0||p.directionIndex>15)throw Error('Mẫu không hợp lệ')
@@ -35,6 +36,7 @@ function snapshot(){
  return JSON.stringify({version:5,demo:isDemo,entries:rows,stories})
 }
 function save(){
+ if(shared)return false
  if(readOnly){notice('Thay đổi chỉ được giữ trong phiên này');return false}
  try{localStorage.setItem(storageKey,snapshot());return true}
  catch{notice('Bộ nhớ đã đầy hoặc bị khóa. Hãy tải bản lưu.');return false}
@@ -119,8 +121,10 @@ function hit(pt){
  select(e===selected?null:e)
 }
 function controls(){
- bindBlueprint();mapControls();journalControls();archiveControls();roomControls()
+ mapControls();journalControls();roomControls()
  for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
+ if(shared)return
+ bindBlueprint();archiveControls()
  $('#build').onclick=()=>{select(null);openLibrary()}
  $('#audio').onclick=()=>{muted=!muted;$('#audio').innerHTML=icon(muted?'quiet':'sound');if(!muted)soundStart()}
  $('#remove').onclick=()=>{
@@ -138,19 +142,27 @@ function controls(){
  }
 }
 async function boot(){
- restore()
- state=contextFor(entries)
+ if(!isDemo){
+  if(shared)$('nav a').removeAttribute('aria-current')
+  if(diaryCloud&&!shared)$('#islandInfo').insertAdjacentHTML('beforebegin','<a href="index.html?mode=supabase">Mở đảo chung</a>')
+ }
+ if(shared){
+  if(!await openSharedMap())return
+ }else restore()
+ // The collision index is needed only by the local construction tools.
+ if(!shared)state=contextFor(entries)
  await Promise.all([renderer.init(),textures.reserve('island',sharedArt)])
  landscape()
  controls();resizeScene();villageView()
  await refresh()
  syncBubbles()
  const query=new URLSearchParams(location.search),chosen=query.get('build')
- if(Object.hasOwn(models,chosen)){
+ if(shared)watchSharedMap()
+ if(!shared&&Object.hasOwn(models,chosen)){
   const i=Number(query.get('direction'))
   chooseModel(chosen)
   if(query.has('direction')&&Number.isInteger(i)&&i>=0&&i<16)rotateDraft(i)
-  history.replaceState(null,'',location.pathname)
+  history.replaceState(null,'',location.pathname+(!isDemo&&diaryCloud?'?mode=local':''))
  }
  requestAnimationFrame(animate)
 }

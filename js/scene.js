@@ -93,11 +93,11 @@ function compose(){
   things.push(...site.things)
   const order=m.depthSort
   const image=textures.ready(hd?m.hd:m.sprite)
-  if(image)things.push({...packet(buildSprite(m,image),pos,1,order),house:e})
+  if(image)things.push({...packet(buildSprite(m,image),pos,1,order),house:e,stableKey:e})
   if(power){
    const lamps=textures.ready(hd?m.night:m.nightMap)
-   if(lamps)things.push({...packet(buildSprite(m,lamps),pos,1,order+.001,power),house:e})
-   things.push(packet(plant('glow'),localToWorld(p,r.yard.steps),.95,order+.04,power*.8))
+   if(lamps)things.push({...packet(buildSprite(m,lamps),pos,1,order+.001,power),house:e,stableKey:site})
+   things.push({...packet(plant('glow'),localToWorld(p,r.yard.steps),.95,order+.04,power*.8),stableKey:r})
   }
  }
  for(const t of treeItems){
@@ -106,8 +106,8 @@ function compose(){
   ground.push(t.shadow);things.push(t.item)
  }
  const q=quayBox
- things.push(imageAt(portArt[0],q.x/4,q.y/4,q.width/4,q.height/4))
- if(power)things.push(imageAt(portArt[1],q.x/4,q.y/4,q.width/4,q.height/4,power))
+ things.push({...imageAt(portArt[0],q.x/4,q.y/4,q.width/4,q.height/4),stableKey:portArt[0]})
+ if(power)things.push({...imageAt(portArt[1],q.x/4,q.y/4,q.width/4,q.height/4,power),stableKey:portArt[1]})
  things.sort((a,b)=>a.z-b.z)
  return base.concat(ground,things)
 }
@@ -202,7 +202,8 @@ function releaseGarden(site){
  cacheSource.get(site.closeup.art.source)?.destroy(true)
  site.closeup=null
 }
-async function refresh(){
+async function refresh(incremental=false){
+ const canPatch=incremental&&rendered&&committed===rev
  const token=++rev
  ++detailVersion
  const assets=[]
@@ -218,9 +219,11 @@ async function refresh(){
  try{await Promise.all([textures.reserve(scope,assets),textures.reserve('detail',extra)])}catch(ex){textures.bind(scope,[]);throw ex}
  if(token!==rev){textures.bind(scope,[]);return}
  for(const e of entries)if(!sceneCache.has(e))sceneCache.set(e,createSite(e))
- renderer.rebuild(panels())
+ if(canPatch)renderer.patchSites()
+ else renderer.rebuild(panels())
  for(const [e,site] of sceneCache)if(e!==visiting)releaseGarden(site)
- for(const [e,site] of sceneCache)if(!entries.includes(e)){dropSite(site);sceneCache.delete(e)}
+ const retained=new Set(entries)
+ for(const [e,site] of sceneCache)if(!retained.has(e)){dropSite(site);sceneCache.delete(e)}
  if(committed)textures.bind('scene'+committed,[])
  committed=token;rendered=true;draw();stageReady()
 }

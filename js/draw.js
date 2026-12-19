@@ -53,6 +53,43 @@ class VillageRenderer {
   if(this.gpu)this.gpu.resize(innerWidth,innerHeight)
   else {view.width=innerWidth*pixelScale;view.height=innerHeight*pixelScale}
  }
+ makeNode(item){
+  const node=item.mesh?new PIXI.Mesh({geometry:item.mesh.geometry,texture:tex(soil)}):new PIXI.Sprite(tex(item.art))
+  if(!item.mesh){
+   node.position.set(item.x,item.y);node.width=item.w;node.height=item.h
+   if(item.flipX){node.scale.x*=-1;node.x+=item.w}
+   if(item.flipY){node.scale.y*=-1;node.y+=item.h}
+  }
+  node.tint=item.light?0xffffff:hours[time][1]
+  node.alpha=item.light||item.alpha||1
+  if(item.house&&!item.light)item.node=node
+  return node
+ }
+ // Keep the original layers, mesh geometry and sprites for every unchanged site.
+ patchSites(){
+  for(const slot of this.slots){
+   const items=compose(),group=slot.group
+   if(this.gpu){
+    const old=new Map(slot.items.map((item,i)=>[item.stableKey||item,group.children[i]]))
+    const keep=new Set(items.map(item=>item.stableKey||item))
+    for(const [key,node] of old)if(!keep.has(key)){
+     group.removeChild(node)
+     node.destroy()
+    }
+    for(const [i,item] of items.entries()){
+     const node=old.get(item.stableKey||item)
+     if(!node)group.addChildAt(this.makeNode(item),i)
+     else{
+      if(group.children[i]!==node)group.setChildIndex(node,i)
+      if(item.house&&!item.light)item.node=node
+     }
+    }
+   }
+   slot.items=items
+   slot.houses=items.filter(item=>item.house&&!item.light)
+   slot.houseMap=new Map(slot.houses.map(v=>[v.house,v]))
+  }
+ }
  rebuild(panels,hd){
   this.root.removeChildren()
   for(const slot of this.slots){
@@ -68,18 +105,7 @@ class VillageRenderer {
    if(this.gpu){
     this.root.addChild(group,mask)
     group.mask=mask
-    for(const item of items){
-     const node=item.mesh?new PIXI.Mesh({geometry:item.mesh.geometry,texture:tex(soil)}):new PIXI.Sprite(tex(item.art))
-     if(!item.mesh){
-      node.position.set(item.x,item.y);node.width=item.w;node.height=item.h
-      if(item.flipX){node.scale.x*=-1;node.x+=item.w}
-      if(item.flipY){node.scale.y*=-1;node.y+=item.h}
-     }
-     node.tint=item.light?0xffffff:hours[time][1]
-     node.alpha=item.light||item.alpha||1
-     if(item.house&&!item.light)item.node=node
-     group.addChild(node)
-    }
+    for(const item of items)group.addChild(this.makeNode(item))
    }
    const houses=items.filter(item=>item.house&&!item.light)
    return {items,mask,group,houses,houseMap:new Map(houses.map(v=>[v.house,v]))}
