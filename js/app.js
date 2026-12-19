@@ -41,7 +41,7 @@ function save(){
  try{localStorage.setItem(storageKey,snapshot());return true}
  catch{notice('Bộ nhớ đã đầy hoặc bị khóa. Hãy tải bản lưu.');return false}
 }
-const toolbar='<div id="places" class="glass bar">'+button('fit','Toàn đảo','<span>Toàn đảo</span>')+button('village','Về làng','<span>Về làng</span>','home')+button('port','Thương cảng','<span>Bến cảng</span>','anchor')+'</div>'+
+const toolbar='<div id="places" class="glass bar">'+button('fit','Toàn đảo','<span>Toàn đảo</span>')+button('village','Về làng','<span>Về làng</span>','home')+button('port','Thương cảng','<span>Thương cảng</span>','anchor')+'</div>'+
  '<div class="glass bar build">'+button('build','Chọn mẫu và đặt nhà','Xây nhà','plus')+'</div>'+
  '<div id="zoom" class="glass bar">'+button('archive','Dữ liệu đảo','','layers')+button('audio','Âm thanh xây dựng','','sound')+button('minus','Thu nhỏ')+button('plus','Phóng to')+'</div>'
 $('#tools').innerHTML=toolbar+
@@ -52,11 +52,14 @@ $('#tools').innerHTML=toolbar+
  '<dialog id="confirm"><h2></h2><p></p><div class="row">'+button('dismiss','Hủy','Hủy',null)+button('proceed','Xác nhận','Xác nhận','check')+'</div></dialog>'+blueprintUI()+journalUI()+archiveUI()+roomUI()
 let shelf='S'
 function openLibrary(){
+ if(shared&&!onlineHome.canBuild())return
+ const choices=shared?islandData.availableModels().map(m=>models[m.asset_key]):Object.values(models)
  $('#library').hidden=false
- $('.filters').innerHTML=['S','M','L'].map(s=>'<button data-size="'+s+'">'+s+' · '+Object.values(models).filter(m=>m.size===s).length+' mẫu</button>').join('')+'<a href="catalog.html">Xem 16 hướng '+icon('right')+'</a>'
+ $('.filters').innerHTML=['S','M','L'].map(s=>'<button data-size="'+s+'">'+s+' · '+choices.filter(m=>m.size===s).length+' mẫu</button>').join('')+'<a href="catalog.html?mode=local">Xem 16 hướng '+icon('right')+'</a>'
+ if(shared)$('.filters a').remove()
  function display(){
   for(const el of $$('.filters button'))pressed(el,shelf===el.dataset.size)
-  $('.models').innerHTML=Object.values(models).filter(m=>m.size===shelf).map(m=>'<button data-home="'+m.modelId+'"><img loading="lazy" alt="" src="'+m.thumb+'"><span><b>'+m.name+'</b><small>'+m.modelId+' · '+num(sizes[shelf][0]*sizes[shelf][1])+' m²</small></span></button>').join('')
+  $('.models').innerHTML=choices.filter(m=>m.size===shelf).map(m=>'<button data-home="'+m.modelId+'"><img loading="lazy" alt="" src="'+m.thumb+'"><span><b>'+m.name+'</b><small>'+m.modelId+' · '+num(sizes[shelf][0]*sizes[shelf][1])+' m²</small></span></button>').join('')
   $('.models').scrollTop=0
   for(const b of $$('[data-home]'))b.onclick=()=>chooseModel(b.dataset.home)
  }
@@ -64,7 +67,9 @@ function openLibrary(){
  display()
 }
 function chooseModel(code){
- if(camera.scale<4)zoomBy(5/camera.scale)
+ if(shared&&!onlineHome.canBuild(code))return
+ if(shared&&innerWidth<600)zoomBy(Math.min(3.6,innerWidth/105)/camera.scale)
+ else if(camera.scale<4)zoomBy(5/camera.scale)
  startDraft(code)
 }
 function ask(title,note,act){
@@ -117,16 +122,21 @@ function leave(){
  return showDetail(e,false).catch(fail)
 }
 function hit(pt){
+ if(shared){
+  office.dismissInvite()
+  if(harbour.contains(pt)){harbour.arrive();return}
+ }
  const e=pickHouse(pt)
  select(e===selected?null:e)
 }
 function controls(){
  mapControls();journalControls();roomControls()
  for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
- if(shared)return
- bindBlueprint();archiveControls()
- $('#build').onclick=()=>{select(null);openLibrary()}
  $('#audio').onclick=()=>{muted=!muted;$('#audio').innerHTML=icon(muted?'quiet':'sound');if(!muted)soundStart()}
+ bindBlueprint()
+ $('#build').onclick=()=>{select(null);openLibrary()}
+ if(shared){onlineHome.bind();community.bind();thoughts.bind();harbour.bind();return}
+ archiveControls()
  $('#remove').onclick=()=>{
   const e=selected
   if(!e||e.parcel.ownerId!=='visitor'||!completed(e))return
@@ -143,14 +153,13 @@ function controls(){
 }
 async function boot(){
  if(!isDemo){
-  if(shared)$('nav a').removeAttribute('aria-current')
+  if(shared)$('header nav').remove()
   if(diaryCloud&&!shared)$('#islandInfo').insertAdjacentHTML('beforebegin','<a href="index.html?mode=supabase">Mở đảo chung</a>')
  }
  if(shared){
   if(!await openSharedMap())return
  }else restore()
- // The collision index is needed only by the local construction tools.
- if(!shared)state=contextFor(entries)
+ state=contextFor(entries)
  await Promise.all([renderer.init(),textures.reserve('island',sharedArt)])
  landscape()
  controls();resizeScene();villageView()

@@ -2,13 +2,14 @@ function mapControls(){
  $('#visit').onclick=visit;$('#return').onclick=leave
  $('#hideLibrary').onclick=()=>$('#library').hidden=true
  $('#close').onclick=()=>select(null)
- $('#fit').onclick=fullView;$('#village').onclick=villageView
  for(const b of $$('#places button,#zoom button'))b.addEventListener('click',stopCameraSlide)
+ $('#fit').onclick=fullView;$('#village').onclick=villageView
  $('#port').onclick=()=>{camera.pos=[-370,55];camera.scale=Math.min(innerWidth/239,innerHeight/174);invalidate()}
  $('#plus').onclick=()=>zoomBy(1.38);$('#minus').onclick=()=>zoomBy(1/1.38)
  const fingers=new Map(),xy=e=>[e.clientX,e.clientY]
  let start,drag=false,moving=false,offset
  view.onpointerdown=e=>{
+  if(shared){harbour.hover(false);office.dismissInvite()}
   if(e.button!==0)return
   stopCameraSlide()
   hoverHouse(null)
@@ -25,11 +26,16 @@ function mapControls(){
   const now=xy(e)
   if(!fingers.has(e.pointerId)){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
-   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden)hoverHouse(pickHouse(now))
+   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
+    const port=shared&&harbour.contains(now)
+    hoverHouse(port?null:pickHouse(now))
+    if(shared)harbour.hover(port)
+   }
    return
   }
   const prev=fingers.get(e.pointerId)
   if(dist(now,start)>4)drag=true
+  if(drag&&shared)thoughts.moving()
   view.classList.toggle('drag',drag&&!moving)
   if(fingers.size===2){
    const peer=[...fingers].find(([k])=>k!==e.pointerId)[1]
@@ -42,7 +48,7 @@ function mapControls(){
   }
   fingers.set(e.pointerId,now)
  }
- view.onpointerleave=()=>hoverHouse(null)
+ view.onpointerleave=()=>{hoverHouse(null);if(shared)harbour.hover(false)}
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(!fingers.delete(e.pointerId))return
   if(!fingers.size)view.classList.remove('drag')
@@ -52,7 +58,7 @@ function mapControls(){
    else if(!visiting)hit(xy(e))
   }
  }
- view.addEventListener('wheel',e=>{e.preventDefault();stopCameraSlide();hoverHouse(null);zoomBy(Math.exp(-clamp(e.deltaY,-150,150)*.0019),xy(e))},{passive:false})
+ view.addEventListener('wheel',e=>{e.preventDefault();stopCameraSlide();hoverHouse(null);if(shared)harbour.hover(false);zoomBy(Math.exp(-clamp(e.deltaY,-150,150)*.0019),xy(e))},{passive:false})
  window.addEventListener('keydown',e=>{
   if($('dialog[open]'))return
   if(e.key==='Escape'&&!e.isComposing&&!$('#resident').hidden){hideJournal();return}

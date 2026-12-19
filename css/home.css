@@ -1,4 +1,13 @@
 #library{width:min(795px,calc(100vw - 36px));z-index:5}
+.orbit{position:absolute;top:0;left:0;width:62px;height:62px;padding:0;touch-action:none;z-index:3;color:#fffbed;border-radius:50%;background:transparent}
+.orbit svg{width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 2px #173936bd) drop-shadow(0 3px 6px #1739366e);transition:scale .16s}
+#orbitLeft svg{transform:scaleY(-1)}
+#orbitRight svg{transform:scale(-1)}
+.orbit:hover{background:#ffffff20}
+.orbit:hover svg{scale:1.08}
+.orbit:active svg{scale:.93}
+@media(max-width:780px){.orbit{width:56px;height:56px}}
+@media(prefers-reduced-motion:reduce){.orbit svg{transition:none}}
 .filters{display:flex;margin:12px 0 4px;align-items:center;gap:3px}
 .filters a{margin-left:auto}
 .models{grid-template-columns:repeat(3,minmax(0,1fr));max-height:calc(100dvh - 316px);overflow-y:auto;overscroll-behavior:contain;padding:3px;scrollbar-color:#568786 transparent;scrollbar-width:thin}

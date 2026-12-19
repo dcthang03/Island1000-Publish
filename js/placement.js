@@ -7,6 +7,17 @@ function blueprintUI(){
  button('suggest','Tự đề xuất hướng','Gợi ý','compass')+'</div><p id="condition" role="status"></p><button class="primary" id="accept">Xác nhận xây</button></section>'
 }
 function bindBlueprint(){
+ const tools=$('#tools')
+ for(const delta of [-1,1]){
+  const b=element(tools,'button')
+  b.className='orbit';b.id=delta<0?'orbitLeft':'orbitRight';b.hidden=true
+  b.title=(delta<0?'Xoay trái':'Xoay phải')+' 22,5°'
+  b.setAttribute('aria-label',b.title)
+  b.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M55 51C28 49 12 41 12 30C12 24 16 19 24 15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="5"/><path d="M14 9 37 10 23 29 22 18Z" fill="currentColor" stroke="none"/></svg>'
+  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])b.addEventListener(type,e=>e.stopPropagation())
+  b.onclick=e=>{e.stopPropagation();if(draft){draft.locked=true;rotateDraft(step(draft.dir+delta))}}
+ }
+
  bindDial(()=>draft.dir,rotateDraft,changeModel)
  $('#cancel').onclick=cancelDraft
  $('#snap').onclick=()=>{draft.snap=!draft.snap;moveDraft(draft.raw,true)}
@@ -44,6 +55,7 @@ function changeModel(size){
  moveDraft(d.raw,true)
 }
 function startDraft(size,point){
+ if(shared&&!onlineHome.canBuild(size))return
  if(visiting)leave()
  if(draft)cancelDraft()
  select(null)
@@ -51,11 +63,12 @@ function startDraft(size,point){
  document.body.classList.add('placing')
  $('#blueprint').hidden=false
  const raw=point||worldAt([innerWidth*(innerWidth<781?.5:.41),innerHeight*(innerWidth<781?.35:.5)])
- draft={raw,size,dir:10,manual:false,snap:true,locked:false,id:entries.length+1}
+ draft={raw,size,dir:10,manual:false,snap:true,locked:shared,id:shared?onlineHome.nextNumber():entries.length+1}
  changeModel(size)
 }
 function cancelDraft(){
  clearTimeout(autoTimer);token++;pendingImport=null
+ for(const b of $$('.orbit'))b.hidden=true
  draft=null;previewTrees.clear();magnet.clear();textures.stop()
  $('#blueprint').hidden=true
  document.body.classList.remove('placing')
@@ -63,27 +76,28 @@ function cancelDraft(){
  invalidate()
 }
 function rotateDraft(i){
+ if(!draft)return
  draft.dir=i;draft.manual=true;magnet.clear()
- moveDraft(draft.raw,true)
+ moveDraft([...draft.parcel.center],true,true)
 }
-function planAt(d){
+function planAt(d,fixed=false){
  const tentative=proposal(d.size,d.raw,d.dir,d.id)
- const snapped=magnet.apply(tentative,state,d.snap&&!shiftDown)
+ const snapped=magnet.apply(tentative,state,!fixed&&d.snap&&!shiftDown)
  const e=proposal(d.size,snapped.center,d.dir,d.id)
  Object.assign(d,e,{snapped,road:null,hits:conflicts(e.parcel,state.index),pending:true})
  previewTrees=treesIn(d)
  draftLabel();invalidate()
 }
-function moveDraft(raw,instant=false){
+function moveDraft(raw,instant=false,fixed=false){
  const d=draft
  if(!d)return
  clearTimeout(autoTimer)
  const current=++token
  d.raw=raw
- planAt(d)
+ planAt(d,fixed)
  const finish=()=>{
   if(token!==current)return
-  if(!d.manual){
+  if(!d.manual&&!fixed){
    const best=recommend(d.size,d.raw,state,d.id)
    if(best.road&&d.dir!==best.parcel.directionIndex){
     d.dir=best.parcel.directionIndex;magnet.clear();planAt(d)
@@ -102,8 +116,10 @@ function pin(raw){
  moveDraft(raw,true)
 }
 function accept(){
+ if(shared&&!onlineHome.canBuild(draft?.size))return
  if(!draft||draft.pending||draft.hits.length)return
  if(!draft.locked){pin(draft.raw);return}
+ if(shared){onlineHome.confirm(draft);return}
  let e
  try{e=confirmSite(draft,state)}catch(error){notice(error.message);return}
  commitImport(e)
@@ -166,6 +182,19 @@ function paintDraft(ctx,e,k){
 }
 function measurements(ctx,e){
  const p=e.parcel,v=p.polygon,center=screen(p.center)
+ const mobile=innerWidth<=780,half=mobile?28:31
+ const radius=Math.hypot(p.width,p.depth)*Math.SQRT1_2*camera.scale
+ const wall=$('#blueprint').getBoundingClientRect()
+ const maxX=(mobile?innerWidth:wall.left)-half-6
+ const maxY=(mobile?wall.top:innerHeight-70)-half-6
+ const cy=clamp(center[1]+radius*.31+(mobile?17:0),half+5,Math.max(half+5,maxY))
+ const midX=clamp(center[0],half*3+10,Math.max(half*3+10,maxX-2*half-6))
+ for(const delta of [-1,1]){
+  const b=$(delta<0?'#orbitLeft':'#orbitRight')
+  const x=clamp(midX+delta*(radius*.91+half+17),half+6,maxX)
+  b.hidden=false
+  b.style.transform='translate3d('+Math.round(x-half)+'px,'+Math.round(cy-half)+'px,0)'
+ }
  function tag(x,y,text){
   ctx.save();ctx.font='bold 11px "Be Vietnam Pro", sans-serif'
   ctx.textAlign='center';ctx.textBaseline='middle'

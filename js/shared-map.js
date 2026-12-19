@@ -14,6 +14,10 @@ function sharedEntry(row){
  e.parcel.createdAt=row.is_demo?null:row.created_at
  e.residence.constructionStatus='completed'
  e.residence.startedAt=null
+ if(metadata.constructed===true&&Date.now()-Date.parse(row.created_at)<15000){
+  e.residence.startedAt=Math.min(Date.now(),Date.parse(row.created_at))
+  e.residence.constructionStatus='building'
+ }
  e.road=road
  e.remote={id:row.id,version:row.version,modelVersion:model.version,name:row.house_name||model.name,demo:row.is_demo}
  lockParcel(e.parcel)
@@ -55,8 +59,14 @@ async function syncHomes(rows,ids){
    else residentPanel.close(true)
   }
  }
+ const movedIn=list.some(e=>!entries.includes(e))
  entries=list
+ if(movedIn)thoughts.change()
+ state=contextFor(entries)
+ onlineHome.recheck()
  await refresh(true)
+ syncBubbles()
+ if(identity.current().record)identity.refreshProfile()
 }
 
 let stopSharing
@@ -71,8 +81,8 @@ function connectionStatus(key){
 async function openSharedMap(){
  readOnly=true
  document.body.classList.add('shared')
- $('#archive').hidden=$('#audio').hidden=$('#mail').hidden=true
- $('.build').innerHTML='<a href="index.html?mode=local">Đảo cá nhân</a>'
+ $('#archive').hidden=$('#mail').hidden=$('.build').hidden=true
+ $('#view').setAttribute('aria-label','Diary Island')
  $('#tools').insertAdjacentHTML('beforeend','<div id="connection" class="glass" role="status"><span></span><button hidden>Thử lại</button></div>')
  $('#connection button').onclick=()=>location.reload()
  connectionStatus('sync')
@@ -88,43 +98,10 @@ async function openSharedMap(){
  }
 }
 function watchSharedMap(){
- const start=()=>{stopSharing?.();stopSharing=islandData.watch(syncHomes,connectionStatus)}
+ const start=()=>{stopSharing?.();stopSharing=islandData.watch(syncHomes,connectionStatus,community.changed)}
  start()
  addEventListener('pagehide',()=>{stopSharing?.();stopSharing=null})
  addEventListener('pageshow',event=>{if(event.persisted)start()})
 }
 
-// Public Wall remains read-only. A stale response cannot paint a different house.
-let wallRequest=0
-function sharedWall(e,feed){
- const generation=++wallRequest
- const more=element(feed,'button')
- async function pageAfter(cursor){
-  more.disabled=true;more.textContent='Đang tải bài viết…'
-  try{
-   const rows=await islandData.wall(e.remote.id,cursor)
-   if(generation!==wallRequest||residentPanel.entry!==e||!more.isConnected)return
-   more.remove()
-   if(!cursor&&!rows.length){
-    const empty=element(feed,'div')
-    empty.className='empty';empty.innerHTML=icon('wall')
-    element(empty,'p','Chưa có bài viết công khai.')
-   }
-   for(const row of rows.slice(0,16)){
-    const post=element(feed,'article')
-    const date=new Date(row.created_at)
-    element(post,'time',postTime.format(date)+' · '+postDate.format(date)).dateTime=date.toISOString()
-    element(post,'p',row.content).dir='auto'
-   }
-   if(rows.length>16){
-    more.textContent='Xem thêm';more.disabled=false
-    more.onclick=()=>pageAfter(rows[15])
-    feed.append(more)
-   }
-  }catch{
-   more.disabled=false;more.textContent='Không tải được bài viết · Thử lại'
-   more.onclick=()=>pageAfter(cursor)
-  }
- }
- pageAfter()
-}
+// Community content is resolved through the scoped read RPC in community.js.

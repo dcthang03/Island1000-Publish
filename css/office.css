@@ -1,0 +1,108 @@
+/* The office stays anchored to the visible viewport while a touch keyboard is open. */
+#portKey,#portHint{position:absolute;top:0;left:0;z-index:2}
+#portKey{border:2px solid #fffdf3;border-radius:50%;background:var(--deep);color:#fff8da;box-shadow:0 3px 12px #163d4d4d;min-width:32px;min-height:32px;width:32px;height:32px;padding:0;margin:-16px}
+#portKey svg{width:17px;height:17px;stroke-width:2}
+#portKey:after{content:"";position:absolute;bottom:-6px;border:5px solid transparent;border-top-color:var(--deep);border-bottom:none}
+#portHint{margin:-15px 0 0 -70px;width:140px;border-radius:14px;text-align:center;background:#fffffff0;font-size:12px;font-weight:500;padding:7px 4px;pointer-events:none;box-shadow:0 4px 15px var(--shade)}
+#portInvite{width:min(340px,90vw);left:50%;bottom:90px;transform:translateX(-50%);align-items:flex-start;border-radius:22px;background:#ffffffe0;z-index:7;padding:18px 10px 18px 20px}
+#portInvite strong{font:600 17px var(--serif);color:var(--heading)}
+#portInvite p{margin:8px 0 14px;line-height:1.55}
+#office{
+ --panel-pad:28px;--visible-height:100dvh;--visible-top:0px;
+ position:fixed;inset:var(--visible-top) max(28px,env(safe-area-inset-right)) auto auto;
+ bottom:calc(100dvh - var(--visible-height) - var(--visible-top));margin:auto 0;
+ min-width:0;width:min(404px,calc(100vw - 48px));max-width:none;
+ max-height:calc(var(--visible-height) - 48px);overflow:auto;overscroll-behavior:contain;
+ padding:23px var(--panel-pad) 26px;
+ border-radius:22px;border:1px solid #ffffffbf;
+ background:linear-gradient(145deg,#ffffffef,#f5fbfbcf 66%,#ffffffdc);
+ backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) saturate(120%);
+ box-shadow:0 18px 64px #14334330,0 1px 0 #fff inset;
+ color:var(--ink);font:14px var(--sans);scrollbar-width:thin;
+ scrollbar-color:#37657845 transparent;user-select:text;-webkit-user-select:text;
+}
+#office[open]{animation:port-enter .35s var(--enter)}
+#office::backdrop{background:#0c30431c}
+@keyframes port-enter{from{opacity:.2;transform:translateX(44px)}}
+@keyframes port-up{from{opacity:.55;transform:translateY(100%)}}
+#officeGrip{display:none}
+.officeHead,.portTitle,.officePair,.officeCounts,.officeCounts span,.residentCard{display:flex;align-items:center}
+.officeHead,.officePair{justify-content:space-between}
+.portTitle{color:var(--deep);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.13em;gap:10px}
+.portTitle svg{width:23px;height:23px;stroke-width:1.6}
+#officeClose,#inviteClose{background:var(--mist);border-radius:50%;min-width:34px;min-height:34px;padding:0}
+#officeClose:hover,#inviteClose:hover{background:var(--active)}
+#office h2{font:600 27px/1.25 var(--serif);letter-spacing:-.025em;color:var(--heading);margin:20px 0 22px;overflow-wrap:anywhere}
+#office[data-mode="login"] h2{font-size:31px}
+#officeBody p{font-size:13px;line-height:1.6;margin:12px 0;overflow-wrap:anywhere}
+#office form{display:flex;flex-direction:column}
+.officeField+.officeField,#office small+.officeField{margin-top:16px}
+#office label,#office legend{display:block;font-size:13px;font-weight:500;color:var(--heading);margin-bottom:7px;padding:0}
+#office :is(input,textarea){display:block;width:100%;min-width:0;font:14px/1.5 var(--sans);padding:11px 13px;border-radius:13px;border:1px solid #37657835;box-shadow:inset 0 1px 2px #1c414a06;background:#ffffffba;color:var(--heading);cursor:text;scroll-margin:18px;resize:vertical}
+#office input{height:46px}
+#office input::placeholder{color:#7e8c90}
+#office :is(input,textarea):focus{background:white;border-color:var(--deep);outline:3px solid #37657817}
+.passWrap{position:relative}
+#office .passWrap input{padding-right:48px}
+#office .passWrap button{position:absolute;top:3px;right:4px;height:40px;width:40px;padding:0;color:var(--deep)}
+#office small{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+#office .primary,#portInvite .primary{height:46px;font-size:14px;font-weight:600;border-radius:14px;box-shadow:0 4px 9px #24495812}
+#office form>.primary{margin-top:22px}
+#office .forgot{display:flex;justify-content:flex-end}
+#office .forgot+.primary{margin-top:9px}
+#office button:disabled{opacity:.65;cursor:wait}
+#office .officeLink{font-size:13px;color:var(--deep);font-weight:600;padding:0 6px}
+#officeBody>.officeLink{width:100%;margin-top:8px}
+#office .switchMode{margin-top:17px;border-top:1px solid var(--divider);padding-top:12px;text-align:center;font-size:13px}
+#officeMessage{padding:10px 12px;margin:12px 0 0;background:#fff2ebdc;border-radius:12px;color:#8c4131;font-size:13px;line-height:1.55}
+#officeMessage.success{background:#e0f3ec;color:#296555}
+#office .residentCard{margin-top:20px;gap:16px}
+#office .residentCard h2{font-size:23px;margin:0 0 5px}
+#office .residentCard>div{min-width:0}
+#office .residentCard strong{font-size:13px;font-weight:500;color:var(--deep)}
+#office .face{width:64px;height:64px;border-radius:50%;stroke:none;box-shadow:0 0 0 3px #fff}
+#office #residentBio{white-space:pre-wrap;max-height:9em;overflow:auto;margin:17px 0}
+.officeDetails,.officeCounts{border-top:1px solid var(--divider);margin:0;padding:13px 0;font-size:13px}
+.officeDetails{display:grid;grid-template-columns:auto 1fr;gap:10px}
+.officeDetails dd{text-align:right;font-weight:500;margin:0}
+.officeCounts{justify-content:space-between;border-bottom:1px solid var(--divider)}
+.officeCounts span{gap:6px}
+.officeCounts b{font-weight:600}
+.officeCounts svg{stroke:var(--star);fill:#ffefc3}
+.officeCounts span+span svg{stroke:var(--shell);fill:#ffead8}
+#office #accountEmail{color:var(--muted);text-align:center;margin:15px 0}
+.officePair{border-top:1px solid var(--divider);margin-top:8px;padding-top:9px}
+#office #logout{color:#964634}
+#office fieldset{margin:0 0 17px;padding:0;border:0;display:flex;justify-content:space-between}
+#office fieldset button{width:57px;height:57px;padding:0;border-radius:50%}
+#office fieldset .face{width:48px;height:48px}
+#office fieldset button[aria-pressed=true]{box-shadow:0 0 0 2px var(--deep)}
+.officeModels{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:min(40dvh,350px);overflow:auto;padding:4px;scrollbar-width:thin}
+.officeModels button{height:123px;flex-direction:column;font-size:11px;background:var(--mist);padding:4px}
+.officeModels img{height:70px;max-width:100%;object-fit:contain}
+.officeModels button[aria-pressed=true]{outline:2px solid var(--deep)}
+@media(max-width:780px){
+ #office{--panel-pad:22px;top:auto;right:0;left:0;margin:0 auto;width:min(100%,500px);
+  max-height:calc(var(--visible-height) - 10px - env(safe-area-inset-top));border-radius:22px 22px 0 0;
+  padding:0 max(var(--panel-pad),env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(var(--panel-pad),env(safe-area-inset-left))}
+ #office[open]{animation-name:port-up}
+ #officeGrip{position:sticky;top:0;display:grid;place-items:center;height:26px;touch-action:none;cursor:grab;z-index:1}
+ #officeGrip:after{content:"";width:42px;height:4px;border-radius:4px;background:#37657850}
+ #office h2,#office[data-mode="login"] h2{font-size:24px;margin:12px 0 16px}
+ #office h2 br{display:none}
+ #office :is(input,textarea){font-size:16px}
+ #office .switchMode{margin-top:12px;padding-top:7px}
+ #officeMessage{margin:8px 0 0}
+ .shared #places span{display:inline}
+ .shared #places button{padding:0 10px;font-size:12px;gap:4px}
+ .shared #connection{bottom:calc(var(--edge) + 58px)}
+}
+@media(max-width:600px){
+ .shared #places button{padding:0 7px;font-size:11px}
+ .shared #places svg{display:none}
+}
+@media(max-width:355px){
+ .shared #places span{display:none}
+ .shared #places svg{display:block}
+}
+@media(prefers-reduced-motion:reduce){#office[open]{animation:none}}

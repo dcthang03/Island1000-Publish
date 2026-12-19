@@ -35,7 +35,7 @@ function metadata(e){
  $('#source').textContent=(hd?'HD':'Map')+' · '+m.frame.map(n=>n/(hd?1:3)).join(' × ')
  $('#json').href='data/views/'+m.modelId+'_'+String(i).padStart(2,'0')+'.json'
  $('#nightFile').href=hd?m.night:m.nightMap
- $('#place').href='index.html?build='+m.modelId+'&direction='+i
+ $('#place').href='index.html?mode=local&build='+m.modelId+'&direction='+i
  $('#origin').textContent=inspection.anchor?'Tâm lô xanh · Neo cam '+m.anchor.x.toFixed(3)+' / '+m.anchor.y.toFixed(3):'Kéo ngang hoặc nhấn Q / E'
 }
 function inspectFrame(e,img,light){

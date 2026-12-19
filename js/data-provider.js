@@ -1,9 +1,9 @@
 'use strict'
-// Read-only repository for the public map. Local saves never reach this module.
+// Map reads and authenticated commands. Local saves never reach this module.
 const islandData=(()=>{
  const params=new URLSearchParams(location.search)
  const mode=params.get('mode')
- const enabled=mode==='supabase'||(!mode&&!!diaryCloud&&location.protocol!=='file:'&&!params.has('build'))
+ const enabled=mode==='supabase'||(mode!=='local'&&!!diaryCloud&&location.protocol!=='file:')
  const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
  const tableFields='id,island_id,house_model_id,house_number,house_name,position_x,position_y,rotation_index,metadata,is_demo,version,created_at'
  const pageSize=250
@@ -42,7 +42,7 @@ const islandData=(()=>{
   api=window.supabase.createClient(diaryCloud.url,diaryCloud.publishableKey,{
    // read() owns the retry budget, including timeouts.
    db:{retry:false},
-   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
   })
  }
  async function catalog(){
@@ -91,20 +91,25 @@ const islandData=(()=>{
    return {...row,model}
   })
  }
- async function wall(id,cursor){
-  return read(()=>{
-   let q=api.from('posts').select('id,content,created_at').eq('island_id',island.id)
-    .eq('house_id',id).eq('status','published').eq('visibility','public').is('deleted_at',null)
-   if(cursor){
-    const {created_at:t,id:key}=cursor
-    if(!uuid.test(key)||!/^[0-9T:.+Z-]+$/.test(t))throw Error('cursor')
-    q=q.or('created_at.lt.'+t+',and(created_at.eq.'+t+',id.lt.'+key+')')
-   }
-   return q.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(17)
-  })
+ function community(view,target=null,cursor=null){
+  return read(()=>api.rpc('community_read',{p_island:island.id,p_view:view,p_target:target,
+    p_before:cursor?.created_at||null,p_cursor:cursor?.id||null}))
+ }
+ async function send(action,target,text=null,amount=null,key=crypto.randomUUID()){
+  if(!identity.current().record)throw Error('resident_required')
+  const {data,error}=await (action==='rename'?api.rpc('rename_home',{p_island:island.id,p_house:target,p_name:text}):
+   api.rpc('community_write',{p_island:island.id,p_action:action,p_target:target,p_text:text,p_amount:amount,p_request:key}))
+   .abortSignal(AbortSignal.timeout(12000))
+  if(error)throw error
+  return data
+ }
+ async function build(spec){
+  const {data,error}=await api.functions.invoke('build-house',{body:{island:island.id,...spec},signal:AbortSignal.timeout(30000)})
+  if(error||!uuid.test(data?.id))throw Error(data?.code||'unavailable')
+  return data.id
  }
  // Broadcast is a hint, never a row. Serialize refreshes and coalesce bursts.
- function watch(apply,status){
+ function watch(apply,status,communityUI){
   const id=island.id,dirty=new Set()
   let channel,closed=false,online=false,busy=false,full=false,timer,retry,delay=1000
   function schedule(all=false){
@@ -142,12 +147,14 @@ const islandData=(()=>{
   function subscribe(){
    if(closed)return
    const current=channel=api.channel('houses:'+id,{config:{private:false}})
-   current.on('broadcast',{event:'house_changed'},receive).subscribe(state=>{
+   current.on('broadcast',{event:'wall_changed'},({payload:p})=>{
+    if(!closed&&current===channel&&p?.island_id===id&&uuid.test(p.house_id))communityUI(p.house_id,!!p.preview)
+   }).on('broadcast',{event:'house_changed'},receive).subscribe(state=>{
     if(closed||channel!==current)return
     online=state==='SUBSCRIBED'
     if(online){
      clearTimeout(retry);retry=null
-     status('sync');schedule(true)
+     status('sync');schedule(true);communityUI(null,true)
     }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)){
      status('stale')
      if(!retry){
@@ -175,5 +182,6 @@ const islandData=(()=>{
    if(channel)api.removeChannel(channel)
   }
  }
- return {enabled,open,homes,wall,watch}
+ return {enabled,open,homes,community,send,build,watch,get client(){return api},
+  availableModels:()=>[...library.values()].sort((a,b)=>a.model_code.localeCompare(b.model_code))}
 })()

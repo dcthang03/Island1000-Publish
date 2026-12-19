@@ -35,9 +35,9 @@ function journalControls(){
  }
  $('#composer').onsubmit=ev=>{
   ev.preventDefault()
-  if(shared)return
   const e=residentPanel.entry,text=$('#composer textarea').value.trim()
   if(!text||!e||e!==(selected||visiting))return
+  if(shared){community.publish(e,text);return}
   const rec=stories[e.parcel.parcelId]??={wall:[],mail:[]}
   const msg={text,ts:Date.now(),comments:[]}
   // Preserve the local author when posting on another resident's Wall.
@@ -67,7 +67,7 @@ function renderFeed(){
  const e=residentPanel.entry,feed=$('#stream'),journal=$('#journal')
  journal.scrollTop=0
  feed.replaceChildren()
- if(shared)return sharedWall(e,feed)
+ if(shared)return community.show(e,feed)
  function failure(){
   stopFeed()
   feed.replaceChildren()
@@ -184,10 +184,11 @@ function postItem(feed,e,msg,wall){
  }
 }
 function syncBubbles(){
+ if(shared){thoughts.sync();return}
  const container=$('#puffs')
  container.replaceChildren();clearTimeout(puffTimer)
  const now=Date.now()
- bubbles=entries.filter(completed).map(e=>({e,msg:stories[e.parcel.parcelId]?.wall?.[0]}))
+ bubbles=entries.filter(completed).map(e=>({e,msg:e.remote?e.remote.preview:stories[e.parcel.parcelId]?.wall?.[0]}))
    .filter(v=>v.msg&&now-v.msg.ts<86400000)
    .sort((a,b)=>b.msg.ts-a.msg.ts)
  for(const item of bubbles){
@@ -200,6 +201,7 @@ function syncBubbles(){
  positionBubbles()
 }
 function positionBubbles(){
+ if(shared){thoughts.layout();return}
  const placed=[]
  for(const {e,b} of bubbles){
   const [x,y]=screen(houseCenter(e)),v=y-camera.scale*viewOf(e).height*1.25-18

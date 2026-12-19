@@ -161,6 +161,7 @@ function renderResident(e,tab){
  $('.wallHeading h3').textContent=wall?'Wall':'Hộp thư'
  $('.wallHeading span').textContent=shared?'Công khai · Chỉ đọc':'Lưu trên máy này'
  $('#composer').hidden=$('#totals').hidden=shared
+ if(shared)community.configure(e)
  pressed($('#posts'),!!visiting&&wall)
  pressed($('#mail'),!!visiting&&!wall)
  channel=tab

@@ -2,6 +2,12 @@
 <html lang="vi"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Thư viện kiến trúc · Diary Island</title>
+<script>
+if(location.protocol!=='file:'&&new URLSearchParams(location.search).get('mode')!=='local'){
+ document.documentElement.hidden=true
+ location.replace('index.html?build=library')
+}
+</script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/island.css">
 <link rel="stylesheet" href="css/catalog.css">

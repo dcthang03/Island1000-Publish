@@ -252,6 +252,7 @@ function overlay(ms){
  g.clearRect(0,0,innerWidth,innerHeight)
  water(ms)
  const {ox,oy,scale}=panels()[0]
+ if(shared)harbour.paint()
  g.save();g.translate(ox,oy);g.scale(scale,scale)
  if(selected&&!completed(selected))paint(g,selected.parcel.polygon,'#ffe8a215','#ffefbc',1.5/scale)
  for(const e of entries)if(e.residence.constructionStatus==='building')paintWork(g,e,scale)

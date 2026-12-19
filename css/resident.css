@@ -85,6 +85,7 @@
 @keyframes react{0%{transform:scale(.85)}45%{transform:scale(1.2)}100%{transform:none}}
 .thread{border-left:2px solid var(--divider);padding-left:12px;margin:12px 0 4px}
 #stream .thread p{font-size:14px;margin:8px 0}
+#stream summary{cursor:pointer;font-size:13px;color:var(--deep);font-weight:500;padding:8px 0}
 #stream form{gap:4px;margin-top:12px}
 #stream input{min-width:0;padding:8px 12px}
 #stream form button{color:var(--deep)}

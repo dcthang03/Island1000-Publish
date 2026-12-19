@@ -1,0 +1,85 @@
+/* Shared island, from placement to the resident Wall. */
+.shared.placing #connection,.shared.placing #clouds,.shared.reading .build,.shared:has(#work:not([hidden])) #connection{display:none}
+.shared #clouds[aria-pressed=true]{color:var(--deep)}
+#placeChoice{margin-top:12px}
+#homeMarker{position:absolute;top:0;left:0;z-index:2;min-width:30px;width:30px;min-height:30px;height:30px;padding:0;border-radius:50%;background:transparent;color:white;filter:drop-shadow(0 3px 4px #16435b44)}
+#homeMarker:before{content:"";position:absolute;inset:0;background:#376578;border-radius:50%}
+#homeMarker:before,#homeMarker:after,#homeMarker svg{animation:home-float 2.7s ease-in-out infinite}
+#homeMarker svg{position:relative}
+#homeMarker:after{content:"";position:absolute;bottom:-4px;border-top:7px solid #376578;border-left:6px solid transparent;border-right:6px solid transparent}
+#homeMarker:hover:before{outline:2px solid #fffcea}
+#homeMarker svg{width:17px;height:17px;stroke-width:2}
+@keyframes home-float{50%{translate:0 -3px}}
+#puffs{transition:opacity .2s}
+#puffs.travelling{opacity:.24;pointer-events:none}
+#puffs .thought{display:block;position:absolute;overflow:visible;background:transparent;width:224px;max-width:none;height:62px;min-height:0;padding:0;border:0;box-shadow:none;color:#344b50;white-space:normal;transition:opacity .4s;filter:drop-shadow(0 5px 9px #1a423622)}
+#puffs .thought span{padding:11px 14px;display:grid;place-content:center;white-space:pre-line;overflow:hidden;word-break:break-word;font:400 13px/19px var(--sans);height:100%;border-radius:19px;background:#fffef5e6;transform-origin:var(--tail) bottom;animation:breathe-in .4s var(--enter) both,home-float 3.5s .4s ease-in-out infinite}
+#puffs .thought:hover span{background:#fff}
+.thought i{position:absolute;left:var(--tail);border-radius:50%;background:#fffef5e6;animation:smoke .19s var(--enter) both;pointer-events:none}
+.thought i:nth-of-type(1){top:82px;translate:calc(var(--drift) * .84) 0;width:5px;height:5px;margin-left:-2px}
+.thought i:nth-of-type(2){top:73px;translate:calc(var(--drift) * .46) 0;width:7px;height:7px;margin-left:-8px;animation-delay:.06s}
+.thought i:nth-of-type(3){top:60px;translate:calc(var(--drift) * .1) 0;width:11px;height:11px;animation-delay:.12s}
+#puffs .leaving{opacity:0;pointer-events:none}
+@keyframes smoke{from{opacity:0;translate:0 5px}}
+@keyframes breathe-in{0%,35%{opacity:0;scale:.9;translate:0 6px}}
+.islandAction{width:396px;max-width:94vw;max-height:93dvh;overflow:auto;padding:26px;background:linear-gradient(140deg,#ffffffed,#f4fbfae0);backdrop-filter:blur(16px);box-shadow:var(--shadow)}
+.islandAction h2{line-height:1.3;overflow-wrap:anywhere;margin:0 0 18px}
+.islandAction :is(input,textarea){width:100%;font:15px/1.45 var(--sans);border:1px solid #37657834;background:#ffffffbd;cursor:text;user-select:text;padding:12px 14px;border-radius:14px;color:var(--heading);resize:vertical;margin:5px 0}
+.islandAction .row{justify-content:flex-end;margin-top:14px;gap:14px}
+.islandAction .primary{width:auto;padding:0 20px;min-height:43px}
+.islandAction button:disabled,#composer button:disabled{opacity:.5;cursor:default}
+.islandAction [role=status]{font-size:13px;color:#9d4223;margin:12px 0 0}
+.islandAction dl{display:grid;grid-template-columns:1fr auto;gap:10px;padding:16px;background:#fff9;border-radius:15px;margin:10px 0}
+.islandAction dd{margin:0;text-align:right;font-weight:600}
+.giftSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 16px}
+.giftSteps button{white-space:nowrap;padding:0 3px;background:var(--mist);color:var(--deep);font-size:12px}
+.giftSteps button:hover{background:var(--active)}
+.shared #totals{justify-content:flex-start;gap:30px;padding:15px 0 12px}
+.shared #stream .byline>div{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;flex:1}
+.shared #stream .byline>div>div{margin-left:auto}
+.shared #stream .link{font-size:12px;color:var(--deep);min-height:28px;min-width:30px;padding:0 5px}
+.shared #stream time{font-size:11px;font-weight:400;color:var(--muted)}
+.shared #stream .replies>div{margin:10px 0;background:#ffffff85;padding:10px 14px;border-radius:14px;overflow-wrap:anywhere}
+.shared #stream .replies strong{font-size:12px;font-weight:600;margin-right:10px}
+.shared #stream section .star svg{stroke:#d5a642}
+.shared #stream section .shell svg{stroke:#c88170}
+.shared #stream section button:disabled{cursor:default;background:transparent}
+.shared #stream section{gap:6px;flex-wrap:wrap}
+.shared #stream form button{white-space:nowrap;flex:none;padding:0 9px;min-width:46px}
+.shared #stream form input{flex:1;width:auto;min-width:0}
+.shared #stream section button:disabled{opacity:.85}
+.shared.reading #toast{pointer-events:none}
+#homeMarker:before,#homeMarker:after{pointer-events:none}
+.shared #stream .pageMore{background:var(--mist);width:100%;margin:8px 0}
+.shared article.featured{animation:focus-post 2.8s ease-out}
+@keyframes focus-post{0%,36%{background:#fff2c691;box-shadow:0 0 0 10px #fff2c691}}
+@media(max-width:1000px){
+ .shared:not(.reading) #places span{display:none}
+ .shared:not(.reading) #places svg{display:block}
+}
+@media(max-width:780px){
+ .shared .build{left:51%}
+ .shared #places button{padding:0 6px;min-width:31px}
+ .shared #places{gap:0}
+ .shared #places span{display:none}
+ .shared #places svg{display:block}
+ .shared #connection{bottom:calc(var(--edge) + 60px);max-width:calc(100vw - 72px)}
+ .shared.reading #places{display:none}
+ .shared.reading #toast{top:max(14px,env(safe-area-inset-top));white-space:nowrap}
+ .shared #stream input,.islandAction :is(input,textarea){font-size:16px}
+ .islandAction{padding:20px}
+ .shared #library{bottom:90px}
+ .shared.placing #blueprint{max-height:59dvh}
+}
+@media(max-width:480px){
+ .shared .build{left:58%}
+ .shared #work{bottom:90px}
+ .shared #zoom{gap:0}
+ .shared #build{padding:0 12px}
+ .shared.reading #zoom{flex-direction:row}
+}
+@media(prefers-reduced-motion:reduce){
+ #homeMarker:before,#homeMarker:after,#homeMarker svg,#puffs .thought span,.thought i,.shared article.featured{animation:none}
+ #puffs,#puffs .thought{transition:none}
+ .shared article.featured{background:#fff4d2a6}
+}
