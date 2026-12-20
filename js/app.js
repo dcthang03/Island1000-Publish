@@ -1,5 +1,7 @@
 'use strict'
 const isDemo=page==='demo'
+const ENABLE_NPC_SYSTEM = false
+const ENABLE_OWNER_CHARACTER_CONTROL = false
 const shared=!isDemo&&islandData.enabled
 const storageKey='Island1000.diary.parcels.v5'+(isDemo?'.demo':'')
 let entries=[],state,selected=null,visiting=null,previous,stories={},readOnly=false
@@ -122,6 +124,7 @@ function leave(){
  return showDetail(e,false).catch(fail)
 }
 function hit(pt){
+ if(npcSystem?.select(pt))return
  if(shared){
   office.dismissInvite()
   if(harbour.contains(pt)){harbour.arrive();return}
@@ -178,5 +181,11 @@ async function boot(){
   history.replaceState(null,'',location.pathname+(!isDemo&&diaryCloud?'?mode=local':''))
  }
  requestAnimationFrame(animate)
+ const local=!isDemo&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+ if(local&&(ENABLE_NPC_SYSTEM||query.has('npc'))){
+  const ownerControl=shared&&(ENABLE_OWNER_CHARACTER_CONTROL||query.get('ownerControl')==='1')
+  import('./characters/preview.js').then(({start})=>start(query.get('npc')??'1',ownerControl))
+   .catch(error=>{console.error(error);notice('Không thể mở thử nghiệm NPC.')})
+ }
 }
 boot().catch(fail)

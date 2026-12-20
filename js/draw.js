@@ -118,6 +118,7 @@ class VillageRenderer {
    updateHouseEffects(this.slots[i])
    const {x,y,w,h,ox,oy,scale}=p
    const bounds={l:(x-ox)/scale,t:(y-oy)/scale,r:(x+w-ox)/scale,b:(y+h-oy)/scale}
+   const depth=npcSystem?.depthIndex(items,bounds)??items.length
    if(this.gpu){
     const box=[x,y,w,h].join(',')
     if(this.slots[i].box!==box){
@@ -132,12 +133,16 @@ class VillageRenderer {
      if(item.flora)node.alpha=treeAlpha(item)
      if(node.visible)this.activeTextures.add(node.texture.source)
     }
+    npcSystem?.draw(bounds,group,depth)
    }else{
     const ctx=this.ctx
     ctx.save();ctx.scale(pixelScale,pixelScale);ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
     ctx.fillStyle='#103d53';ctx.fillRect(x,y,w,h);ctx.translate(ox,oy);ctx.scale(scale,scale)
     const light=[]
-    for(const item of items)if(visible(item,bounds)){
+    for(let j=0;j<items.length;j++){
+     if(j===depth){ctx.globalAlpha=1;npcSystem.draw(bounds)}
+     const item=items[j]
+     if(!visible(item,bounds))continue
      if(item.mesh){drawRibbon(ctx,item.mesh);continue}
      if(item.light){light.push(item);continue}
      this.activeTextures.add(item.art.source)
@@ -155,6 +160,7 @@ class VillageRenderer {
      if(item.house)ctx.filter='none'
     }
     ctx.globalAlpha=1
+    if(depth===items.length)npcSystem?.draw(bounds)
     if(time!=='sun'){
      ctx.globalCompositeOperation='multiply'
      ctx.fillStyle='#'+hours[time][1].toString(16)
@@ -165,7 +171,11 @@ class VillageRenderer {
     ctx.restore()
    }
   }
-  if(this.gpu)this.gpu.render(this.root)
+  if(this.gpu){
+   // Keep static slot indices unchanged for patchSites and the next frame.
+   try{this.gpu.render(this.root)}
+   finally{npcSystem?.layer?.removeFromParent()}
+  }
  }
  stats(){
   return {renderer:this.gpu?.constructor.name||'Canvas2D',sources:this.activeTextures.size,

@@ -73,5 +73,9 @@ const harbour=(()=>{
   $('#village').onclick=home
   office.bind()
  }
- return {bind,contains,hover,paint,arrive}
+ function overShip([x,y]){
+  const f=frame()
+  return shipAt((x-f.x)/f.k,(y-f.y)/f.k)
+ }
+ return {bind,contains,hover,paint,arrive,outline,overShip}
 })()

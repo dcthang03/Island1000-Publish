@@ -1,0 +1,34 @@
+{
+  "image": "captain.webp",
+  "size": [
+    2520,
+    3728
+  ],
+  "source": 256,
+  "anchor": [
+    63.0,
+    207.0
+  ],
+  "cell": [
+    126,
+    233
+  ],
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "clips": {
+    "Idle": 24,
+    "Walk": 16
+  },
+  "fps": 12,
+  "orthoScale": 2.04,
+  "modelHeight": 1.8981,
+  "stride": 0.75
+}

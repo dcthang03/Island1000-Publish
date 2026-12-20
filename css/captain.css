@@ -1,0 +1,41 @@
+#npcPreview{
+ display:flex;align-items:center;gap:4px;
+ top:calc(var(--edge) + env(safe-area-inset-top) + 60px);
+ left:var(--edge);z-index:5;padding:3px 6px 3px 14px;
+ font-size:12px;font-weight:600;color:var(--deep)
+}
+#npcPreview select{min-width:65px;font-variant-numeric:tabular-nums}
+#npcPreview label{display:flex;align-items:center;white-space:nowrap;gap:2px}
+#npcPreview label+label{border-left:1px solid var(--divider);padding-left:10px}
+#npcScale{min-width:78px}
+#npcPreview button{border-left:1px solid var(--divider);border-radius:0 14px 14px 0}
+#captainCard{width:min(384px,92vw);max-width:92vw;padding:26px;background:var(--paper)}
+#captainCard form{position:absolute;top:14px;right:14px}
+#captainCard small{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:600;letter-spacing:2px;color:var(--deep)}
+#captainCard small svg{color:#a47a38}
+#captainCard h2{font:600 24px/1.25 var(--serif);letter-spacing:-.5px;margin:14px 0 18px;color:var(--heading)}
+#captainCard dl{border-top:1px solid var(--divider);margin:0;padding:16px 0;display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font-size:13px;line-height:1.45}
+#captainCard dt{color:var(--muted)}
+#captainCard dd{margin:0;font-weight:500}
+#captainControl{
+ position:fixed;left:calc(var(--edge) + env(safe-area-inset-left));top:50%;
+ transform:translateY(-50%);z-index:4;display:block;width:62px;height:62px;
+ background:linear-gradient(155deg,#b0d4d5,#457883);border:0;border-radius:50%;
+ padding:0;overflow:hidden;touch-action:manipulation;
+ box-shadow:0 3px 10px #142f4140;filter:brightness(.63);
+ transition:filter .18s,box-shadow .18s
+}
+#captainControl img{display:block;width:100%;height:100%;object-fit:cover}
+#captainControl[aria-pressed=true]{filter:none;box-shadow:0 0 0 2px #edc875,0 3px 10px #142f4152}
+#captainControl:focus-visible{outline:2px solid var(--paper);outline-offset:4px}
+.characterMode :is(#places,.build,#plus,#minus,#portKey,#portHint,#puffs,#homeMarker){display:none!important}
+.characterMode #view{cursor:crosshair!important}
+@media(max-width:780px),(max-height:500px){
+ #captainControl{width:52px;height:52px}
+}
+#captainCard blockquote{margin:0;padding:14px 16px;background:var(--mist);border-left:3px solid #d5a642;border-radius:0 12px 12px 0;color:var(--heading);font:italic 16px/1.5 var(--serif)}
+@media(max-width:780px){
+ #npcPreview{top:calc(100px + env(safe-area-inset-top));padding-left:9px}
+ #npcPreview select{padding:0 4px;min-width:53px}
+ #captainCard{padding:22px}
+}

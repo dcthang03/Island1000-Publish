@@ -1,5 +1,6 @@
 // PixiJS world, one original island unit = 0.25 m. Only water and temporary guides use the top canvas.
 const renderer=new VillageRenderer()
+let npcSystem=null
 const guide=$('#guide'),g=guide.getContext('2d')
 const camera={pos:[-321,-21],scale:4}
 // Projected rectangle of the opaque terrain sprite, including the surrounding sea.
@@ -113,7 +114,9 @@ function compose(){
  things.push({...imageAt(portArt[0],q.x/4,q.y/4,q.width/4,q.height/4),stableKey:portArt[0]})
  if(power)things.push({...imageAt(portArt[1],q.x/4,q.y/4,q.width/4,q.height/4,power),stableKey:portArt[1]})
  things.sort((a,b)=>a.z-b.z)
- return base.concat(ground,things)
+ const items=base.concat(ground,things)
+ items.depthStart=base.length+ground.length
+ return items
 }
 function panels(){
  const {w,h}=mapViewport,scale=camera.scale
@@ -354,12 +357,14 @@ function overlay(ms){
  if(selected&&!completed(selected))paint(g,selected.parcel.polygon,'#ffe8a215','#ffefbc',1.5/scale)
  for(const e of entries)if(e.residence.constructionStatus==='building')paintWork(g,e,scale)
  if(draft)paintDraft(g,draft,scale)
+ npcSystem?.control?.paint(g,ms)
  g.restore()
  if(draft)measurements(g,draft)
  positionBubbles()
 }
 let lastFx=0
 function animate(ms){
+ npcSystem?.advance(ms)
  if(rendered&&ms-lastFx>42&&!document.hidden){
   lastFx=ms
   if(entries.some(e=>e.residence.constructionStatus==='building')){progressWork();invalidate()}
