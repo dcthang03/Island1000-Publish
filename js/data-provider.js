@@ -105,6 +105,18 @@ const islandData=(()=>{
   return read(()=>api.rpc('community_read',{p_island:island.id,p_view:view,p_target:target,
     p_before:cursor?.created_at||null,p_cursor:cursor?.id||null}))
  }
+ function access(user){
+  return read(()=>api.from('island_members').select('id,role,status')
+    .eq('island_id',island.id).eq('user_id',user).maybeSingle())
+ }
+ function managementList(wall,params){
+  return read(()=>api.rpc(wall?'island_wall_review':'island_roster',{...params,p_island:island.id}))
+ }
+ async function moderate(wall,params){
+  const {error}=await api.rpc(wall?'moderate_island_wall':'manage_island_member',{...params,p_island:island.id})
+    .abortSignal(AbortSignal.timeout(12000))
+  if(error)throw error
+ }
  async function send(action,target,text=null,amount=null,key=crypto.randomUUID()){
   if(!identity.current().record)throw Error('resident_required')
   const {data,error}=await (action==='rename'?api.rpc('rename_home',{p_island:island.id,p_house:target,p_name:text}):
@@ -121,7 +133,21 @@ const islandData=(()=>{
  // Broadcast is a hint, never a row. Serialize refreshes and coalesce bursts.
  function watch(apply,status,communityUI){
   const id=island.id,dirty=new Set()
-  let channel,closed=false,online=false,busy=false,full=false,timer,retry,delay=1000
+  let channel,closed=false,online=false,busy=false,full=false,timer,retry,accessTimer,checking=false,again=false,delay=1000
+  function checkAccess(){
+   if(closed||accessTimer)return
+   if(checking){again=true;return}
+   accessTimer=setTimeout(async()=>{
+    accessTimer=null;checking=true
+    try{
+     await identity.refreshAccess()
+     if(!closed)islandManagement.refresh()
+    }finally{
+     checking=false
+     if(again){again=false;checkAccess()}
+    }
+   },180)
+  }
   function schedule(all=false){
    if(closed)return
    full=full||all
@@ -157,14 +183,16 @@ const islandData=(()=>{
   function subscribe(){
    if(closed)return
    const current=channel=api.channel('houses:'+id,{config:{private:false}})
-   current.on('broadcast',{event:'wall_changed'},({payload:p})=>{
+   current.on('broadcast',{event:'membership_changed'},({payload:p})=>{
+    if(current===channel&&p?.island_id===id)checkAccess()
+   }).on('broadcast',{event:'wall_changed'},({payload:p})=>{
     if(!closed&&current===channel&&p?.island_id===id&&uuid.test(p.house_id))communityUI(p.house_id,!!p.preview)
    }).on('broadcast',{event:'house_changed'},receive).subscribe(state=>{
     if(closed||channel!==current)return
     online=state==='SUBSCRIBED'
     if(online){
      clearTimeout(retry);retry=null
-     status('sync');schedule(true);communityUI(null,true)
+     status('sync');schedule(true);communityUI(null,true);checkAccess()
     }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)){
      status('stale')
      if(!retry){
@@ -187,11 +215,12 @@ const islandData=(()=>{
   addEventListener('offline',offline)
   subscribe()
   return ()=>{
-   closed=true;clearTimeout(timer);clearTimeout(retry)
+   closed=true;clearTimeout(timer);clearTimeout(retry);clearTimeout(accessTimer)
    removeEventListener('online',resume);removeEventListener('offline',offline)
    if(channel)api.removeChannel(channel)
   }
  }
- return {enabled,open,homes,community,send:(...args)=>trackWrite(send,...args),
+ return {enabled,open,homes,community,access,managementList,moderate:(...args)=>trackWrite(moderate,...args),
+  send:(...args)=>trackWrite(send,...args),
   build:spec=>trackWrite(build,spec),choices:member=>trackWrite(choices,member),watch,get client(){return api}}
 })()

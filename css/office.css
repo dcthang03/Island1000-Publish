@@ -81,6 +81,41 @@ button#brand{touch-action:manipulation}
 #office fieldset button{width:57px;height:57px;padding:0;border-radius:50%}
 #office fieldset .face{width:48px;height:48px}
 #office fieldset button[aria-pressed=true]{box-shadow:0 0 0 2px var(--deep)}
+/* The account panel also holds the resident directory. */
+.islandRole{display:inline-flex;align-items:center;gap:5px;font:600 12px var(--sans);color:var(--muted)}
+.islandRole svg{width:16px;height:16px;stroke-width:1.8}
+.islandRole.owner{color:#8a5d08}
+.islandRole.owner svg{stroke:#ac7507;fill:#ffda67}
+.islandRole.manager{color:#245f9d}
+.islandRole.manager svg{stroke:#2466ae;fill:#d8eaff}
+#residentNumber{display:block;margin-top:3px}
+.managementMenu{border-top:1px solid var(--divider);margin-top:12px;padding-top:10px}
+.managementMenu summary{font:600 16px var(--serif);cursor:pointer;color:var(--heading);padding:5px 0}
+.managementMenu button{width:100%;justify-content:space-between;color:var(--deep);padding:0 6px}
+.managementMenu button svg{width:15px}
+#office[data-mode="management"] #backToCard{width:auto;padding-left:0}
+#office[data-mode="management"] h2{margin:5px 0 16px;font-size:23px;outline:none}
+.memberFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.memberFilters select,.memberFilters button{background:var(--mist);color:var(--deep);font-weight:500;width:100%}
+.memberFilters select{border:1px solid var(--divider);padding:0 6px}
+.memberFilters button{grid-column:1/-1}
+.memberResults{margin-top:12px;max-height:min(415px,48dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.memberResults article{padding:13px 5px;border-top:1px solid var(--divider)}
+.memberInfo{display:flex;align-items:center;gap:12px}
+#office .memberInfo .face{width:40px;height:40px;box-shadow:0 0 0 2px #fff}
+.memberInfo strong{display:block;color:var(--heading);overflow-wrap:anywhere}
+.memberInfo>div>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:5px}
+.memberState{font-size:11px;color:var(--muted)}
+.memberState:before{content:'·';margin-right:6px}
+.memberState.active{color:#27715b}
+.memberState.suspended,.memberActions [data-action="suspend"],.memberActions [data-action="hide"]{color:#953f31}
+.memberActions,.memberPages{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;color:var(--deep)}
+.memberActions:not(:empty){margin-top:9px}
+.memberActions button{background:var(--mist);font-size:12px;padding:0 9px}
+.memberActions button:hover,.memberFilters button:hover{background:var(--active)}
+.memberFeedback{font-size:12px;color:var(--deep);line-height:1.5}
+.memberResults p{white-space:pre-wrap}
+body:has(#office[data-mode="management"][open]) #confirm p{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:780px){
  #office{--panel-pad:22px;top:auto;right:0;left:0;margin:0 auto;width:min(100%,500px);
   max-height:calc(var(--visible-height) - 10px - env(safe-area-inset-top));border-radius:22px 22px 0 0;

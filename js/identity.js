@@ -3,6 +3,13 @@
 const identity=(()=>{
  let api,listener,subscription,userId=null,version=0,record=null,phase='loading',refreshAt,readVersion=0
  const current=()=>({phase,record})
+ const inactive=status=>['pending','suspended','left'].includes(status)
+ function restrict(status){
+  ++version
+  ++readVersion
+  record=null;phase=inactive(status)?status:'unavailable'
+  listener(current())
+ }
  function clear(next='visitor'){
   ++version;userId=null;record=null
   phase=next;listener(current())
@@ -10,7 +17,7 @@ const identity=(()=>{
  function sync(session,force=false){
   const id=session?.user?.id
   if(!id){if(userId||phase!=='visitor')clear();return}
-  if(!force&&userId===id&&['ready','loading'].includes(phase))return
+  if(!force&&userId===id&&(['ready','loading'].includes(phase)||inactive(phase)))return
   const generation=++version
   userId=id;record=null;phase='loading';listener(current())
   // Never wait on another SDK call within the auth-state callback.
@@ -25,10 +32,13 @@ const identity=(()=>{
      }
      throw error||Error()
     }
+    const member=await islandData.access(id)
+    if(generation!==version)return
+    if(member?.status!=='active')return restrict(member?.status)
     const {data,error:failure}=await api.rpc('my_residence').abortSignal(AbortSignal.timeout(10000)).maybeSingle()
     if(generation!==version)return
-    if(failure||!data||data.user_id!==id)throw failure||Error()
-    record={...data,email:user.email}
+    if(failure||!data||data.user_id!==id||data.membership_id!==member.id)throw failure||Error()
+    record={...data,email:user.email,role:member.role}
     phase='ready'
     listener(current())
    }catch{
@@ -43,7 +53,10 @@ const identity=(()=>{
    if(start!==version)return
    if(error)throw error
    sync(data.session)
-   if(refresh&&record&&start===version)await refreshProfile()
+   if(refresh&&start===version){
+    await refreshAccess()
+    if(record&&start===version)await refreshProfile()
+   }
   }catch{
    // The SDK emits SIGNED_OUT for revoked sessions. A failed network
    // request alone must not discard a session or prompt for a password.
@@ -77,11 +90,30 @@ const identity=(()=>{
   }
   addEventListener('online',resume)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()})
+  // Recheck inactive sessions too, in case a realtime invalidation was missed.
+  setInterval(()=>{if(subscription&&!document.hidden)refreshAccess()},45000)
   // Supabase normally uses BroadcastChannel. Re-read through the SDK on
   // storage changes too, including browsers where broadcasts are blocked.
   addEventListener('storage',e=>{
    if(subscription&&(e.key===null||e.key===api.auth.storageKey))reload()
   })
+ }
+ let accessVersion=0
+ async function refreshAccess(){
+  if(!userId||phase==='loading')return
+  const generation=version,request=++accessVersion
+  try{
+   const member=await islandData.access(userId)
+   if(generation!==version||request!==accessVersion)return
+   if(member?.status!=='active'){
+    if(phase!==member?.status)restrict(member?.status)
+   }else if(!record||record.membership_id!==member.id){
+    sync({user:{id:userId}},true)
+   }else if(record.role!==member.role){
+    record={...record,role:member.role}
+    listener(current(),true)
+   }
+  }catch{/* A network error does not change the Auth session. RPCs still enforce membership. */}
  }
  async function refreshProfile(){
   if(!record)return
@@ -89,8 +121,8 @@ const identity=(()=>{
   try{
    const {data,error}=await api.rpc('my_residence').abortSignal(AbortSignal.timeout(10000)).maybeSingle()
    if(generation!==version||request!==readVersion||error)return
-   if(data?.user_id!==userId){record=null;phase='unavailable';listener(current());return}
-   record={...data,email:record.email}
+   if(data?.user_id!==userId){restrict();await refreshAccess();return}
+   record={...data,email:record.email,role:record.role}
    listener(current(),true)
   }catch{/* A transient network failure leaves the previously verified session intact. */}
  }
@@ -133,5 +165,5 @@ const identity=(()=>{
   if(error)throw error
   if(userId)clear()
  }
- return {bind,current,authenticate,edit,changePassword,logout,reload,refreshProfile}
+ return {bind,current,authenticate,edit,changePassword,logout,reload,refreshProfile,refreshAccess}
 })()

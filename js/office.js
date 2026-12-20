@@ -37,10 +37,11 @@ const office=(()=>{
  }
  function card(r){
   const date=new Date(r.joined_at).toLocaleDateString('vi-VN')
-  return '<div class="residentCard">'+face(r.avatar_key)+'<div><h2 id="officeHeading" dir="auto"></h2><strong id="residentNumber"></strong></div></div>'+
+  return '<div class="residentCard">'+face(r.avatar_key)+'<div><h2 id="officeHeading" dir="auto"></h2>'+islandManagement.badge(r.role)+'<strong id="residentNumber"></strong></div></div>'+
    '<p id="residentBio" dir="auto"></p><dl class="officeDetails"><dt>Ngày gia nhập</dt><dd>'+date+'</dd><dt>Nhà ở</dt><dd>'+(r.house_id?'Đã có nhà':'Chưa có nhà')+'</dd></dl>'+
    '<div class="officeCounts"><span>'+icon('star')+' Star <b id="myStars"></b></span><span>'+icon('shell')+' Shell <b id="myShell">…</b></span></div>'+
    '<p id="accountEmail"></p>'+action('editProfile','Chỉnh sửa hồ sơ',true)+(r.house_id?'':action('browseHomes','Bộ sưu tập kiến trúc'))+
+   islandManagement.menu(r.role)+
    '<div class="officePair">'+action('changePassword','Đổi mật khẩu')+action('logout','Đăng xuất')+'</div>'
  }
  function editForm(r){
@@ -55,11 +56,17 @@ const office=(()=>{
  function show(next){
   const {record:r,phase}=identity.current()
   ++revision
+  islandManagement.close()
   mode=phase==='ready'?(['edit','password'].includes(next)?next:'profile'):
     phase==='visitor'||phase==='expired'?(next==='register'?'register':'login'):phase
   const prevEmail=$('#officeEmail')?.value||''
   if(mode==='login'||mode==='register')content.innerHTML=formFor(mode==='register')
   else if(mode==='loading')content.innerHTML='<h2 id="officeHeading">Đang mở hồ sơ…</h2>'
+  else if(['suspended','pending','left'].includes(mode)){
+   const title={suspended:'Tạm đình chỉ quyền cư dân',pending:'Đang chờ duyệt',left:'Bạn đã rời đảo'}[mode]
+   content.innerHTML='<h2 id="officeHeading">'+title+'</h2><p>Bạn vẫn có thể tham quan đảo và đọc Wall công khai.</p>'+
+    action('checkAccess','Kiểm tra lại',true)+action('logout','Đăng xuất')
+  }
   else if(mode==='unavailable')content.innerHTML='<h2 id="officeHeading">Chưa tải được hồ sơ</h2><p>Kiểm tra kết nối rồi thử lại. Bạn không cần đăng ký lần nữa.</p>'+action('retryProfile','Thử lại',true)+action('logout','Đăng xuất')
   else if(mode==='edit'){
    content.innerHTML=editForm(r)
@@ -92,7 +99,7 @@ const office=(()=>{
   const intent=dialog.open?afterAuth:null
   if(record&&intent==='close')dialog.close()
   onlineHome.session(record,restoring?'restore':intent)
-  if(record||phase==='visitor'||phase==='expired'){
+  if(record||phase==='visitor'||phase==='expired'||['suspended','pending','left'].includes(phase)){
    if(restoring&&buildRequested&&!dialog.open){
     if(record)harbour.arrive()
     else invite.hidden=false
@@ -100,7 +107,7 @@ const office=(()=>{
    restoring=false;afterAuth=null
   }
   window.restoreDiaryView?.()
-  if(dialog.open&&(!background||mode==='profile')){
+  if(dialog.open&&(!background||mode==='profile'||(mode==='management'&&!islandManagement.authorized()))){
    if(phase==='visitor'||phase==='expired')content.replaceChildren()
    show()
   }
@@ -182,6 +189,13 @@ const office=(()=>{
    case 'forgot':message('Khôi phục mật khẩu qua email chưa được mở. Chưa có email nào được gửi.');break
    case 'register':case 'login':show(b.id);break
    case 'editProfile':show('edit');break
+   case 'manageResidents':case 'manageManagers':case 'reviewWall':
+    if(mode!=='profile')return
+    mode=dialog.dataset.mode='management'
+    message();dialog.scrollTop=0
+    islandManagement.open(content,b.id,()=>show())
+    break
+   case 'checkAccess':identity.refreshAccess();break
    case 'browseHomes':dialog.close();select(null);openLibrary();break
    case 'backToCard':show();break
    case 'changePassword':show('password');break
@@ -227,6 +241,7 @@ const office=(()=>{
   $('#inviteClose').onclick=dismissInvite
   dialog.onclose=()=>{
    if(dialog.open)return
+   islandManagement.close()
    ++revision;afterAuth=null;content.replaceChildren();message();hoverHouse(null);invalidate()
    if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})
   }
