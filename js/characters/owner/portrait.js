@@ -8,7 +8,7 @@ export function createPortrait(name,toggle){
  const portrait=new Image()
  portrait.alt=''
  portrait.draggable=false
- portrait.src=new URL('../../../assets/characters/captain-portrait.webp',import.meta.url)
+ portrait.src=assetUrl('assets/characters/captain-portrait.webp')
  button.append(portrait)
  button.onclick=toggle
  document.body.append(button)

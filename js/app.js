@@ -1,7 +1,7 @@
 'use strict'
 const isDemo=page==='demo'
-const ENABLE_NPC_SYSTEM = false
-const ENABLE_OWNER_CHARACTER_CONTROL = false
+const ENABLE_NPC_SYSTEM = true
+const ENABLE_OWNER_CHARACTER_CONTROL = true
 const shared=!isDemo&&islandData.enabled
 const storageKey='Island1000.diary.parcels.v5'+(isDemo?'.demo':'')
 let entries=[],state,selected=null,visiting=null,previous,stories={},readOnly=false
@@ -181,11 +181,15 @@ async function boot(){
   history.replaceState(null,'',location.pathname+(!isDemo&&diaryCloud?'?mode=local':''))
  }
  requestAnimationFrame(animate)
- const local=!isDemo&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)
- if(local&&(ENABLE_NPC_SYSTEM||query.has('npc'))){
-  const ownerControl=shared&&(ENABLE_OWNER_CHARACTER_CONTROL||query.get('ownerControl')==='1')
-  import('./characters/preview.js').then(({start})=>start(query.get('npc')??'1',ownerControl))
-   .catch(error=>{console.error(error);notice('Không thể mở thử nghiệm NPC.')})
+ // Only loopback builds accept overrides. Membership is checked by the
+ // existing identity flow independently of these feature switches.
+ const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
+ if(!isDemo&&((shared&&ENABLE_NPC_SYSTEM)||(local&&query.has('npc')))){
+  const count=local?(query.get('npc')??'1'):'1'
+  const ownerControl=shared&&(local&&query.has('ownerControl')
+   ?query.get('ownerControl')==='1':ENABLE_OWNER_CHARACTER_CONTROL)
+  import('./characters/preview.js').then(({start})=>start(count,ownerControl))
+   .catch(error=>{console.error(error);notice('Không thể tải hệ thống NPC.')})
  }
 }
 boot().catch(fail)

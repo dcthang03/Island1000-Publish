@@ -7,6 +7,9 @@ const {digest,publicFile}=require('./audio.cjs')
 const entries=['index.html','demo.html','catalog.html']
 const prefix='https://diary.rivebase.com/'
 const cssLinks=/(@import\s+["']|url\(\s*["']?)([^"')\r\n]+?)(["']?\s*\)|["'])/gi
+// Relative module imports do not inherit the importing script's URL query.
+const moduleLinks=/(\b(?:from\s+|import\s*(?:\(\s*)?)["'])(\.\.?\/[^"'\r\n]+\.js(?:\?[^"'\r\n]*)?)(["'])/g
+const moduleSource=file=>file==='js/app.js'||file.startsWith('js/characters/')&&file.endsWith('.js')
 const htmlLinks=/(<(?:script|link|img|source)\b[^>]*?\s(?:href|src)\s*=\s*["']|<meta\s+property="og:image"\s+content=")([^"']+)(["'])/gi
 const assets=/\.(?:js|css|json|webp|png|jpe?g|svg|woff2?|mp3|wav|ogg|m4a)$/i
 const audio=/\.(?:mp3|wav|ogg|m4a)$/i
@@ -52,12 +55,12 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
   function version(file){
     assert(known.has(file),'Missing static resource '+file)
     if(versions.has(file))return versions.get(file)
-    assert(!visiting.has(file),'Circular CSS import at '+file)
-    if(file.endsWith('.css')){
+    assert(!visiting.has(file),'Circular import at '+file)
+    if(file.endsWith('.css')||moduleSource(file)){
       visiting.add(file)
-      const css=read(file)
-      const next=rewrite(css,cssLinks,file)
-      if(css!==next)write(file,next)
+      const source=read(file)
+      const next=rewrite(source,moduleSource(file)?moduleLinks:cssLinks,file)
+      if(source!==next)write(file,next)
       visiting.delete(file)
     }
     return fingerprint(file)
@@ -130,9 +133,10 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
         assert.equal(files[file]??parts.get(dir)?.[file.slice(dir.length)],id,file)
       }
     }
-    if(file.endsWith('.css')||file.endsWith('.html')){
+    if(file.endsWith('.css')||file.endsWith('.html')||moduleSource(file)){
       const text=read(file)
-      assert(rewrite(text,file.endsWith('.css')?cssLinks:htmlLinks,file)===text,'Unversioned link in '+file)
+      const pattern=moduleSource(file)?moduleLinks:file.endsWith('.css')?cssLinks:htmlLinks
+      assert(rewrite(text,pattern,file)===text,'Unversioned link in '+file)
     }
     if(/\.(?:js|html|json|css)$/i.test(file)){
       const text=read(file)
@@ -154,6 +158,8 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
     for(const [,url] of read(file).matchAll(/['"]((?:vendor|assets)\/[^'"]+\.(?:js|png|webp))['"]/g))version(url)
   }
   for(const name of ['quay','quay-lights','ship-in'])version('assets/models/harbor/'+name+'.webp')
+  version('css/captain.css')
+  for(const name of ['captain.json','captain.webp','captain-portrait.webp'])version('assets/characters/'+name)
   version('assets/audio/audio-config.json')
   const tracks=JSON.parse(read('assets/audio/audio-manifest.json')).tracks
   for(const row of Object.values(tracks).flat())assert.equal(version('assets/audio/'+row.file),row.hash)

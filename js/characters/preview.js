@@ -92,10 +92,10 @@ function debug(count){
 
 export async function start(value,ownerControl){
  const count=counts.find(n=>String(n)===value)
- if(count===undefined)return
+ if(count===undefined||pending)return
  const css=document.createElement('link')
  css.rel='stylesheet'
- css.href=new URL('../../css/captain.css',import.meta.url)
+ css.href=assetUrl('css/captain.css')
  document.head.append(css)
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
