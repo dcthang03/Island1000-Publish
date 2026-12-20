@@ -39,13 +39,21 @@ function pickHouse(pt){
  const q=worldAt(pt)
  return entries.find(e=>e.residence.constructionStatus==='removed'&&polyDist(q,e.parcel.polygon)<=0)||null
 }
+function houseFrame(e){
+ let item=renderer.slots[0]?.houseMap.get(e)
+ if(!item){
+  const m=viewOf(e)
+  item=packet(buildSprite(m,textures.ready(m.sprite)),houseCenter(e))
+ }
+ const mask=item.art.source&&houseMask(item.art.source)
+ const {l,r,t,b}=mask||{l:0,r:1,t:0,b:1}
+ return {left:item.x+l*item.w,right:item.x+r*item.w,top:item.y+t*item.h,bottom:item.y+b*item.h}
+}
 function houseBounds(e){
- const item=renderer.slots[0]?.houses.find(v=>v.house===e)
- if(!item)return null
+ if(!renderer.slots[0]?.houseMap.has(e))return null
+ const {left,right,top,bottom}=houseFrame(e)
  const {ox,oy,scale}=panels()[0]
- const {l,r,t,b}=houseMask(item.art.source)||{l:0,r:1,t:0,b:1}
- return {left:ox+(item.x+l*item.w)*scale,right:ox+(item.x+r*item.w)*scale,
-         top:oy+(item.y+t*item.h)*scale,bottom:oy+(item.y+b*item.h)*scale}
+ return {left:ox+left*scale,right:ox+right*scale,top:oy+top*scale,bottom:oy+bottom*scale}
 }
 
 // Two reusable effects, never one filter per building. The alpha samples are in
@@ -143,11 +151,6 @@ function paintHouseEffect(ctx,item,scale){
  }
 }
 
-let cameraSlide=0
-function stopCameraSlide(){
- cancelAnimationFrame(cameraSlide)
- cameraSlide=0
-}
 function revealHouse(e){
  const box=houseBounds(e),panel=$('#resident')
  if(!box)return
@@ -158,13 +161,6 @@ function revealHouse(e){
  const toolbarGap=mobile?Math.max(...$$('.bar').map(bar=>bar.offsetHeight))+22:0
  const shift=mobile?[0,Math.min(Math.max(0,box.top-8),box.bottom-top+toolbarGap)]
                    :[Math.min(Math.max(0,box.left-8),box.right-left+40),0]
- const start=camera.pos,end=limitCamera(plus(start,shift,1/camera.scale))
- const t0=performance.now()
- function tick(ms){
-  const t=reduceMotion.matches?1:clamp((ms-t0)/400)
-  camera.pos=mix(start,end,1-(1-t)**3)
-  invalidate()
-  cameraSlide=t<1?requestAnimationFrame(tick):0
- }
- if(dist(start,end)>0)tick(t0)
+ const {pos,scale}=camera
+ if(shift[0]||shift[1])slideCamera(()=>({pos:plus(pos,shift,1/scale),scale}),null,400)
 }

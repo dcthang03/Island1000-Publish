@@ -107,15 +107,16 @@ function visit(){
  $('#back').hidden=false
  $('#back strong').textContent=nameOf(visiting)+' · HD'
  const m=viewOf(visiting)
- camera.pos=plus(project(houseCenter(visiting)),[0,-m.height*.3])
- camera.scale=Math.max(1,Math.min((innerWidth-24)*48/m.frame[0],(innerHeight-163)*48/m.frame[1]))
+ const {w,h}=mapViewport
+ setCamera(plus(project(houseCenter(visiting)),[0,-m.height*.3]),
+  Math.max(1,Math.min((w-24)*48/m.frame[0],(h-163)*48/m.frame[1])))
  return showDetail(visiting,true).catch(fail)
 }
 function leave(){
  if(!visiting)return
  const e=visiting
  hideJournal();hideFloor();visiting=null
- Object.assign(camera,previous)
+ setCamera(previous.pos,previous.scale)
  $('#back').hidden=true
  document.body.classList.remove('visiting')
  return showDetail(e,false).catch(fail)
@@ -163,7 +164,9 @@ async function boot(){
  state=contextFor(entries)
  await Promise.all([renderer.init(),textures.reserve('island',sharedArt)])
  landscape()
- controls();resizeScene();villageView()
+ controls();resizeScene()
+ if(mobileMap())fullView()
+ else villageView()
  await refresh()
  syncBubbles()
  const query=new URLSearchParams(location.search),chosen=query.get('build')

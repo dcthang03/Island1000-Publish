@@ -51,7 +51,7 @@ async function syncHomes(rows,ids){
    else{
     document.body.classList.remove('visiting')
     $('#back').hidden=true
-    Object.assign(camera,previous)
+    setCamera(previous.pos,previous.scale)
    }
   }else{
    stopCameraSlide()

@@ -52,29 +52,12 @@ const harbour=(()=>{
   g.closePath();g.lineJoin='round';g.fillStyle='#ffedbd24';g.fill()
   g.lineWidth=1.7/k;g.strokeStyle='#fff6ccec';g.stroke();g.restore()
  }
- function travel(pos,zoom,done,duration=740){
-  stopCameraSlide();hover(false);hoverHouse(null)
-  const start=performance.now(),from=camera.pos,z=camera.scale
-  function tick(ms){
-   const t=reduceMotion.matches?1:clamp((ms-start)/duration)
-   const ease=t*t*(3-2*t)
-   camera.pos=mix(from,pos,ease);camera.scale=z+(zoom-z)*ease;invalidate()
-   if(t<1)cameraSlide=requestAnimationFrame(tick)
-   else{cameraSlide=0;done?.()}
-  }
-  tick(start)
- }
  function arrive(register=false){
   if(draft)cancelDraft()
   $('#library').hidden=true
   select(null);residentPanel.close(true);office.dismissInvite()
-  const mobile=innerWidth<=780
-  const room=mobile?innerWidth:innerWidth-438
-  const scale=Math.min(4.5,room/230,innerHeight/168)
-  const center=[(quayBox.x+950/2.2)/4,(quayBox.y+471/2.2)/4]
-  center[0]+=mobile?0:208/scale
-  center[1]+=mobile?Math.min(145,innerHeight*.19)/scale:0
-  travel(center,scale,()=>office.open(register))
+  hover(false)
+  slideCamera(portView,()=>office.open(register))
  }
  function home(){
   if(!identity.current().record?.house_id)return villageView()
@@ -90,5 +73,5 @@ const harbour=(()=>{
   $('#village').onclick=home
   office.bind()
  }
- return {bind,contains,hover,paint,arrive,travel}
+ return {bind,contains,hover,paint,arrive}
 })()

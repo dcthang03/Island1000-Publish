@@ -131,30 +131,33 @@ const onlineHome=(()=>{
    returnHome(true)
    return
   }
-  if(navigation!=='restore'||office.isOpen()||selected||visiting)return
+  if(navigation!=='restore'||mobileMap()||office.isOpen()||selected||visiting)return
   try{
    const saved=JSON.parse(sessionStorage.getItem(positionKey))
    if(saved?.id===id&&saved.pos?.length===2&&saved.pos.every(Number.isFinite)&&saved.scale>0&&saved.scale<=44){
-    camera.pos=limitCamera(saved.pos);camera.scale=saved.scale;invalidate();return
+    setCamera(saved.pos,saved.scale);return
    }
   }catch{}
-  camera.pos=project([record.position_x,record.position_y]);invalidate()
+  setCamera(project([record.position_x,record.position_y]))
  }
  function returnHome(welcome=false){
   const record=me()
   if(!record?.house_id)return
-  const target=project([record.position_x,record.position_y])
-  select(null);residentPanel.close(true)
+  const pos=project([record.position_x,record.position_y]),scale=camera.scale
+  const mine=()=>entries.find(e=>e.remote.id===record.house_id)
+  $('#library').hidden=true
+  select(null);residentPanel.close(true);harbour.hover(false)
   clearTimeout(highlightTimer)
-  harbour.travel(target,camera.scale,()=>{
+  // Login at the port keeps its welcome framing. The Home button frames the sprite.
+  slideCamera(()=>welcome?{pos,scale}:homeView(mine(),pos),()=>{
    if(me()?.house_id!==record.house_id)return
-   const home=entries.find(e=>e.remote.id===record.house_id)
+   const home=mine()
    if(home){
     highlightHouse(home)
     highlightTimer=setTimeout(()=>{if(!selected)highlightHouse(null)},1750)
    }
    if(welcome)notice('Chào mừng trở về nhà, '+record.display_name+'.',4000)
-  },clamp(800+dist(camera.pos,target)*1.8,800,1400))
+  },welcome?clamp(800+dist(camera.pos,pos)*1.8,800,1400):800)
  }
  function confirm(subject){
   if(requesting||modal.open)return

@@ -35,6 +35,7 @@ button:hover,a:hover,select:hover{background:var(--mist)}
 button[aria-pressed=true],a[aria-current],#play{background:var(--active);color:var(--heading)}
 svg{height:19px;width:19px;stroke:currentColor;stroke-width:1.68;stroke-linejoin:round;stroke-linecap:round;fill:none;flex-shrink:0}
 #view,#stage,#guide{width:100%;height:100%;position:absolute;inset:0;display:block;touch-action:none}
+#stage{height:100dvh;overscroll-behavior:none}
 #view{cursor:grab}
 #view.drag{cursor:grabbing}
 #guide,#chips{pointer-events:none}

@@ -2,6 +2,9 @@
 const renderer=new VillageRenderer()
 const guide=$('#guide'),g=guide.getContext('2d')
 const camera={pos:[-321,-21],scale:4}
+// Projected rectangle of the opaque terrain sprite, including the surrounding sea.
+const terrainRect={x:-700,y:-412.5,w:1400,h:775}
+let mapViewport={w:innerWidth,h:innerHeight},cameraSlide=null
 const harborFiles=['quay','quay-lights','ship-in'].map(f=>'assets/models/harbor/'+f+'.webp')
 const sharedArt=[atlas,shore,land,...harborFiles]
 let c,shoreKit,portArt,runTime=0,underway=false,phase=0
@@ -19,12 +22,13 @@ function imageAt(img,x,y,w,h,light=0){
 function landscape(){
  const canvas=board(4096,2268)
  c=canvas.getContext('2d')
- c.scale(canvas.width/5600,canvas.height/3100);c.translate(2800,1650)
- c.drawImage(textures.ready(land),-2800,-1650,5600,3100)
+ const {x,y,w,h}=terrainRect
+ c.scale(canvas.width/(4*w),canvas.height/(4*h));c.translate(-4*x,-4*y)
+ c.drawImage(textures.ready(land),4*x,4*y,4*w,4*h)
  shoreKit=textures.ready(shore)
  portArt=harborFiles.map(x=>textures.ready(x))
  wildFloor()
- baseItems=[imageAt(canvas,-700,-412.5,1400,775)]
+ baseItems=[imageAt(canvas,x,y,w,h)]
  treeItems=wilderness.plants.map(o=>{
   const p=[o.x/4,o.y/4],item=packet(plant(o.type),p,o.k)
   item.flora=o.index
@@ -112,7 +116,7 @@ function compose(){
  return base.concat(ground,things)
 }
 function panels(){
- const w=innerWidth,h=innerHeight,scale=camera.scale
+ const {w,h}=mapViewport,scale=camera.scale
  return [{x:0,y:0,w,h,ox:w/2-camera.pos[0]*scale,oy:h/2-camera.pos[1]*scale,scale}]
 }
 function screen(pos){
@@ -123,41 +127,134 @@ function worldAt([x,y]){
  const {ox,oy,scale}=panels()[0]
  return invert([(x-ox)/scale,(y-oy)/scale])
 }
-function villageView(){
- const phone=innerWidth<=780
- if(!isDemo&&entries.length){
-  const last=entries.at(-1)
-  camera.pos=project(last.parcel.center)
-  camera.scale=phone?Math.min(innerWidth/145,innerHeight/208):Math.min(innerWidth/300,(innerHeight-90)/219)
-  invalidate();return
- }
- camera.pos=phone?[-324,-22]:[-319,-16]
- camera.scale=phone?Math.min(innerWidth/200,innerHeight/281):Math.min(innerWidth/375,(innerHeight-90)/275)
+// One CSS pixel of bleed on each side protects fractional device-pixel edges.
+function minZoom(){
+ const {w,h}=mapViewport
+ return Math.max((w+2)/terrainRect.w,(h+2)/terrainRect.h)
+}
+function boundedCamera(pos,zoom){
+ const scale=clamp(zoom,minZoom(),44)
+ const {x,y,w,h}=terrainRect
+ const dx=Math.max(0,(w-(mapViewport.w+2)/scale)/2)
+ const dy=Math.max(0,(h-(mapViewport.h+2)/scale)/2)
+ const cx=x+w/2,cy=y+h/2
+ return {pos:[clamp(pos[0],cx-dx,cx+dx),clamp(pos[1],cy-dy,cy+dy)],scale}
+}
+function stopCameraSlide(){cameraSlide=null}
+function setCamera(pos,scale=camera.scale){
+ stopCameraSlide()
+ Object.assign(camera,boundedCamera(pos,scale))
  invalidate()
+}
+function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt){
+ const scale=clamp(camera.scale*f,minZoom(),44)
+ // Keep the projected point under the moving midpoint of a pinch.
+ const anchor=project(worldAt(previousPt))
+ setCamera(plus(anchor,[mapViewport.w/2-pt[0],mapViewport.h/2-pt[1]],1/scale),scale)
+}
+function slideCamera(destination,done,duration=740){
+ const {pos,scale}=destination()
+ cameraSlide={from:{...camera},to:boundedCamera(pos,scale),destination,done,duration,start:performance.now()}
+ invalidate()
+}
+function stepCamera(){
+ const {from,to,start,duration,done}=cameraSlide
+ const t=reduceMotion.matches?1:clamp((performance.now()-start)/duration)
+ if(t===1){
+  stopCameraSlide()
+  Object.assign(camera,to)
+  done?.()
+  return
+ }
+ const ease=t*t*(3-2*t)
+ // Interpolate the screen transform so long flights slow down as we zoom in.
+ camera.scale=from.scale+(to.scale-from.scale)*ease
+ camera.pos=mix(from.pos,to.pos,ease*to.scale/camera.scale)
+ invalidate()
+}
+function mobileMap(){
+ const {w,h}=mapViewport
+ return w<=780||h<=500&&matchMedia('(pointer: coarse)').matches
+}
+const cameraZoom={
+ overview(){
+  const {w,h}=mapViewport
+  return mobileMap()?minZoom():Math.max(minZoom(),Math.min((w-10)/1295,(h-110)/672.5))
+ },
+ publicBuilding(){return Math.min(mapViewport.w/239,mapViewport.h/174)},
+ portOffice(){
+  const {w,h}=mapViewport
+  return Math.min(4.5,(w<=780?w:w-438)/230,h/168)
+ },
+ home(size){
+  const ratio={S:1.5,M:1.42,L:1.35}
+  return Math.max(minZoom(),cameraZoom.portOffice())*(ratio[size]||1.42)
+ }
+}
+function villageView(){
+ const {w,h}=mapViewport,phone=w<=780
+ if(!isDemo&&entries.length){
+  setCamera(project(entries.at(-1).parcel.center),phone?Math.min(w/145,h/208):Math.min(w/300,(h-90)/219))
+ }else setCamera(phone?[-324,-22]:[-319,-16],phone?Math.min(w/200,h/281):Math.min(w/375,(h-90)/275))
 }
 function fullView(){
- camera.pos=[0,-22]
- camera.scale=Math.min((innerWidth-10)/1295,(innerHeight-110)/672.5)
- invalidate()
+ const {x,y,w,h}=terrainRect
+ setCamera(mobileMap()?[x+w/2,y+h/2]:[0,-22],cameraZoom.overview())
 }
-function zoomBy(f,pt=[innerWidth/2,innerHeight/2]){
- const before=project(worldAt(pt))
- camera.scale=clamp(camera.scale*f,Math.min(innerWidth/1390,innerHeight/775),44)
- camera.pos=plus(camera.pos,minus(before,project(worldAt(pt))))
- invalidate()
+function portView(){
+ const {w,h}=mapViewport,mobile=w<=780,scale=cameraZoom.portOffice()
+ const pos=[(quayBox.x+950/2.2)/4,(quayBox.y+471/2.2)/4]
+ pos[0]+=mobile?0:208/scale
+ pos[1]+=mobile?Math.min(145,h*.19)/scale:0
+ return {pos,scale}
+}
+function homeView(e,fallback){
+ const {w,h}=mapViewport
+ const frame=e&&houseFrame(e)
+ if(!frame)return {pos:fallback,scale:cameraZoom.home()}
+ const {left,right,top,bottom}=frame
+ // The resident sheet is closed before measuring the remaining map controls.
+ const preferred=cameraZoom.home(e.parcel.size)
+ const halfWidth=(right-left)*preferred/2+8
+ const upper=$('header').getBoundingClientRect().bottom
+ let lower=$('#places').getBoundingClientRect().top||h
+ for(const bar of $$('#zoom,#connection,#work')){
+  const box=bar.getBoundingClientRect()
+  if(box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth)lower=Math.min(lower,box.top)
+ }
+ const scale=Math.min(preferred,(w-32)/(right-left),(lower-upper-64)/(bottom-top))
+ const center=[(left+right)/2,(top+bottom)/2]
+ center[1]+=(h-upper-lower)/(2*Math.max(minZoom(),scale))
+ return {pos:center,scale}
 }
 function resizeScene(){
- guide.width=innerWidth*pixelScale;guide.height=innerHeight*pixelScale
- renderer.resize();invalidate()
+ const stage=$('#stage'),vv=window.visualViewport
+ // Safari can update the visible area before the dynamic CSS viewport catches up.
+ const visible=vv&&vv.scale===1?Math.ceil(vv.height+vv.offsetTop):0
+ stage.style.minHeight=visible+'px'
+ const w=stage.clientWidth,h=stage.clientHeight
+ if(!w||!h||rendered&&w===mapViewport.w&&h===mapViewport.h)return
+ const overview=camera.scale===minZoom()
+ mapViewport={w,h}
+ Object.assign(camera,boundedCamera(camera.pos,overview?minZoom():camera.scale))
+ if(cameraSlide){
+  const {pos,scale}=cameraSlide.destination()
+  cameraSlide.to=boundedCamera(pos,scale)
+ }
+ guide.width=w*pixelScale;guide.height=h*pixelScale
+ renderer.resize(w,h)
+ draw()
 }
 function invalidate(){
- if(!framePending){framePending=true;requestAnimationFrame(draw)}
+ if(!framePending){
+  framePending=true
+  requestAnimationFrame(()=>{framePending=false;draw()})
+ }
 }
-function limitCamera([x,y]){return [clamp(x,-570,575),clamp(y,-340,305)]}
 function draw(){
- framePending=false
  if(!rendered)return
- camera.pos=limitCamera(camera.pos)
+ if(cameraSlide)stepCamera()
+ Object.assign(camera,boundedCamera(camera.pos,camera.scale))
  renderer.draw(panels())
  overlay(performance.now());drawn++
 }
@@ -234,7 +331,7 @@ function water(ms){
  const t=ms*.001
  for(let i=0;i<waterPoints.length;i+=2){
   const x=waterPoints[i],y=waterPoints[i+1]
-  if(ox+x*scale/4<0||oy+y*scale/4<0||ox+x*scale/4>innerWidth||oy+y*scale/4>innerHeight)continue
+  if(ox+x*scale/4<0||oy+y*scale/4<0||ox+x*scale/4>mapViewport.w||oy+y*scale/4>mapViewport.h)continue
   const ph=i*15.27+t*(.95+i%13*.047)+x*.018+y*.07
   const k=.5+.5*Math.sin(ph)
   g.globalAlpha=k*k*k*(time==='moon'?.13:.45);g.fillStyle='#e4ffff'
@@ -249,7 +346,7 @@ function water(ms){
 }
 function overlay(ms){
  g.setTransform(pixelScale,0,0,pixelScale,0,0)
- g.clearRect(0,0,innerWidth,innerHeight)
+ g.clearRect(0,0,mapViewport.w,mapViewport.h)
  water(ms)
  const {ox,oy,scale}=panels()[0]
  if(shared)harbour.paint()

@@ -43,15 +43,15 @@ class VillageRenderer {
   if(location.protocol!=='file:'){
    try{
     this.gpu=await PIXI.autoDetectRenderer({canvas:view,width:innerWidth,height:innerHeight,
-     preference:'webgl',background:0x103d53,antialias:false,resolution:Math.min(devicePixelRatio,2),autoDensity:true})
+     preference:'webgl',background:0x103d53,antialias:false,resolution:pixelScale,autoDensity:false})
    }catch(e){console.warn('Canvas 2D',e.message)}
   }
   if(!this.gpu)this.ctx=view.getContext('2d')
   this.resize()
  }
- resize(){
-  if(this.gpu)this.gpu.resize(innerWidth,innerHeight)
-  else {view.width=innerWidth*pixelScale;view.height=innerHeight*pixelScale}
+ resize(w=innerWidth,h=innerHeight){
+  if(this.gpu)this.gpu.resize(w,h)
+  else {view.width=w*pixelScale;view.height=h*pixelScale}
  }
  makeNode(item){
   const node=item.mesh?new PIXI.Mesh({geometry:item.mesh.geometry,texture:tex(soil)}):new PIXI.Sprite(tex(item.art))

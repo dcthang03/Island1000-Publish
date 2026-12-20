@@ -4,8 +4,12 @@ function mapControls(){
  $('#close').onclick=()=>select(null)
  for(const b of $$('#places button,#zoom button:not(#audio)'))b.addEventListener('click',stopCameraSlide)
  $('#fit').onclick=fullView;$('#village').onclick=villageView
- $('#port').onclick=()=>{camera.pos=[-370,55];camera.scale=Math.min(innerWidth/239,innerHeight/174);invalidate()}
+ $('#port').onclick=()=>setCamera([-370,55],cameraZoom.publicBuilding())
  $('#plus').onclick=()=>zoomBy(1.38);$('#minus').onclick=()=>zoomBy(1/1.38)
+ // Limit native gesture suppression to the map. Forms and sheets keep native scrolling.
+ for(const type of ['touchmove','gesturestart','gesturechange']){
+  view.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})
+ }
  const fingers=new Map(),xy=e=>[e.clientX,e.clientY]
  let start,drag=false,moving=false,offset
  view.onpointerdown=e=>{
@@ -39,11 +43,11 @@ function mapControls(){
   view.classList.toggle('drag',drag&&!moving)
   if(fingers.size===2){
    const peer=[...fingers].find(([k])=>k!==e.pointerId)[1]
-   zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer))
-  }else if(drag){
+   zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer),mid(prev,peer))
+  }else if(drag&&fingers.size===1){
    if(moving&&draft){draft.locked=true;moveDraft(plus(worldAt(now),offset))}
    else{
-    camera.pos=plus(camera.pos,minus(prev,now),1/camera.scale);invalidate()
+    setCamera(plus(camera.pos,minus(prev,now),1/camera.scale))
    }
   }
   fingers.set(e.pointerId,now)
@@ -77,4 +81,6 @@ function mapControls(){
  window.addEventListener('keyup',e=>{if(e.key==='Shift')unshift()})
  window.addEventListener('blur',unshift)
  window.addEventListener('resize',()=>{resizeScene();if(interiorActive())drawFloor()})
+ window.visualViewport?.addEventListener('resize',resizeScene)
+ if(window.ResizeObserver)new ResizeObserver(resizeScene).observe($('#stage'))
 }

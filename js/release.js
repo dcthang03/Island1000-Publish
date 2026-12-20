@@ -34,7 +34,7 @@
   const {pos,scale}=view
   view=null
   if(!Array.isArray(pos)||pos.length!==2||!pos.every(Number.isFinite)||!(scale>0&&scale<=44))return
-  camera.pos=limitCamera(pos);camera.scale=scale;invalidate()
+  setCamera(pos,scale)
  }
 
  function busy(){
