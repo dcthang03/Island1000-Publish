@@ -1,9 +1,9 @@
-import {PlayerController} from './player.js'
-import {CharacterCameraController} from './camera.js'
-import {NavigationController} from './navigation.js'
-import {createPortrait} from './portrait.js'
-import {createMoveMenu,paintRoutes} from './route-preview.js'
-import {OUTDOOR,RUN,WALK} from '../character.js'
+import {PlayerController} from './player.js?v=7c821e5a1fdba46f'
+import {CharacterCameraController} from './camera.js?v=44a9b2e0bc843e01'
+import {NavigationController} from './navigation.js?v=3c3d7d750aab2739'
+import {createPortrait} from './portrait.js?v=ced259840ccd1661'
+import {createMoveMenu,paintRoutes} from './route-preview.js?v=2e857acc95bf84a7'
+import {OUTDOOR,RUN,WALK} from '../character.js?v=de267b99f98f0a0e'
 
 // Ground distances in metres. Only the visibility guard uses CSS pixels.
 export const CHARACTER_TURN_RADIUS = 1.5

@@ -1,4 +1,4 @@
-import {movementIcon} from './portrait.js'
+import {movementIcon} from './portrait.js?v=ced259840ccd1661'
 
 const cream='#ffe6a1',ivory='#fffdf1'
 function outline(ctx,color,weight){

@@ -1,4 +1,4 @@
-import {OUTDOOR,RUN} from '../character.js'
+import {OUTDOOR,RUN} from '../character.js?v=de267b99f98f0a0e'
 
 const run='<circle cx="16" cy="4" r="1.65"/><path d="m5 10 3-4 6 2 2 4 5-1M14 8l-4 6 5 2 2 5M10 14l-4 4-4-1"/>'
 const walk='<circle cx="13" cy="4" r="1.65"/><path d="m5 13 2-4 5-2 3 5 4 1M12 7l-1 7 4 3 1 4M11 14l-2 4-3 3"/>'

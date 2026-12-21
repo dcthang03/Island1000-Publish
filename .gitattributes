@@ -1,3 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 /data/r2-1e/*.json text eol=lf
+/data/r2-1f.js text eol=lf
+/js/r2-1f.js text eol=lf
+/.github/scripts/*.cjs text eol=lf

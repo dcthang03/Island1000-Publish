@@ -1,6 +1,6 @@
-import { CharacterEngine, loadAtlas } from './engine.js'
-import { CHARACTER_VISUAL_SCALE } from './character.js'
-import { captain, makeCaptain, foreground, spawn } from './captain.js'
+import { CharacterEngine, loadAtlas } from './engine.js?v=10f0bb989cb4275c'
+import { CHARACTER_VISUAL_SCALE } from './character.js?v=de267b99f98f0a0e'
+import { captain, makeCaptain, foreground, spawn } from './captain.js?v=c1be6374de17cee0'
 
 const counts=[0,1,10,20,50,100]
 const percentages=[100,150,200,250,300,350,400,450]
@@ -100,7 +100,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=68c871dfd274344c')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

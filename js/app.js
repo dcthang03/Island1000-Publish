@@ -217,7 +217,7 @@ async function boot(){
   const count=local?(query.get('npc')??'1'):'1'
   const ownerControl=shared&&(local&&query.has('ownerControl')
    ?query.get('ownerControl')==='1':ENABLE_OWNER_CHARACTER_CONTROL)
-  import('./characters/preview.js').then(({start})=>start(count,ownerControl))
+  import('./characters/preview.js?v=3809eefe12b330c1').then(({start})=>start(count,ownerControl))
    .catch(error=>{console.error(error);notice('Không thể tải hệ thống NPC.')})
  }
 }

@@ -78,7 +78,20 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
       }
     }
   }
-  assert.equal(remote.size,3200)
+  // INFRA-1F. A published asset needs a valid immutable key and any declared local fallback.
+  assert(initialSet.has('data/r2-1f.js')&&initialSet.has('js/r2-1f.js'),'1F runtime missing')
+  const code=read('data/r2-1f.js').trim()
+  assert(code.startsWith('globalThis.diaryMedia1F=')&&code.endsWith(';'),'Invalid media manifest')
+  const media=JSON.parse(code.slice('globalThis.diaryMedia1F='.length,-1))
+  assert.equal(media.schema,1)
+  for(const [name,e] of Object.entries(media.entries)){
+    assert(/^assets\/[a-z0-9_/-]+\.(?:webp|png|jpg|jpeg)$/i.test(name)&&/^[a-f0-9]{64}$/.test(e.sha),'Invalid media entry')
+    assert.equal(e.object,'assets/v1/'+e.sha+'/'+name.slice(7))
+    if(e.local)assert(initialSet.has(e.local)&&digest(disk(e.local),64)===e.localHash,'Missing fallback '+e.local)
+    if(remote.has(name))assert.equal(remote.get(name),e.sha.slice(0,16))
+    if(!initialSet.has(name))remote.set(name,e.sha.slice(0,16))
+  }
+  assert(remote.size>=3200,'Missing existing HD groups')
   function version(file){
     if(remote.has(file))return remote.get(file)
     assert(known.has(file),'Missing static resource '+file)

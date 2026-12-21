@@ -1,4 +1,4 @@
-import {bearing} from '../character.js'
+import {bearing} from '../character.js?v=de267b99f98f0a0e'
 
 export class PlayerController{
  type='player'

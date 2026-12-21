@@ -1,13 +1,11 @@
-import {clipOffsets} from './character.js'
-import {CharacterNameplates} from './nameplates.js'
+import {clipOffsets} from './character.js?v=de267b99f98f0a0e'
+import {CharacterNameplates} from './nameplates.js?v=0511ebb492ea6ebf'
 
 // This layer belongs to VillageRenderer. It has no canvas, renderer or ticker
 // of its own. Sprite frames and all texture references die with the session.
 async function decodePage(page,signal){
  if(page.source)return
- const image=new Image()
- image.src=await resolveAsset(page.path)
- await image.decode()
+ const image=await globalThis.DiaryAssets.image(page.path,signal,page.size)
  signal.throwIfAborted()
  if(image.width!==page.size[0]||image.height!==page.size[1])throw Error('NPC atlas dimensions')
  page.source=image

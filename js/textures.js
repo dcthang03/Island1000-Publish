@@ -57,10 +57,12 @@ const islandArt=(()=>{
  async function link(path){
   const image=textures.ready(path)
   if(image)return image.currentSrc||image.src
+  if(globalThis.DiaryAssets?.has(path))return globalThis.DiaryAssets.url(path)
   if(!available(path))return resolveAsset(mapKey(path))
   return origin+await resolveAsset(path)
  }
  async function load(path,localImage){
+  if(globalThis.DiaryAssets?.has(path))return globalThis.DiaryAssets.image(path)
   if(!allowed.test(path))return read(localImage,await resolveAsset(path),false)
   const url=await resolveAsset(path)
   if(available(path)&&url.split(/[?#]/,1)[0]===path){

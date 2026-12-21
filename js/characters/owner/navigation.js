@@ -1,4 +1,4 @@
-import {onDeck} from '../captain.js'
+import {onDeck} from '../captain.js?v=c1be6374de17cee0'
 
 // Bounds in the original quay artwork's deck units (4 per metre). The dock
 // is one image, so leave a margin inside its edges and around the equipment.
