@@ -1,4 +1,6 @@
-export function createPortrait(name,toggle){
+export function createPortrait(name,toggle,focus){
+ const group=document.createElement('div')
+ group.id='captainTools'
  const button=document.createElement('button')
  button.id='captainControl'
  button.type='button'
@@ -11,35 +13,22 @@ export function createPortrait(name,toggle){
  portrait.src=assetUrl('assets/characters/captain-portrait.webp')
  button.append(portrait)
  button.onclick=toggle
- document.body.append(button)
- return button
-}
-
-// Capture map gestures only while controlling an actor. A drag or pinch is
-// never a destination. Leave the header, dialogs and audio controls alone.
-export function captureMap(tap,signal){
- const fingers=new Set()
- let start
- const listen=(type,handler)=>view.addEventListener(type,e=>{
-  e.stopImmediatePropagation()
-  if(e.cancelable)e.preventDefault()
-  handler?.(e,[e.clientX,e.clientY])
- },{capture:true,passive:false,signal})
- listen('wheel')
- listen('pointerdown',(e,pt)=>{
-  if(e.button!==0)return
-  if(e.isTrusted)view.setPointerCapture(e.pointerId)
-  start=fingers.size?null:pt
-  fingers.add(e.pointerId)
- })
- listen('pointermove',(e,pt)=>{
-  if(start&&fingers.has(e.pointerId)&&dist(start,pt)>6)start=null
- })
- for(const type of ['pointercancel','lostpointercapture','pointerup']){
-  listen(type,(e,pt)=>{
-   if(!fingers.delete(e.pointerId))return
-   if(type==='pointerup'&&start&&dist(start,pt)<=6)tap(pt)
-   start=null
-  })
+ const find=document.createElement('button')
+ find.type='button'
+ find.id='findCharacter'
+ find.className='glass'
+ find.title='Tìm nhân vật'
+ find.setAttribute('aria-label',find.title)
+ find.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>'
+ find.onclick=focus
+ find.hidden=true
+ group.append(button,find)
+ document.body.append(group)
+ return {
+  group,
+  select(active){
+   pressed(button,active)
+   find.hidden=!active
+  }
  }
 }

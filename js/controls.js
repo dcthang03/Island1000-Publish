@@ -11,11 +11,14 @@ function mapControls(){
   view.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})
  }
  const fingers=new Map(),xy=e=>[e.clientX,e.clientY]
- let start,drag=false,moving=false,offset
+ const activePlayer=()=>npcSystem?.control?.player??null
+ let start,drag=false,moving=false,offset,tapPlayer
  view.onpointerdown=e=>{
   if(shared){harbour.hover(false);office.dismissInvite()}
   if(e.button!==0)return
-  stopCameraSlide()
+  // A tap can retarget the actor during Find. Pan and zoom cancel via setCamera.
+  if(!fingers.size)tapPlayer=activePlayer()
+  if(!tapPlayer||fingers.size)stopCameraSlide()
   hoverHouse(null)
   if(e.isTrusted)view.setPointerCapture(e.pointerId)
   if(!fingers.size){
@@ -30,7 +33,7 @@ function mapControls(){
   const now=xy(e)
   if(!fingers.has(e.pointerId)){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
-   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
+   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&!activePlayer()&&$('#library').hidden){
     const port=shared&&harbour.contains(now)
     hoverHouse(port?null:pickHouse(now))
     if(shared)harbour.hover(port)
@@ -56,13 +59,21 @@ function mapControls(){
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(!fingers.delete(e.pointerId))return
   if(!fingers.size)view.classList.remove('drag')
-  if(!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4){
+  // Discard a tap spanning a selection change, including logout mid-gesture.
+  if(!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()){
    if(!$('#library').hidden)$('#library').hidden=true
    else if(draft)pin(worldAt(xy(e)))
+   else if(tapPlayer)npcSystem.control.destination(xy(e))
    else if(!visiting)hit(xy(e))
   }
  }
- view.addEventListener('wheel',e=>{e.preventDefault();stopCameraSlide();hoverHouse(null);if(shared)harbour.hover(false);zoomBy(Math.exp(-clamp(e.deltaY,-150,150)*.0019),xy(e))},{passive:false})
+ view.addEventListener('wheel',e=>{
+  e.preventDefault()
+  if(fingers.size)drag=true
+  hoverHouse(null)
+  if(shared)harbour.hover(false)
+  zoomBy(Math.exp(-clamp(e.deltaY,-150,150)*.0019),xy(e))
+ },{passive:false})
  window.addEventListener('keydown',e=>{
   if($('dialog[open]'))return
   if(e.key==='Escape'&&!e.isComposing&&!$('#resident').hidden){hideJournal();return}

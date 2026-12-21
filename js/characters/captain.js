@@ -5,7 +5,7 @@ export const captain={
  nationality:'British',hometown:'Falmouth, Cornwall, England',
  occupation:'Retired Merchant Ship Captain',
  greeting:'Welcome to Diary Island. I hope the sea has treated you kindly.',
- speed:.8,height:1.75,direction:5,atlas:'assets/characters/captain'
+ height:1.75,direction:5,atlas:'assets/characters/captain'
 }
 
 // Calibrated against the 1848 x 1100 quay pass. Convert its deck plane to

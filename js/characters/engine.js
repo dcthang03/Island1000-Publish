@@ -64,12 +64,12 @@ export class CharacterEngine{
   this.control?.sync()
   let changed=false
   for(const actor of this.entities){
-   const frame=actor.frame,walking=actor.state==='Walk'
+   const frame=actor.frame,moving=actor.state!=='Idle'
    actor.update(seconds)
    if(changed)continue
    const displayed=this.displayed.has(actor)
    if(!actor.visible){changed=displayed;continue}
-   if(displayed)changed=walking||actor.state==='Walk'||frame!==actor.frame
+   if(displayed)changed=moving||actor.state!=='Idle'||frame!==actor.frame
    else if(this.bounds)changed=visible(this.packet(actor),this.bounds)
   }
   this.control?.update(seconds)

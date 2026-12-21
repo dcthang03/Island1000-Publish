@@ -1,5 +1,8 @@
-// Absolute multiplier of the original, metre-calibrated character size.
-export const CHARACTER_VISUAL_SCALE = 4.5
+// Visual size is a multiplier. Movement speeds are in world metres per second.
+export const CHARACTER_VISUAL_SCALE = 3.0
+export const CHARACTER_RUN_SPEED = 3.6
+export const CHARACTER_WALK_SPEED = 1.2
+export const OUTDOOR='OUTDOOR',INDOOR='INDOOR'
 
 // Directions in the rendered sheets are screen compass bearings. Work in
 // metres before the island's vertical foreshortening, so diagonals stay exact.
@@ -58,11 +61,11 @@ export class WaypointController{
 export class CharacterEntity{
  visible=true
  state='Idle'
+ environment=OUTDOOR
  phase=0
  constructor(profile,controller,atlas){
   this.id=profile.id
   this.type=profile.type
-  this.baseMoveSpeed=profile.speed
   this.height=profile.height
   this.homeDirection=this.direction=profile.direction
   this.position=[...profile.position]
@@ -70,20 +73,29 @@ export class CharacterEntity{
   this.atlas=atlas
   // Convert Blender units to metres, including the mesh's original hat.
   this.metresPerUnit=profile.height/atlas.modelHeight
-  // A full Walk cycle is two steps. Calibrate once in unscaled metres.
-  this.baseStride=atlas.stride*this.metresPerUnit
-  this.walkFrames=atlas.clips.Walk
-  this.walkStart=atlas.directions.length*atlas.clips.Idle
-  this.walkFPS=this.walkFrames*this.baseMoveSpeed/this.baseStride
   this.anchor=atlas.anchor
   this.setVisualScale(CHARACTER_VISUAL_SCALE)
+ }
+ setEnvironment(value){
+  if(value!==OUTDOOR&&value!==INDOOR)throw RangeError('Invalid character environment')
+  this.environment=value
+ }
+ get effectiveMoveSpeed(){
+  return this.environment===OUTDOOR?CHARACTER_RUN_SPEED:CHARACTER_WALK_SPEED
+ }
+ get movementClip(){
+  return this.environment===OUTDOOR&&this.atlas.clips.Run?'Run':'Walk'
+ }
+ get stride(){
+  // One complete cycle (two steps), converted to the rendered world size.
+  const {stride,runStride=stride}=this.atlas
+  const units=this.movementClip==='Run'?runStride:stride
+  return units*this.metresPerUnit*this.visualScale
  }
  setVisualScale(value){
   const {atlas}=this
   if(!Number.isFinite(value)||value<=0)throw RangeError('Invalid character scale')
   this.visualScale=value
-  this.effectiveMoveSpeed=this.baseMoveSpeed*this.visualScale
-  this.stride=this.baseStride*this.visualScale
   const factor=this.metresPerUnit*value
   const k=Math.SQRT2*factor*atlas.orthoScale/atlas.source
   this.scale=[k,k*.53*Math.sqrt(3)]
@@ -94,16 +106,18 @@ export class CharacterEntity{
   this.phase=(this.phase+dt*this.atlas.fps)%this.atlas.clips.Idle
  }
  walk(dx,dy,dt,length){
-  const count=this.walkFrames
-  if(this.state!=='Walk'){this.state='Walk';this.phase=count/4}
-  const metres=dt*this.effectiveMoveSpeed
+  const clip=this.movementClip,count=this.atlas.clips[clip]
+  if(this.state!==clip){this.state=clip;this.phase=count/4}
+  const metres=Math.min(length,dt*this.effectiveMoveSpeed)
   this.position[0]+=dx*metres/length
   this.position[1]+=dy*metres/length
-  // The ground distance per frame scales with the sprite. Cadence stays fixed.
-  this.phase=(this.phase+dt*this.walkFPS)%count
+  this.phase=(this.phase+metres*count/this.stride)%count
  }
  get frame(){
   if(this.state==='Idle')return this.direction*this.atlas.clips.Idle+Math.floor(this.phase)
-  return this.walkStart+this.direction*this.walkFrames+Math.round(this.phase)%this.walkFrames
+  // Sheet order is Idle, Walk, then the optional Run clip.
+  const {clips,directions}=this.atlas,count=clips[this.state]
+  const start=directions.length*(clips.Idle+(this.state==='Run'?clips.Walk:0))
+  return start+this.direction*count+Math.round(this.phase)%count
  }
 }
