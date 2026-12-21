@@ -1,4 +1,4 @@
-import {clipOffsets} from './character.js?v=de267b99f98f0a0e'
+import {clipOffsets} from './character.js?v=013605594ba1a8c5'
 import {CharacterNameplates} from './nameplates.js?v=0511ebb492ea6ebf'
 
 // This layer belongs to VillageRenderer. It has no canvas, renderer or ticker
@@ -16,11 +16,39 @@ function legacyGrid(data){
  const frames=Array.from({length:count},(_,i)=>[i%cols*w,Math.floor(i/cols)*h,w,h,...data.anchor])
  return [{image:data.image,size:data.size,first:0,frames}]
 }
-export async function loadAtlas(path,signal,idleOnly=false){
+function validateResident(data,id){
+ const p=data.motion
+ if(data.appearanceId!==id||p?.characterId!==id||data.source!==256||data.fps!==12||
+    data.directions?.join(' ')!=='N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'||
+    data.angles?.length!==16||data.angles.some((a,i)=>a!==i*22.5)||
+    data.anchor?.join()!=='128,220'||data.orthoScale!==2.04||
+    Object.keys(data.clips).join()!=='Idle,Walk,Run'||data.clips.Idle!==24||data.clips.Walk!==16||data.clips.Run!==16||
+    p.walkStride!==data.stride||p.runStride!==data.runStride||p.runSpeed<=p.walkSpeed||
+    ![data.modelHeight,data.stride,data.runStride,p.walkSpeed,p.runSpeed,p.visualScale,p.walkAccelerationDuration,
+     p.walkDecelerationDuration,p.accelerationDuration,p.decelerationDuration,p.startWalkSteps,p.stopWalkSteps,p.shortWalkSteps,
+     p.minimumRunDistance,p.shortPathMaxDistance,p.minRunCycles,p.rules.minimumStepFraction].every(v=>Number.isFinite(v)&&v>0)||
+    [p.walkLeftFootContact,p.walkRightFootContact,p.runLeftFootContact,p.runRightFootContact].join()!=='0,8,0,8'||
+    [p.walkToRunTransitionFrames,p.runToWalkTransitionFrames].some(m=>JSON.stringify(m)!=='[[0,0],[8,8]]'))
+  throw Error('Invalid resident profile')
+ const next={Idle:0,Walk:0,Run:0}
+ for(const {image,clip,size,first,frames} of data.pages){
+  if(!Object.hasOwn(next,clip)||!/^([a-z0-9_-]+)\.webp$/.test(image)||first!==next[clip]||
+    size.length!==2||!size.every(v=>Number.isInteger(v)&&v>0&&v<=4096)||!frames.length)throw Error('Invalid page')
+  for(const rect of frames){
+   const [x,y,w,h,ax,ay]=rect
+   if(rect.length!==6||!rect.every(Number.isInteger)||x<0||y<0||w<1||h<1||
+     x+w>size[0]||y+h>size[1]||ax<0||ax>w||ay<0||ay>256)throw Error('Invalid frame')
+  }
+  next[clip]+=frames.length
+ }
+ for(const key of Object.keys(next))if(next[key]!==16*data.clips[key])throw Error('Missing frames')
+}
+export async function loadAtlas(path,signal,idleOnly=false,residentId){
  const response=await fetch(await resolveAsset(path+'.json'),{signal})
  if(!response.ok)throw Error('NPC atlas '+response.status)
  const data=await response.json()
  if(data.clips.Run&&!(data.runStride>0))throw Error('Missing Run stride')
+ if(residentId)validateResident(data,residentId)
  const offsets=clipOffsets(data)
  const pages=data.pages||legacyGrid(data)
  const folder=path.slice(0,path.lastIndexOf('/')+1)
@@ -47,15 +75,75 @@ function cutout(outline){
  return {art:{source:canvas},x:l,y:t,w:canvas.width/k,h:canvas.height/k}
 }
 
+// Retain only Captain's idle page for offline revocation. Page resources
+// are owned by this bank, never by the map or the shared shadow layer.
+class FrameBank{
+ frames=[]
+ pages=new Map()
+ constructor(atlas){
+  this.atlas=atlas
+  try{
+   for(const page of atlas.pages)if(page.source)this.install(page)
+  }catch(error){this.release();throw error}
+ }
+ get ready(){return this.pages.size===this.atlas.pages.length}
+ install(page){
+  if(this.pages.has(page))return
+  const {source,start}=page
+  const texture=renderer.gpu?PIXI.Texture.from(source,true):null
+  this.pages.set(page,texture)
+  if(texture)renderer.gpu.texture.initSource(texture.source)
+  for(const [i,[x,y,w,h,ax,ay]] of page.frames.entries()){
+   const art={source,crop:[x,y,w,h],anchor:[ax,ay]}
+   if(texture)art.texture=new PIXI.Texture({source:texture.source,frame:new PIXI.Rectangle(x,y,w,h)})
+   this.frames[start+i]=art
+  }
+ }
+ prepare(){
+  if(this.ready)return Promise.resolve()
+  if(this.pending)return this.pending
+  const task=this.task=new AbortController()
+  const pages=this.atlas.pages.filter(p=>!this.pages.has(p))
+  this.pending=Promise.all(pages.map(async p=>{
+   const copy={...p,source:null}
+   await decodePage(copy,task.signal)
+   return copy.source
+  })).then(images=>{
+   task.signal.throwIfAborted()
+   pages.forEach((p,i)=>{p.source=images[i];this.install(p)})
+  }).catch(error=>{
+   if(this.task===task)this.release(true)
+   throw error
+  }).finally(()=>{if(this.task===task)this.pending=this.task=null})
+  return this.pending
+ }
+ release(keepIdle=false){
+  this.task?.abort()
+  this.pending=this.task=null
+  for(const [page,texture] of this.pages){
+   if(keepIdle&&(!page.clip||page.clip==='Idle'))continue
+   for(let j=page.start;j<page.start+page.frames.length;j++){
+    this.frames[j]?.texture?.destroy()
+    delete this.frames[j]
+   }
+   if(texture){
+    renderer.activeTextures.delete(texture.source)
+    texture.destroy(true)
+   }
+   renderer.activeTextures.delete(page.source)
+   page.source=null
+   this.pages.delete(page)
+  }
+  if(!keepIdle)this.frames.length=0
+ }
+}
+
 export class CharacterEngine{
  constructor(atlas,entities,foreground,inspect){
-  this.atlas=atlas
+  this.bank=this.homeBank=new FrameBank(atlas)
   this.entities=entities
   this.inspect=inspect
-  this.frames=[]
   this.nameplates=new CharacterNameplates(this.frames)
-  this.textures=[]
-  this.loading=new AbortController()
   this.occluders=foreground.map(o=>{
    const x=o.outline.map(p=>p[0]),y=o.outline.map(p=>p[1])
    return {...o,box:{l:Math.min(...x),r:Math.max(...x),t:Math.min(...y),b:Math.max(...y)}}
@@ -63,42 +151,26 @@ export class CharacterEngine{
   this.order=[]
   this.last=0
   if(renderer.gpu)this.layer=new PIXI.Container()
-  this.movementReady=atlas.pages.every(p=>p.source)
-  try{
-   for(const page of atlas.pages)if(page.source)this.installPage(page)
-  }catch(error){
-   this.destroy()
-   throw error
-  }
  }
- installPage(page){
-  const {source,start}=page
-  if(this.frames[start])return
-  let texture
-  if(this.layer){
-   texture=PIXI.Texture.from(source,true)
-   this.textures.push(texture)
-   // Upload before enabling movement, outside the input and animation paths.
-   renderer.gpu.texture.initSource(texture.source)
-  }
-  for(const [i,[x,y,w,h,ax,ay]] of page.frames.entries()){
-   const art={source,crop:[x,y,w,h],anchor:[ax,ay]}
-   if(texture)art.texture=new PIXI.Texture({source:texture.source,frame:new PIXI.Rectangle(x,y,w,h)})
-   this.frames[start+i]=art
-  }
- }
- prepareMovement(){
-  if(this.movementReady)return Promise.resolve()
-  if(!this.preparing){
-   const {signal}=this.loading
-   const pending=this.atlas.pages.filter(p=>!this.frames[p.start])
-   this.preparing=Promise.all(pending.map(page=>decodePage(page,signal))).then(()=>{
-    signal.throwIfAborted()
-    for(const page of pending)this.installPage(page)
-    this.movementReady=true
-   }).finally(()=>{this.preparing=null})
-  }
-  return this.preparing
+ get frames(){return this.bank.frames}
+ get atlas(){return this.bank.atlas}
+ get movementReady(){return this.bank.ready}
+ get preparing(){return this.bank.pending}
+ prepareMovement(){return this.bank.prepare()}
+ switchActor(actor){
+  const next=actor.atlas===this.homeBank.atlas?this.homeBank:new FrameBank(actor.atlas)
+  const previous=this.bank
+  this.layer?.removeChildren().forEach(sprite=>sprite.destroy())
+  this.nameplates.destroy()
+  this.bank=next
+  this.entities[0]=actor
+  this.nameplates=new CharacterNameplates(this.frames)
+  this.displayed.clear()
+  this.order.length=0
+  this.cover=[]
+  if(previous!==next)previous.release(previous===this.homeBank)
+  this.last=0
+  invalidate()
  }
  advance(ms){
   if(document.hidden){this.last=0;return}
@@ -125,7 +197,7 @@ export class CharacterEngine{
  }
  displayed=new Set()
  setVisualScale(value){
-  for(const actor of this.entities)actor.setVisualScale(value)
+  for(const actor of this.entities)if(actor.appearanceId==='NPC_001')actor.setVisualScale(value)
   invalidate()
  }
  packet(actor){
@@ -219,22 +291,14 @@ export class CharacterEngine{
   return null
  }
  destroy(){
-  this.loading.abort()
   this.control?.destroy()
   this.nameplates.destroy()
   this.layer?.destroy({children:true})
-  for(const art of this.frames)art?.texture?.destroy()
-  for(const texture of this.textures){
-   renderer.activeTextures.delete(texture.source)
-   texture.destroy(true)
-  }
-  for(const page of this.atlas.pages){
-   renderer.activeTextures.delete(page.source)
-   page.source=null
-  }
+  if(this.bank!==this.homeBank)this.bank.release()
+  this.homeBank.release()
   for(const o of this.occluders)if(o.packet)cacheSource.get(o.packet.art.source)?.destroy(true)
   this.displayed.clear()
-  this.entities.length=this.order.length=this.frames.length=this.textures.length=0
+  this.entities.length=this.order.length=0
   invalidate()
  }
 }

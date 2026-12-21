@@ -4,7 +4,8 @@ const buildingInteractions=(()=>{
  let target=null,group,title,address,press,lastX,lastY
  const actions=[
   {id:'VIEW_WALL',label:'Xem tường',icon:'book',execute:e=>select(e)},
-  {id:'VISIT',label:'Ghé thăm',icon:'eye',execute:e=>visit(e)}
+  {id:'VISIT',label:'Ghé thăm',icon:'eye',execute:e=>visit(e)},
+  {id:'APPROACH',label:'Đến trước cửa',icon:'home',execute:e=>npcSystem?.control?.visitSite(e)}
  ]
  function mount(){
   icons.book='M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14M5 9l4 .5M5 13l4 .5M15 9.5l4-.5M15 13.5l4-.5'
@@ -65,6 +66,8 @@ const buildingInteractions=(()=>{
   title.textContent=nameOf(e)
   address.textContent='Nhà số '+e.parcel.parcelId.slice(1).padStart(3,'0')
   highlightHouse(e)
+  const control=npcSystem?.control
+  if(control?.canCommand())control.approachSite(e)
   layout()
  }
  function layout(){
@@ -74,6 +77,17 @@ const buildingInteractions=(()=>{
   if(!box||box.right<=0||box.left>=w||box.bottom<=0||box.top>=h){
    if(!group.hidden)group.hidden=true
    return
+  }
+  const go=group.querySelector('[data-action="APPROACH"]')
+  const control=npcSystem?.control
+  go.hidden=!control?.canCommand()
+  if(!go.hidden){
+   const label=control.approach?.run?'Chạy đến cửa':'Đi đến cửa'
+   if(go.title!==label){
+    go.title=label
+    go.setAttribute('aria-label',label)
+    go.querySelector('span').textContent=label
+   }
   }
   if(group.hidden)group.hidden=false
   // Try the roof, then the foot of the building, then its sides. For very

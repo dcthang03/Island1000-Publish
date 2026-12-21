@@ -1,4 +1,4 @@
-import { CharacterEntity, IdleController } from './character.js?v=de267b99f98f0a0e'
+import { CharacterEntity, IdleController } from './character.js?v=013605594ba1a8c5'
 
 export const captain={
  id:'NPC_001',type:'npc',name:'Captain Arthur Whitmore',age:80,

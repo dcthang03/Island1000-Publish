@@ -77,6 +77,10 @@ const office=(()=>{
      password('officePassword','Mật khẩu mới','new-password')+again+submit('Lưu mật khẩu')+'</form>'+action('backToCard','Hủy')
   }else{
    content.innerHTML=card(r)
+   if(!fromLogo&&npcSystem?.control?.player&&r.role==='owner'){
+    const route=npcSystem.control.approachSite('port')
+    if(route)content.insertAdjacentHTML('beforeend',action('portWalk',route.run?'Chạy đến cửa cảng':'Đi đến cửa cảng'))
+   }
    $('#officeHeading').textContent=r.display_name
    $('#residentNumber').textContent='Cư dân #'+String(r.resident_number).padStart(4,'0')
    $('#residentBio').textContent=r.bio||'Chưa có tiểu sử.'
@@ -200,6 +204,7 @@ const office=(()=>{
    case 'backToCard':show();break
    case 'changePassword':show('password');break
    case 'retryProfile':identity.reload();break
+   case 'portWalk':dialog.close();npcSystem?.control?.visitSite('port');break
    case 'logout':processAction(identity.logout);break
   }
  }
@@ -241,6 +246,7 @@ const office=(()=>{
   $('#inviteClose').onclick=dismissInvite
   dialog.onclose=()=>{
    if(dialog.open)return
+   if(npcSystem?.control?.approach?.site==='port')npcSystem.control.approach=null
    islandManagement.close()
    ++revision;afterAuth=null;content.replaceChildren();message();hoverHouse(null);invalidate()
    if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true})

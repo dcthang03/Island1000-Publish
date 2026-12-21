@@ -30,12 +30,6 @@
 }
 #captainControl img{display:block;width:100%;height:100%;object-fit:cover}
 #captainTools button:focus-visible{outline:2px solid var(--paper);outline-offset:4px}
-#captainMovement{width:var(--tool-size);height:var(--tool-size);color:var(--deep);background:var(--glass)}
-#captainMovement svg{width:22px;height:22px;stroke-width:2}
-#captainMovement circle{fill:currentColor;stroke:none}
-#captainMovement[aria-pressed=true]{
- background:var(--paper);color:var(--heading);box-shadow:0 0 0 1.5px #edc875,0 3px 10px #142f4152
-}
 @media(hover:hover){
  #captainTools button:hover{background:var(--paper);transform:scale(1.04)}
 }
@@ -48,12 +42,10 @@
  box-shadow:0 4px 16px #142f4145,inset 0 1px #ffffff80
 }
 #moveMenu button{height:44px;min-width:44px;border-radius:24px;font-size:14px}
-#moveConfirm{width:106px;padding:0 12px 0 9px}
+#moveConfirm{width:129px;padding:0 12px 0 9px}
 #moveConfirm span{display:flex;color:#ffebbc}
 #moveMenu svg{width:21px;height:21px;stroke-width:2}
 #moveConfirm circle{fill:currentColor;stroke:none}
-#moveCancel{padding:0}
-#moveCancel:active{background:var(--active)}
 .placing #captainTools,.visiting #captainTools,.shared:has(#library:not([hidden])) #captainTools{display:none}
 #stage{overflow:clip}
 .characterNameplate{
@@ -76,3 +68,51 @@
  #npcPreview select{padding:0 4px;min-width:53px}
  #captainCard{padding:22px}
 }
+
+/* Owner's session picker. The portrait also locates the active actor. */
+#captainTools #characterSwitch{
+ position:absolute;left:calc(100% + 9px);top:9px;width:var(--tool-size);height:var(--tool-size);
+ display:grid;place-items:center;padding:0;color:var(--deep);background:var(--glass);
+ box-shadow:0 2px 9px #102c3a29,inset 0 0 0 1px #ffffff80
+}
+#characterSwitch svg{width:23px;height:23px;stroke-width:1.8;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#captainTools #characterSwitch[aria-expanded=true]{background:var(--paper);box-shadow:0 0 0 2px #e4bf77}
+#captainTools #characterChoices{
+ position:absolute;left:calc(100% + 9px);top:calc(var(--tool-size) + 19px);
+ width:min(272px,calc(100vw - 110px));max-height:calc(100dvh - 180px);overflow:auto;
+ display:grid;gap:3px;padding:9px;box-sizing:border-box;pointer-events:auto;overscroll-behavior:contain;
+ border-radius:21px;color:var(--heading);background:var(--paper);
+ box-shadow:0 8px 32px #16323e38,0 0 0 1px #ffffff90
+}
+#characterChoices>div{padding:5px 9px 7px;font:600 16px/1.2 var(--serif);letter-spacing:-.2px}
+#captainTools #characterChoices button{
+ display:grid;grid-template-columns:40px 1fr 17px;gap:9px;align-items:center;
+ border-radius:14px;padding:6px 8px;height:auto;width:100%;text-align:left;white-space:normal;
+ color:var(--heading);font:600 13px/1.25 var(--sans);transform:none
+}
+#captainTools #characterChoices button:focus-visible{outline:2px solid var(--deep);outline-offset:-2px}
+#characterChoices img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:linear-gradient(150deg,#c6e3db,#6e9a9d)}
+#captainTools #characterChoices button:hover{background:var(--mist)}
+#captainTools #characterChoices button[aria-pressed=true]{background:#dcebe5;color:#174b42}
+#characterChoices [aria-pressed=true]::after{content:"";height:12px;width:6px;transform:translate(3px,-2px) rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+#characterChoices [data-loading]::after{content:"…";font-weight:700}
+#characterChoices small{padding:4px 9px;font:500 12px/1.35 var(--sans)}
+#characterChoices small:empty{display:none}
+@media(max-width:780px),(max-height:500px){
+ #captainTools #characterSwitch{top:3px}
+ #captainTools #characterChoices{top:calc(var(--tool-size) + 12px)}
+}
+@media(max-height:480px){
+ #captainTools #characterChoices{left:calc(100% + 68px);top:0;max-height:calc(100dvh - 100px)}
+}
+#navDebug{display:block;position:fixed;left:14px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:4;max-width:calc(100vw - 58px);padding:11px 14px;border-radius:18px;font:600 12px/1.65 var(--sans);color:#fff;background:#103d43e8;pointer-events:none;box-shadow:0 3px 16px #16323e36}
+#navDebug button{display:block;color:#fff;font:600 15px/1.5 var(--serif);padding:3px 0 5px;pointer-events:auto}
+#navDebug.collapsed :not(button){display:none}
+#navDebug i{display:inline-block;width:9px;height:9px;margin:0 4px 0 5px;background:#25cdbe;border-radius:3px}
+#navDebug i:first-child{margin-left:0}
+#navDebug i:nth-child(2){background:#d3ee49}
+#navDebug i:nth-child(3){background:#ff9015}
+#navDebug i:nth-child(4){background:#ff5b70}
+#navDebug output{color:#ffe6aa}
+#navDebug[hidden],#buildingMenu [data-action="APPROACH"][hidden]{display:none}
+@media(max-width:560px){#navDebug{left:8px;font-size:10.5px;bottom:74px;max-width:calc(100vw - 105px)}}

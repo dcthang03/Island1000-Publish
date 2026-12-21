@@ -23,18 +23,26 @@ function dirtMaterial(){
  return {source:c}
 }
 const soil=dirtMaterial()
-function ribbon(points,width,seed,main){
+function ribbonEdges(points,width,seed,main){
  const random=randGen(seed)
- const pos=[],uv=[],idx=[],edges=[]
- let length=0,variation=0
+ const edges=[]
+ let variation=0
  for(const [i,p] of points.entries()){
-  if(i)length+=dist(points[i-1],p)
   const delta=minus(points[i+1]||p,points[i-1]||p)
   const n=unit([-delta[1],delta[0]])
   variation=variation*.69+(random()-.5)*.064
   const half=width*(main?.57:.507)*(1+variation)
   const pair=[plus(p,n,-half),plus(p,n,half)]
   edges.push(pair)
+ }
+ return edges
+}
+function ribbon(points,width,seed,main){
+ const edges=ribbonEdges(points,width,seed,main)
+ const pos=[],uv=[],idx=[]
+ let length=0
+ for(const [i,pair] of edges.entries()){
+  if(i)length+=dist(points[i-1],points[i])
   pos.push(...project(pair[0]),...project(pair[1]))
   uv.push(0,length/(4*width),1,length/(4*width))
   if(i){

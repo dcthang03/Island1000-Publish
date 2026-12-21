@@ -1,13 +1,18 @@
-import {OUTDOOR,RUN} from '../character.js?v=de267b99f98f0a0e'
-
 const run='<circle cx="16" cy="4" r="1.65"/><path d="m5 10 3-4 6 2 2 4 5-1M14 8l-4 6 5 2 2 5M10 14l-4 4-4-1"/>'
-const walk='<circle cx="13" cy="4" r="1.65"/><path d="m5 13 2-4 5-2 3 5 4 1M12 7l-1 7 4 3 1 4M11 14l-2 4-3 3"/>'
+export const runIcon='<svg viewBox="0 0 24 24" aria-hidden="true">'+run+'</svg>'
 
-export function movementIcon(running){
- return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(running?run:walk)+'</svg>'
-}
+export const appearances=[
+ {id:'NPC_001',name:'Captain Arthur Whitmore',portrait:'assets/characters/captain-portrait.webp'},
+ ...['RES_F001','RES_M001'].map((id,i)=>({
+  id,name:i?'Cư dân nam':'Cư dân nữ',
+  portrait:'assets/characters/'+id+'/'+id+'-portrait.webp',
+  atlas:'assets/characters/'+id+'/atlas'
+ }))
+]
 
-export function createPortrait(focus,toggleMovement){
+export function createPortrait(focus,choose){
+ const lifetime=new AbortController()
+ const {signal}=lifetime
  const group=document.createElement('div')
  group.id='captainTools'
  const button=document.createElement('button')
@@ -18,30 +23,90 @@ export function createPortrait(focus,toggleMovement){
  const portrait=new Image()
  portrait.alt=''
  portrait.draggable=false
- portrait.src=assetUrl('assets/characters/captain-portrait.webp')
+ portrait.src=assetUrl(appearances[0].portrait)
  button.append(portrait)
  button.onclick=focus
- const movement=document.createElement('button')
- movement.type='button'
- movement.id='captainMovement'
- movement.className='glass'
- movement.onclick=toggleMovement
- movement.hidden=true
- group.append(button,movement)
+ const change=document.createElement('button')
+ change.type='button'
+ change.id='characterSwitch'
+ change.className='glass'
+ change.title='Đổi nhân vật'
+ change.setAttribute('aria-label',change.title)
+ change.setAttribute('aria-expanded','false')
+ change.setAttribute('aria-controls','characterChoices')
+ change.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9.5 9.5 0 0 1 16-3l2 2m0-5v5h-5M21 15a9.5 9.5 0 0 1-16 3l-2-2m0 5v-5h5"/><circle cx="12" cy="10" r="2.35"/><path d="M8 16a4.5 4.5 0 0 1 8 0"/></svg>'
+ const panel=document.createElement('div')
+ panel.id='characterChoices'
+ panel.className='glass'
+ panel.hidden=true
+ panel.setAttribute('role','group')
+ panel.setAttribute('aria-label',change.title)
+ const heading=document.createElement('div')
+ heading.textContent=change.title
+ const status=document.createElement('small')
+ status.setAttribute('role','status')
+ const rows=new Map()
+ let current=appearances[0].id
+ function close(){
+  panel.hidden=true
+  change.setAttribute('aria-expanded','false')
+ }
+ function open(){
+  if(!rows.size){
+   panel.append(heading)
+   for(const option of appearances){
+    const row=document.createElement('button'),img=new Image(),label=document.createElement('span')
+    row.type='button'
+    row.dataset.id=option.id
+    row.setAttribute('aria-pressed',String(current===option.id))
+    img.alt=''
+    img.draggable=false
+    img.src=assetUrl(option.portrait)
+    label.textContent=option.name
+    row.append(img,label)
+    row.onclick=()=>{
+     if(img.complete&&!img.naturalWidth)img.src=assetUrl(option.portrait)
+     choose(option,img)
+    }
+    rows.set(option.id,row)
+    panel.append(row)
+   }
+   panel.append(status)
+  }
+  panel.hidden=false
+  change.setAttribute('aria-expanded','true')
+ }
+ change.onclick=()=>panel.hidden?open():close()
+ document.addEventListener('pointerdown',e=>{if(!group.contains(e.target))close()},{signal,capture:true})
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!panel.hidden){
+   e.stopPropagation()
+   close()
+   change.focus({preventScroll:true})
+  }
+ },{capture:true,signal})
+ for(const type of ['pointerdown','pointerup','click','wheel','dblclick','contextmenu'])
+  group.addEventListener(type,event=>event.stopPropagation(),{signal})
+ group.append(button,change,panel)
  $('header').append(group)
- let running
  return {
   group,
+  close,
+  busy(id){
+   for(const [key,row] of rows)row.toggleAttribute('data-loading',key===id)
+   status.textContent=id?'Đang tải nhân vật…':''
+  },
+  error(){
+   this.busy(null)
+   status.textContent='Chưa tải được. Chọn lại để thử.'
+  },
+  destroy(){lifetime.abort();group.remove()},
   sync(actor){
-   const show=actor.environment===OUTDOOR
-   if(movement.hidden===show)movement.hidden=!show
-   const isRun=actor.preferredOutdoorMovement===RUN
-   if(!show||running===isRun)return
-   running=isRun
-   pressed(movement,running)
-   movement.title=running?'Đang chạy · Bấm để đi bộ.':'Đang đi bộ · Bấm để chạy.'
-   movement.setAttribute('aria-label',movement.title)
-   movement.innerHTML=movementIcon(running)
+   if(current!==actor.appearanceId){
+    current=actor.appearanceId
+    portrait.src=assetUrl(appearances.find(o=>o.id===current).portrait)
+    for(const [key,row] of rows)row.setAttribute('aria-pressed',String(key===current))
+   }
   }
  }
 }

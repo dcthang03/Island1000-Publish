@@ -34,11 +34,22 @@ export class CharacterCameraController{
   }
   if(this.mode===FOLLOW_CHARACTER)this.follow(dt)
  }
+ track(){
+  this.free()
+  stopCameraSlide()
+  this.mode=FOLLOW_CHARACTER
+ }
+ releaseFollow(){
+  if(this.mode===FOLLOW_CHARACTER)this.free()
+ }
  follow(dt){
-  const target=this.view()
+  if(cameraSlide||this.actor.state==='Idle')return this.free()
+  // Follow at the zoom the player selected, even at the edge of the island.
+  const [x,y]=project(this.actor.position)
+  const target=boundedCamera([x,y-this.actor.height*.53*this.actor.visualScale],camera.scale)
   const gap=dist(camera.pos,target.pos)
-  if(!gap&&camera.scale===target.scale)return
-  const pos=gap*target.scale<.04?target.pos:mix(camera.pos,target.pos,1-Math.exp(-dt/.10))
-  setCamera(pos,target.scale)
+  const f=1-Math.exp(-dt/.16)
+  const pos=gap*camera.scale<.04?target.pos:mix(camera.pos,target.pos,f)
+  setCamera(pos,camera.scale)
  }
 }

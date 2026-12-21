@@ -309,6 +309,7 @@ function releaseGarden(site){
  site.closeup=null
 }
 async function refresh(incremental=false){
+ npcSystem?.control?.navigation.mapChanged()
  const canPatch=incremental&&rendered&&committed===rev
  const token=++rev
  ++detailVersion

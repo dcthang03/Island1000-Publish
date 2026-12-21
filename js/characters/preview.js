@@ -1,13 +1,14 @@
-import { CharacterEngine, loadAtlas } from './engine.js?v=10f0bb989cb4275c'
-import { CHARACTER_VISUAL_SCALE } from './character.js?v=de267b99f98f0a0e'
-import { captain, makeCaptain, foreground, spawn } from './captain.js?v=c1be6374de17cee0'
+import { CharacterEngine, loadAtlas } from './engine.js?v=0d319bcb90350609'
+import { CHARACTER_VISUAL_SCALE } from './character.js?v=013605594ba1a8c5'
+import { captain, makeCaptain, foreground, spawn } from './captain.js?v=152ecce989dafaff'
 
 const counts=[0,1,10,20,50,100]
 const percentages=[100,150,200,250,300,350,400,450]
 let visualScale=CHARACTER_VISUAL_SCALE
 let pending,dialog,toolbar
 
-function inspect(){
+function inspect(actor){
+ if(actor?.appearanceId&&actor.appearanceId!==captain.id)return
  if(!dialog){
   dialog=document.createElement('dialog')
   dialog.id='captainCard'
@@ -47,7 +48,7 @@ async function change(count){
   if(task.signal.aborted)return
   const actors=Array.from({length:count},(_,i)=>makeCaptain(i,atlas))
   npcSystem=new CharacterEngine(atlas,actors,foreground,inspect)
-  npcSystem.setVisualScale(visualScale)
+  if(!shared)npcSystem.setVisualScale(visualScale)
   npcSystem.loadMS=performance.now()-start
   if(toolbar)toolbar.dataset.active=String(count)
  }catch(error){
@@ -100,7 +101,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js?v=68c871dfd274344c')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=f19d5780d8d4b65e')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

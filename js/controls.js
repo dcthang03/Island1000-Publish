@@ -1,4 +1,6 @@
 function mapControls(){
+ const releaseFollow=()=>npcSystem?.control?.camera.releaseFollow()
+ for(const el of $$('#places button,#zoom button:not(#audio)'))el.addEventListener('click',releaseFollow)
  $('#visit').onclick=()=>visit();$('#return').onclick=leave
  $('#hideLibrary').onclick=()=>$('#library').hidden=true
  $('#close').onclick=()=>select(null)
@@ -49,6 +51,7 @@ function mapControls(){
   }
   const prev=fingers.get(e.pointerId)
   if(dist(now,start)>4)drag=true
+  if(drag)releaseFollow()
   if(drag&&shared)thoughts.moving()
   view.classList.toggle('drag',drag&&!moving)
   if(fingers.size===2){
@@ -78,6 +81,7 @@ function mapControls(){
   if(fingers.size)drag=true
   hoverHouse(null)
   if(shared)harbour.hover(false)
+  releaseFollow()
   zoomBy(Math.exp(-clamp(e.deltaY,-150,150)*.0019),xy(e))
  },{passive:false})
  window.addEventListener('keydown',e=>{

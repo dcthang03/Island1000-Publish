@@ -1,7 +1,8 @@
+import {captainMotion} from './motion.js?v=2f9082860faec8b6'
 // Visual size is a multiplier. Movement speeds are in world metres per second.
-export const CHARACTER_VISUAL_SCALE = 3.0
-export const CHARACTER_RUN_SPEED = 4.0
-export const CHARACTER_WALK_SPEED = 1.5
+export const CHARACTER_VISUAL_SCALE = captainMotion.visualScale
+export const CHARACTER_RUN_SPEED = captainMotion.runSpeed
+export const CHARACTER_WALK_SPEED = captainMotion.walkSpeed
 export const OUTDOOR='OUTDOOR',INDOOR='INDOOR'
 export const RUN='RUN',WALK='WALK'
 
@@ -84,6 +85,8 @@ export class CharacterEntity{
  phase=0
  constructor(profile,controller,atlas){
   this.id=profile.id
+  this.motion=atlas.motion??captainMotion
+  this.appearanceId=this.motion.characterId
   this.type=profile.type
   this.displayName=profile.displayName??profile.name
   this.nameplateVisible=profile.nameplateVisible??true
@@ -100,33 +103,34 @@ export class CharacterEntity{
   // Convert Blender units to metres, including the mesh's original hat.
   this.metresPerUnit=profile.height/atlas.modelHeight
   this.anchor=atlas.anchor
-  this.setVisualScale(CHARACTER_VISUAL_SCALE)
+  this.setVisualScale(this.motion.visualScale)
  }
  setEnvironment(value){
   if(value!==OUTDOOR&&value!==INDOOR)throw RangeError('Invalid character environment')
   this.environment=value
-  if(this.state!=='Idle')this.syncGait()
+  if(this.controller.type!=='player'&&this.state!=='Idle')this.syncGait()
  }
  setOutdoorMovement(value){
   if(value!==RUN&&value!==WALK)throw RangeError('Invalid movement')
   if(this.environment!==OUTDOOR)return
   this.preferredOutdoorMovement=value
-  if(this.state!=='Idle')this.syncGait()
+  if(this.controller.type!=='player'&&this.state!=='Idle')this.syncGait()
  }
  get effectiveMovement(){
   return this.environment===OUTDOOR?this.preferredOutdoorMovement:WALK
  }
  get effectiveMoveSpeed(){
-  return this.effectiveMovement===RUN?CHARACTER_RUN_SPEED:CHARACTER_WALK_SPEED
+  return this.effectiveMovement===RUN?this.motion.runSpeed:this.motion.walkSpeed
  }
  get movementClip(){
   // Earlier two-clip sheets only have a Walk cycle.
   return this.effectiveMovement===RUN&&this.atlas.clips.Run?'Run':'Walk'
  }
- get stride(){
+ get stride(){return this.cycleMetres(this.movementClip)}
+ cycleMetres(clip){
   // One complete cycle (two steps), converted to the rendered world size.
   const {stride,runStride}=this.atlas
-  const units=this.movementClip==='Run'?runStride:stride
+  const units=clip==='Run'?runStride:stride
   return units*this.metresPerUnit*this.visualScale
  }
  setVisualScale(value){

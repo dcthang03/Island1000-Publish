@@ -1,4 +1,4 @@
-import {movementIcon} from './portrait.js?v=ced259840ccd1661'
+import {runIcon} from './portrait.js?v=2202565030dd2ec2'
 
 const cream='#ffe6a1',ivory='#fffdf1'
 function outline(ctx,color,weight){
@@ -16,6 +16,7 @@ function trail(ctx,from,path,index,color){
  const {scale,ox,oy,w,h}=panels()[0]
  const point=p=>{const [x,y]=project(p);return [x*scale,y*scale]}
  const goal=point(path.at(-1))
+ const [fx,fy]=point(from)
  const size=clamp(3+scale*.16,3.5,5.5),spacing=size*4
  let ahead=goal,offset=spacing
  ctx.beginPath()
@@ -26,6 +27,7 @@ function trail(ctx,from,path,index,color){
   const dx=ahead[0]-start[0],dy=ahead[1]-start[1],length=Math.hypot(dx,dy)
   if(!length)continue
   // Leave room for one small chevron on short, foreshortened approaches.
+  if(length<1e-8){ahead=start;continue}
   const short=i===index&&i===path.length-1&&length<=spacing+12
   if(short)offset=Math.min(spacing,Math.max(9,length-12))
   const k=(short?Math.min(size,length*.15):size)/Math.hypot(dx,dy/.53),u=dx*k,v=dy*k/.53
@@ -34,6 +36,7 @@ function trail(ctx,from,path,index,color){
    const x=ahead[0]-dx*offset/length,y=ahead[1]-dy*offset/length
    if(x+ox< -10||x+ox>w+10||y+oy< -10||y+oy>h+10)continue
    // Orient in the uncompressed ground plane, then foreshorten vertically.
+   if(Math.hypot(x-fx,y-fy)<Math.max(12,scale*.95))continue
    ctx.moveTo(x-u*.7-v,y+(-v*.7+u)*.53)
    ctx.lineTo(x+u*.85,y+v*.85*.53)
    ctx.lineTo(x-u*.7+v,y+(-v*.7-u)*.53)
@@ -83,6 +86,16 @@ function positionMenu(group,{x,y,w,h}){
  const left=clamp(x-width/2,l,r),above=y-height-16,below=y+16
  const obstacles=$$('header .glass,#captainTools,#tools>.bar,#releaseNotice')
   .map(el=>el.getBoundingClientRect()).filter(rect=>rect.width)
+ for(const item of npcSystem.order){
+  const {ox,oy,scale}=panels()[0]
+  obstacles.push({left:ox+item.x*scale,right:ox+(item.x+item.w)*scale,
+   top:oy+item.y*scale-24,bottom:oy+(item.y+item.h)*scale})
+ }
+ for(const item of renderer.slots[0].houses){
+  const rect=houseBounds(item.house)
+  if(rect&&rect.left<x+width+20&&rect.right>x-width-20&&rect.top<y+height+32&&rect.bottom>y-height-32)
+   obstacles.push(rect)
+ }
  const columns=[left,...obstacles.flatMap(rect=>[rect.right+margin,rect.left-width-margin])]
   .filter(u=>u===left||u>=l&&u<=r&&u<=x+margin&&u+width>=x-margin)
   .sort((a,b)=>Math.abs(a-left)-Math.abs(b-left))
@@ -97,34 +110,28 @@ function positionMenu(group,{x,y,w,h}){
  return [left,clamp(above<t?below:above,t,b)]
 }
 
-export function createMoveMenu(confirm,cancel){
+export function createMoveMenu(confirm){
  const group=document.createElement('div')
  group.id='moveMenu'
  group.className='glass'
  group.hidden=true
- group.setAttribute('role','group')
- group.setAttribute('aria-label','Di chuyển')
- group.innerHTML='<button type="button" id="moveConfirm" class="primary"><span></span>Đi đến</button>'+
-  '<button type="button" id="moveCancel" aria-label="Hủy" title="Hủy">'+icon('close')+'</button>'
+ group.innerHTML='<button type="button" id="moveConfirm" class="primary"><span>'+runIcon+'</span>CHẠY ĐẾN</button>'
  const go=group.firstElementChild
  go.onclick=confirm
- group.lastElementChild.onclick=cancel
+ for(const type of ['pointerdown','pointerup','click','wheel','dblclick'])
+  group.addEventListener(type,e=>e.stopPropagation())
  $('#tools').append(group)
- let gait,last
+ let last
  return {
   group,
   hide(){if(!group.hidden)group.hidden=true;last=null},
-  place(goal,running,loading){
+  place(goal,loading){
    const [x,y]=screen(goal),{w,h}=mapViewport
    if(x<0||x>w||y<0||y>h)return this.hide()
-   if(running!==gait){
-    go.firstElementChild.innerHTML=movementIcon(running)
-    gait=running
-   }
    if(go.disabled!==loading)go.disabled=loading
    if(last&&last.x===x&&last.y===y&&last.w===w&&last.h===h)return
-   last={x,y,w,h}
    group.hidden=false
+   last={x,y,w,h}
    const [left,top]=positionMenu(group,last)
    group.style.transform='translate3d('+left+'px,'+top+'px,0)'
   }
