@@ -207,7 +207,7 @@ function positionBubbles(){
  const placed=[]
  for(const {e,b} of bubbles){
   const [x,y]=screen(houseCenter(e)),v=y-camera.scale*viewOf(e).height*1.25-18
-  const hide=visiting||draft||selected||x<72||v<115||x>innerWidth-72||v>innerHeight-80||placed.some(([a,c])=>Math.abs(x-a)<164&&Math.abs(c-v)<56)
+  const hide=visiting||draft||selected||buildingInteractions.target===e||x<72||v<115||x>innerWidth-72||v>innerHeight-80||placed.some(([a,c])=>Math.abs(x-a)<164&&Math.abs(c-v)<56)
   b.hidden=!!hide
   if(!hide){
    placed.push([x,v])

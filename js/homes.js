@@ -119,7 +119,7 @@ const onlineHome=(()=>{
   if(previous!==id||owner!==home){
    if(previous&&previous!==id){
     marker.hidden=true;clearTimeout(highlightTimer);stopCameraSlide()
-    if(!selected)highlightHouse(null)
+    if(!selected&&!buildingInteractions.target)highlightHouse(null)
     try{sessionStorage.removeItem(positionKey)}catch{}
    }
    previous=id;owner=home
@@ -154,7 +154,7 @@ const onlineHome=(()=>{
    const home=mine()
    if(home){
     highlightHouse(home)
-    highlightTimer=setTimeout(()=>{if(!selected)highlightHouse(null)},1750)
+    highlightTimer=setTimeout(()=>{if(!selected&&!buildingInteractions.target)highlightHouse(null)},1750)
    }
    if(welcome)notice('Chào mừng trở về nhà, '+record.display_name+'.',4000)
   },welcome?clamp(800+dist(camera.pos,pos)*1.8,800,1400):800)

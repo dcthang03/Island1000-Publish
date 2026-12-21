@@ -264,6 +264,7 @@ function draw(){
  if(cameraSlide)stepCamera()
  Object.assign(camera,boundedCamera(camera.pos,camera.scale))
  renderer.draw(panels())
+ buildingInteractions.layout()
  overlay(performance.now());drawn++
 }
 let detailVersion=0

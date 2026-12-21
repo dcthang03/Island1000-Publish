@@ -1,7 +1,7 @@
 // Visual size is a multiplier. Movement speeds are in world metres per second.
 export const CHARACTER_VISUAL_SCALE = 3.0
-export const CHARACTER_RUN_SPEED = 3.6
-export const CHARACTER_WALK_SPEED = 1.2
+export const CHARACTER_RUN_SPEED = 4.0
+export const CHARACTER_WALK_SPEED = 1.5
 export const OUTDOOR='OUTDOOR',INDOOR='INDOOR'
 export const RUN='RUN',WALK='WALK'
 

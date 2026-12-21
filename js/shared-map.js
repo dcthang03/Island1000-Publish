@@ -41,6 +41,7 @@ async function syncHomes(rows,ids){
  // A full read also happens after reconnect, even if the map looks unchanged.
  onlineHome.syncChoices()
  if(list.length===entries.length&&list.every((e,i)=>e===entries[i])&&committed===rev)return
+ if(buildingInteractions.target&&!list.includes(buildingInteractions.target))buildingInteractions.close()
  const old=selected||visiting
  if(old&&!list.includes(old)){
   const replacement=list.find(e=>e.remote.id===old.remote.id)

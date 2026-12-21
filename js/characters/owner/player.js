@@ -12,6 +12,10 @@ export class PlayerController{
   this.move([])
   actor.idle(0)
  }
+ face(actor,point){
+  this.stop(actor)
+  actor.direction=bearing(minus(point,actor.position),actor.directionCount)
+ }
  update(actor,seconds){
   while(this.target){
    const point=this.path[this.index]

@@ -5,6 +5,16 @@ import {createPortrait} from './portrait.js'
 import {createMoveMenu,paintRoutes} from './route-preview.js'
 import {OUTDOOR,RUN,WALK} from '../character.js'
 
+// Ground distances in metres. Only the visibility guard uses CSS pixels.
+export const CHARACTER_TURN_RADIUS = 1.5
+export const CHARACTER_DIRECT_MOVE_RADIUS = 6.0
+const MIN_TURN_HEIGHT = 32
+const epsilon=1e-8 // project/invert round-off at the two inclusive boundaries
+function zone(distance){
+ if(distance<=CHARACTER_TURN_RADIUS+epsilon)return 'turn'
+ return distance<=CHARACTER_DIRECT_MOVE_RADIUS+epsilon?'direct':'preview'
+}
+
 // identity publishes a ready profile only after active island membership
 // and my_residence have both been checked by the existing auth flow.
 function currentOwner(){
@@ -45,15 +55,17 @@ export class CharacterModeManager{
   if(!owner)return
   this.portrait.sync(this.actor)
   if(this.pending&&!this.canPreview())this.cancelPreview()
-  if(draft||visiting){
-   if(this.player.target)this.player.stop(this.actor)
-   this.camera.free()
-  }
+  // Remote observation suspends input but leaves an accepted journey intact.
+  if(draft&&this.player.target)this.player.stop(this.actor)
+  if(draft||visiting)this.camera.free()
   if(this.navigation.stale()){
    if(this.player.target)this.player.stop(this.actor)
    this.navigation.reset()
-   if(this.pendingPath)this.preview(this.pending.goal)
+   if(this.pending?.direct)this.cancelPreview()
+   else if(this.pendingPath)this.preview(this.pending.goal)
   }
+  // An early short tap can arrive while the movement sheets are decoding.
+  if(this.pending?.direct&&this.engine.movementReady)this.startPath(this.pendingPath)
  }
  async preload(){
   if(this.engine.movementReady||this.engine.preparing)return
@@ -70,6 +82,7 @@ export class CharacterModeManager{
  }
  focus(){
   if(!this.canCommand())return
+  buildingInteractions.close()
   if(selected)select(null)
   hoverHouse(null)
   harbour.hover(false)
@@ -81,20 +94,53 @@ export class CharacterModeManager{
   this.portrait.sync(this.actor)
  }
  canPreview(){
-  return this.canCommand()&&!selected&&$('#resident').hidden
+  return this.canCommand()&&!selected&&!buildingInteractions.target&&$('#resident').hidden
+ }
+ groundZone(pt){
+  return zone(dist(this.actor.position,worldAt(pt)))
+ }
+ turnVisible(){
+  return this.engine.packet(this.actor).h*camera.scale>=MIN_TURN_HEIGHT
+ }
+ cursor(pt){
+  if(!this.canPreview())return ''
+  const area=this.groundZone(pt)
+  if(area==='turn')return this.turnVisible()?'alias':''
+  return area==='direct'?'crosshair':''
  }
  destination(pt,target=mapTarget(pt)){
   if(!this.canPreview()||target.kind!=='ground')return
-  this.preview(worldAt(pt))
+  const goal=worldAt(pt),from=this.actor.position,distance=dist(from,goal)
+  const area=zone(distance)
+  if(area==='turn'){
+   if(distance<epsilon||!this.turnVisible())return
+   if(this.blocked(goal)||!this.navigation.walkable(goal))return this.preview(goal,null)
+   this.cancelPreview()
+   this.player.face(this.actor,goal)
+   invalidate()
+   return
+  }
+  const path=this.route(goal)
+  if(!path||area==='preview'||length2D([from,...path])>CHARACTER_DIRECT_MOVE_RADIUS+epsilon)
+   return this.preview(goal,path)
+  if(!this.engine.movementReady)return this.preview(goal,path,true)
+  this.startPath(path)
+ }
+ blocked(goal){
+  const pt=screen(goal),pixel=project(goal)
+  return pickHouse(pt)||harbour.contains(pt)||harbour.overShip(pt)||
+   this.engine.occluders.some(o=>polyDist(pixel,o.outline)<=0)
  }
  route(goal){
-  const pt=screen(goal),pixel=project(goal)
-  if(pickHouse(pt)||harbour.contains(pt)||harbour.overShip(pt)||
-   this.engine.occluders.some(o=>polyDist(pixel,o.outline)<=0))return null
-  return this.navigation.route(this.actor.position,goal)
+  return this.blocked(goal)?null:this.navigation.route(this.actor.position,goal)
  }
- preview(goal,path=this.route(goal)){
-  this.pending={goal,path,origin:[...this.actor.position],journey:this.player.path,index:this.player.index}
+ startPath(path){
+  this.cancelPreview()
+  this.player.move(path)
+  invalidate()
+ }
+ preview(goal,path=this.route(goal),direct=false){
+  this.pending={goal,path,direct,origin:[...this.actor.position],journey:this.player.path,index:this.player.index}
   this.menu.hide()
   if(path)this.preload()
   invalidate()
@@ -121,8 +167,7 @@ export class CharacterModeManager{
    return
   }
   const valid=path.every((p,i)=>this.navigation.direct(i?path[i-1]:this.actor.position,p))
-  this.cancelPreview()
-  this.player.move(valid?path:next)
+  this.startPath(valid?path:next)
  }
  trackPreview(){
   const pending=this.pending,from=this.actor.position
@@ -145,7 +190,7 @@ export class CharacterModeManager{
  paint(ctx){
   if(!this.player)return
   paintRoutes(ctx,this.actor.position,this.player,this.pending)
-  if(this.pendingPath)this.menu.place(this.pending.goal,this.actor.effectiveMovement===RUN,!this.engine.movementReady)
+  if(this.pendingPath&&!this.pending.direct)this.menu.place(this.pending.goal,this.actor.effectiveMovement===RUN,!this.engine.movementReady)
  }
  revoke(){
   if(!this.player)return

@@ -96,7 +96,7 @@ const thoughts=(()=>{
   const bounds=[],sprites=new Map(),frame=renderer.slots[0]?.houses||[]
   if(!hide&&(own||available)){
    for(const item of frame)if(item.house?.remote&&completed(item.house))sprites.set(item.house.remote.id,item)
-   for(const el of $$('header .glass,#captainTools,#tools>.glass,#toast,#portKey')){
+   for(const el of $$('header .glass,#captainTools,#tools>.glass,#toast,#portKey,#buildingMenu')){
     if(!el.hidden&&el.offsetWidth)bounds.push(el.getBoundingClientRect())
    }
   }
@@ -114,6 +114,7 @@ const thoughts=(()=>{
   const candidates=[]
   if(available){
    for(const [id,row] of items){
+    if(id===buildingInteractions.target?.remote.id)continue
     const age=now-row.ts,item=sprites.get(id)
     if(!item||age<0||age>=86400000||restUntil.get(row.id)>now)continue
     const state=shown.get(id)

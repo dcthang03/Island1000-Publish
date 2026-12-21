@@ -19,7 +19,7 @@ const key=([x,y])=>axis(y)*width+axis(x)
 const center=k=>[(k%width-width/2+.5)*step,(Math.floor(k/width)-width/2+.5)*step]
 const neighbors=[1,-1,width,-width,width+1,width-1,1-width,-width-1]
 
-function walkable(){
+function buildWalkableMask(){
  // Rasterize once on the first target, in ground coordinates. Only the one
  // byte per cell mask survives. Partial edge cells are never walkable.
  const canvas=board(width,width),ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -109,14 +109,17 @@ export class NavigationController{
  reset(){this.cells=this.layout=null}
  // Check just one preview segment against the existing mask, without a search.
  direct(from,to){return !!this.cells&&!this.stale()&&clear(this.cells,from,to)}
- route(from,to){
-  if(![...from,...to].every(v=>Number.isFinite(v)&&Math.abs(v)<width*step/2))return null
+ walkable(point){
+  if(!point.every(v=>Number.isFinite(v)&&Math.abs(v)<width*step/2))return false
   if(!this.cells||this.stale()){
-   this.cells=walkable()
+   this.cells=buildWalkableMask()
    this.layout=entries
   }
+  return !!this.cells[key(point)]
+ }
+ route(from,to){
+  if(!this.walkable(from)||!this.walkable(to))return null
   const {cells}=this,start=key(from),end=key(to)
-  if(!cells[start]||!cells[end])return null
   if(clear(cells,from,to))return [to]
   // Reuse the island road search's min-heap. Search only on a new order.
   const heap=new RoadHeap(),visited=new Map([[start,{g:0}]])

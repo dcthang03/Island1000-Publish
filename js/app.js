@@ -82,6 +82,8 @@ function ask(title,note,act){
 }
 function select(e=null){
  if(e&&(draft||visiting||e.residence.constructionStatus==='building'))return
+ buildingInteractions.close()
+ if(e)npcSystem?.control?.cancelPreview()
  stopCameraSlide()
  selected=e
  highlightHouse(e&&completed(e)?e:null)
@@ -101,9 +103,9 @@ function select(e=null){
  }
  invalidate()
 }
-function visit(){
- if(!selected||!completed(selected))return
- visiting=selected;previous={...camera}
+function visit(e=selected){
+ if(!e||!completed(e)||visiting||draft)return
+ visiting=e;previous={...camera}
  select(null)
  document.body.classList.add('visiting')
  $('#back').hidden=false
@@ -126,7 +128,10 @@ function leave(){
 // Hover and tap use the same front-to-back priority. Only ground can issue a route.
 function mapTarget(pt){
  const actor=npcSystem?.actorAt(pt)
- if(actor)return {kind:'character',actor}
+ const control=npcSystem?.control
+ // Let the owner's boots reveal the ground, while keeping opaque torso hits.
+ if(actor&&!(control?.player&&actor===control.actor&&control.groundZone(pt)==='turn'))
+  return {kind:'character',actor}
  const house=pickHouse(pt)
  if(house)return {kind:'house',house}
  if(shared&&harbour.contains(pt))return {kind:'harbour'}
@@ -135,13 +140,21 @@ function mapTarget(pt){
 function hit(pt){
  const target=mapTarget(pt)
  if(target.kind!=='ground')npcSystem?.control?.cancelPreview()
- if(target.kind==='character')return npcSystem.inspect(target.actor)
+ if(target.kind==='character'){
+  buildingInteractions.close()
+  return npcSystem.inspect(target.actor)
+ }
  if(target.kind==='house'){
   const e=target.house
   islandAudio.effect(completed(e)?'house-click':'land-click')
+  if(completed(e)){
+   if(selected)select(null)
+   return buildingInteractions.toggle(e)
+  }
   return select(e===selected?null:e)
  }
  if(target.kind==='harbour')return harbour.arrive()
+ if(buildingInteractions.close())return
  // The first tap outside an open sheet dismisses it, even while it slides away.
  if(selected)return select(null)
  if(!$('#resident').hidden)return

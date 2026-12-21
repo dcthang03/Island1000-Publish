@@ -1,5 +1,5 @@
 function mapControls(){
- $('#visit').onclick=visit;$('#return').onclick=leave
+ $('#visit').onclick=()=>visit();$('#return').onclick=leave
  $('#hideLibrary').onclick=()=>$('#library').hidden=true
  $('#close').onclick=()=>select(null)
  for(const b of $$('#places button,#zoom button:not(#audio)'))b.addEventListener('click',stopCameraSlide)
@@ -13,7 +13,7 @@ function mapControls(){
  const fingers=new Map(),xy=e=>[e.clientX,e.clientY]
  const activePlayer=()=>npcSystem?.control?.player??null
  // A pointer sequence belongs to the panel or tool that was open at press time.
- const surface=()=>draft||visiting||$('dialog[open],#library:not([hidden]),#resident:not([hidden]),#portInvite:not([hidden])')
+ const surface=()=>draft||visiting||$('dialog[open],#library:not([hidden]),#resident:not([hidden]),#portInvite:not([hidden])')||buildingInteractions.target
  let start,drag=false,moving=false,offset,tapPlayer,tapSurface
  view.onpointerdown=e=>{
   if(e.button!==0)return
@@ -43,6 +43,7 @@ function mapControls(){
     hoverHouse(target.house||null)
     if(shared)harbour.hover(target.kind==='harbour')
     if(target.kind==='character')view.style.cursor='pointer'
+    if(target.kind==='ground'&&activePlayer())view.style.cursor=npcSystem.control.cursor(now)
    }
    return
   }
@@ -84,6 +85,7 @@ function mapControls(){
   if(e.key==='Escape'&&!e.isComposing&&!$('#resident').hidden){hideJournal();return}
   if(e.target.matches('input,textarea,select'))return
   if(e.key==='Escape'&&!e.isComposing){
+   if(buildingInteractions.close())return
    if(npcSystem?.control?.cancelPreview())return
    if(draft)cancelDraft()
    else if(visiting)leave()

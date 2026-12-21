@@ -25,9 +25,12 @@ function trail(ctx,from,path,index,color){
   const start=point(i===index?from:path[i-1])
   const dx=ahead[0]-start[0],dy=ahead[1]-start[1],length=Math.hypot(dx,dy)
   if(!length)continue
-  const k=size/Math.hypot(dx,dy/.53),u=dx*k,v=dy*k/.53
+  // Leave room for one small chevron on short, foreshortened approaches.
+  const short=i===index&&i===path.length-1&&length<=spacing+12
+  if(short)offset=Math.min(spacing,Math.max(9,length-12))
+  const k=(short?Math.min(size,length*.15):size)/Math.hypot(dx,dy/.53),u=dx*k,v=dy*k/.53
   for(;offset<length;offset+=spacing){
-   if(i===index&&length-offset<12)continue
+   if(i===index&&length-offset<(short?4:12))continue
    const x=ahead[0]-dx*offset/length,y=ahead[1]-dy*offset/length
    if(x+ox< -10||x+ox>w+10||y+oy< -10||y+oy>h+10)continue
    // Orient in the uncompressed ground plane, then foreshorten vertically.
