@@ -175,7 +175,7 @@ const community=(()=>{
    if(!rows.length)element(list,'small','Chưa có bình luận.')
    for(const item of rows){
     const line=element(list,'div')
-    element(line,'strong',item.display_name)
+    element(line,'strong',item.mine?me()?.display_name??item.display_name:item.display_name).toggleAttribute('data-self',!!item.mine)
     dateLine(line,item)
     element(line,'p',item.content).dir='auto'
     if(item.mine&&me()?.house_id)action(line,'Xóa',()=>remove(item.id,true),'link')
@@ -202,7 +202,7 @@ const community=(()=>{
   }
   const by=a.querySelector('.byline>div'),bar=a.querySelector('section'),thread=a.querySelector('.thread')
   by.replaceChildren();bar.replaceChildren()
-  element(by,'strong',row.display_name);dateLine(by,row)
+  element(by,'strong',row.mine?me()?.display_name??row.display_name:row.display_name).toggleAttribute('data-self',!!row.mine);dateLine(by,row)
   a.querySelector('p').textContent=row.content
   const reaction=(kind,label,n,run)=>{
    const b=action(bar,'',run,kind)
@@ -236,7 +236,7 @@ const community=(()=>{
     const data=await islandData.community('wall',e.remote.id,rows.at(-1))
     if(!active(w)||pass!==w.pass)return
     if(data.missing){feed.replaceChildren();$('#totals').hidden=true;return}
-    if(!rows.length)stats(data.profile)
+    if(!rows.length)stats(data.profile&&livesHere(e)?{...data.profile,display_name:me().display_name,avatar_key:me().avatar_key}:data.profile)
     rows.push(...data.items.slice(0,16));hasMore=data.items.length>16
    }while(hasMore&&rows.length<w.limit)
    for(const child of [...feed.children])if(child.tagName!=='ARTICLE')child.remove()
@@ -280,5 +280,11 @@ const community=(()=>{
   const rename=action($('#houseMenu'),'Đổi tên nhà',()=>onlineHome.confirm(residentPanel.entry))
   rename.id='renameHome';rename.hidden=true
  }
- return {bind,show,publish,configure,reset,changed,wallet,openPost(e,id){focus={house:e.remote.id,post:id};select(e)}}
+ function profileChanged(){
+  if(!me()||!active(wall))return
+  for(const name of wall.feed.querySelectorAll('strong[data-self]'))name.textContent=me().display_name
+  if(livesHere(wall.e))$('#owner').textContent=$('#owner').title=me().display_name+' · Cư dân #'+String(me().resident_number).padStart(4,'0')
+  load(wall)
+ }
+ return {bind,show,profileChanged,publish,configure,reset,changed,wallet,openPost(e,id){focus={house:e.remote.id,post:id};select(e)}}
 })()

@@ -21,6 +21,7 @@ const office=(()=>{
  const again=password('officeRepeat','Nhập lại mật khẩu','new-password')
  const eyeClosed='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M3 9l-1 3q8 11 16 5M7 6q8-4 15 6l-2 3M10 10a3 3 0 0 0 4 4"/></svg>'
  let dialog,content,invite,mode,returnFocus,pending=false,revision=0,selectedAvatar
+ let priorProfile,arrival
  let fromLogo=false,afterAuth=null,restoring=true,buildRequested=false
  function message(text='',good=false){
   const el=$('#officeMessage')
@@ -45,6 +46,7 @@ const office=(()=>{
    '<div class="officePair">'+action('changePassword','Đổi mật khẩu')+action('logout','Đăng xuất')+'</div>'
  }
  function editForm(r){
+  priorProfile=r
   selectedAvatar=r.avatar_key
   return '<h2 id="officeHeading">Chỉnh sửa hồ sơ</h2><form id="officeForm" novalidate>'+
    '<fieldset><legend>Ảnh đại diện</legend>'+Object.entries(faces).map(([id,name])=>
@@ -70,6 +72,10 @@ const office=(()=>{
   else if(mode==='unavailable')content.innerHTML='<h2 id="officeHeading">Chưa tải được hồ sơ</h2><p>Kiểm tra kết nối rồi thử lại. Bạn không cần đăng ký lần nữa.</p>'+action('retryProfile','Thử lại',true)+action('logout','Đăng xuất')
   else if(mode==='edit'){
    content.innerHTML=editForm(r)
+   if(npcSystem?.control?.resident?.confirmed){
+    $('#myName').removeAttribute('maxlength')
+    element($('#myName').parentElement,'small','2–24 ký tự · Dùng chung trên hồ sơ, Wall và nhân vật ở các đảo.')
+   }
    $('#myName').value=r.display_name;$('#myBio').value=r.bio||''
   }else if(mode==='password'){
    content.innerHTML='<h2 id="officeHeading">Đổi mật khẩu</h2><form id="officeForm" novalidate>'+
@@ -77,7 +83,7 @@ const office=(()=>{
      password('officePassword','Mật khẩu mới','new-password')+again+submit('Lưu mật khẩu')+'</form>'+action('backToCard','Hủy')
   }else{
    content.innerHTML=card(r)
-   if(!fromLogo&&npcSystem?.control?.player&&r.role==='owner'){
+   if(!fromLogo&&npcSystem?.control?.hasControl()){
     const route=npcSystem.control.approachSite('port')
     if(route)content.insertAdjacentHTML('beforeend',action('portWalk',route.run?'Chạy đến cửa cảng':'Đi đến cửa cảng'))
    }
@@ -95,6 +101,15 @@ const office=(()=>{
   if(!reduceMotion.matches)content.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:185})
  }
  function onIdentity({record,phase},background){
+  const key=residentRole(record)?record.user_id+':'+record.membership_id+':'+record.role:null
+  const entering=key&&key!==arrival
+  arrival=key
+  if(entering){
+   if(dialog.open)dialog.close()
+   afterAuth=null;restoring=false;buildRequested=false
+   stopCameraSlide()
+  }
+  if(!record)priorProfile=null
   npcSystem?.control?.sync()
   const b=$('#village'),home=!!record?.house_id,label=home?'Nhà của tôi':'Về làng'
   b.title=label;b.setAttribute('aria-label',label);b.querySelector('span').textContent=label
@@ -105,7 +120,7 @@ const office=(()=>{
   onlineHome.session(record,restoring?'restore':intent)
   if(record||phase==='visitor'||phase==='expired'||['suspended','pending','left'].includes(phase)){
    if(restoring&&buildRequested&&!dialog.open){
-    if(record)harbour.arrive()
+    if(record&&!residentRole(record))harbour.arrive()
     else invite.hidden=false
    }
    restoring=false;afterAuth=null
@@ -120,6 +135,8 @@ const office=(()=>{
  function failText(error){
   const code=error?.code
   if(error?.status===429||code?.includes('rate_limit'))return 'Có quá nhiều yêu cầu. Hãy chờ một lát rồi thử lại.'
+  if(code==='profile_conflict')return 'Tên đã đổi ở phiên khác. Hãy mở lại hồ sơ trước khi sửa.'
+  if(code==='22023')return 'Tên nhân vật cần từ 2 đến 24 ký tự hiển thị.'
   if(code==='signup_not_ready')return 'Đăng ký đang tạm đóng. Đảo chưa bật đăng nhập ngay sau khi tạo tài khoản.'
   if(code==='missing_session')return 'Chưa thể đăng nhập ngay. Hãy thử đăng nhập bằng email vừa nhập.'
   if(code==='email_not_confirmed')return 'Tài khoản chưa được xác nhận. Vui lòng liên hệ quản lý đảo.'
@@ -159,10 +176,19 @@ const office=(()=>{
   event.preventDefault()
   if(pending)return
   if(mode==='edit'){
-   const name=$('#myName').value.trim(),bio=$('#myBio').value.trim()
-   if(!name||[...name].length>80)return invalid('#myName','Tên hiển thị cần từ 1 đến 80 ký tự.')
+   if(event.isComposing)return
+   const raw=$('#myName').value
+   let name=raw,bio=$('#myBio').value.trim()
+   if(raw!==priorProfile.display_name){
+    if(npcSystem?.control?.resident?.confirmed){
+     const checked=checkCharacterName(raw)
+     if(!checked.valid)return invalid('#myName','Tên nhân vật cần từ 2 đến 24 ký tự hiển thị.')
+     name=checked.name
+    }else name=raw.trim()
+   }
+   if(name!==priorProfile.display_name&&(!name||[...name].length>80))return invalid('#myName','Tên hiển thị cần từ 1 đến 80 ký tự.')
    if([...bio].length>600)return invalid('#myBio','Tiểu sử tối đa 600 ký tự.')
-   return processAction(()=>identity.edit(name,bio,selectedAvatar),()=>{show();message('Đã lưu hồ sơ.',true)})
+   return processAction(()=>identity.edit(name,bio,selectedAvatar,priorProfile),()=>{show();message('Đã lưu hồ sơ.',true)})
   }
   const mail=$('#officeEmail')?.value.trim(),password=$('#officePassword').value
   if(mode!=='password'&&(!mail||!$('#officeEmail').validity.valid||!/^\S+@[^\s@]+\.[^\s@]+$/.test(mail)))
@@ -210,6 +236,7 @@ const office=(()=>{
  }
  function dismissInvite(){if(invite)invite.hidden=true}
  function open(register=false,source='port'){
+  if($('#residentClaim[open]'))return
   dismissInvite()
   fromLogo=source==='logo';afterAuth=null
   returnFocus=document.activeElement

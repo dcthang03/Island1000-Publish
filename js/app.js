@@ -214,11 +214,17 @@ async function boot(){
  // existing identity flow independently of these feature switches.
  const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
  if(!isDemo&&((shared&&ENABLE_NPC_SYSTEM)||(local&&query.has('npc')))){
-  const count=local?(query.get('npc')??'1'):'1'
-  const ownerControl=shared&&(local&&query.has('ownerControl')
-   ?query.get('ownerControl')==='1':ENABLE_OWNER_CHARACTER_CONTROL)
-  import('./characters/preview.js?v=17e043d64fba18ec').then(({start})=>start(count,ownerControl))
-   .catch(error=>{console.error(error);notice('Không thể tải hệ thống NPC.')})
+  const count=shared?'1':(query.get('npc')??'1')
+  const ownerControl=shared&&ENABLE_OWNER_CHARACTER_CONTROL
+  import('./characters/preview.js?v=112834bc43efc8af').then(({start})=>start(count,ownerControl))
+   .catch(error=>{
+    console.error(error);notice('Không thể tải hệ thống NPC.')
+    if(shared){
+     const retry=element($('header'),'button','Tải lại nhân vật')
+     retry.className='glass';retry.style.pointerEvents='auto'
+     retry.onclick=()=>location.reload()
+    }
+   })
  }
 }
 boot().catch(fail)

@@ -1,4 +1,4 @@
-import {runIcon} from './portrait.js?v=220c4ce9d60b7f03'
+import {runIcon} from './portrait.js?v=0d44c18458d4d55c'
 
 const cream='#ffe6a1',ivory='#fffdf1'
 function outline(ctx,color,weight){

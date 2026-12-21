@@ -10,7 +10,8 @@ export const appearances=[
  }))
 ]
 
-export function createPortrait(focus,choose,saveDefault){
+export function createPortrait(focus,choose,saveDefault,initial){
+ const choices=saveDefault?appearances:appearances.slice(1)
  const lifetime=new AbortController()
  const {signal}=lifetime
  const group=document.createElement('div')
@@ -23,7 +24,7 @@ export function createPortrait(focus,choose,saveDefault){
  const portrait=new Image()
  portrait.alt=''
  portrait.draggable=false
- portrait.src=assetUrl(appearances[0].portrait)
+ portrait.src=assetUrl((choices.find(o=>o.id===initial)||choices[0]).portrait)
  button.append(portrait)
  button.onclick=focus
  const change=document.createElement('button')
@@ -46,7 +47,7 @@ export function createPortrait(focus,choose,saveDefault){
  const status=document.createElement('small')
  status.setAttribute('role','status')
  const rows=new Map()
- let current=appearances[0].id
+ let current=initial||choices[0].id
  const save=document.createElement('button')
  save.id='characterSave'
  save.type='button'
@@ -57,7 +58,7 @@ export function createPortrait(focus,choose,saveDefault){
    row.toggleAttribute('data-default',key===saved)
    const label=appearances.find(a=>a.id===key).name
    row.setAttribute('aria-label',label+(key===saved?', mặc định':''))
-   row.disabled=phase==='saving'
+   row.disabled=phase==='saving'||(!saveDefault&&loading)
   }
   save.disabled=loading||phase==='reading'||phase==='saving'||current===saved
   save.textContent=phase==='reading'?'Đang đọc lựa chọn…':phase==='saving'?'Đang lưu…':
@@ -78,7 +79,7 @@ export function createPortrait(focus,choose,saveDefault){
  function open(){
   if(!rows.size){
    panel.append(heading)
-   for(const option of appearances){
+   for(const option of choices){
     const row=document.createElement('button'),img=new Image(),label=document.createElement('span')
     row.type='button'
     row.dataset.id=option.id
@@ -95,7 +96,8 @@ export function createPortrait(focus,choose,saveDefault){
     rows.set(option.id,row)
     panel.append(row)
    }
-   panel.append(save,status)
+   if(saveDefault)panel.append(save)
+   panel.append(status)
    paint()
   }
   panel.hidden=false
@@ -122,7 +124,7 @@ export function createPortrait(focus,choose,saveDefault){
    loading=!!id
    paint()
    for(const [key,row] of rows)row.toggleAttribute('data-loading',key===id)
-   status.textContent=id?'Đang tải nhân vật…':''
+   status.textContent=id?(saveDefault?'Đang tải nhân vật…':'Đang đổi ngoại hình…'):''
   },
   error(){
    this.busy(null)

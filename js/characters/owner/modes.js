@@ -1,11 +1,12 @@
+import {ResidentSession} from '../resident-session.js?v=730f6b0546bd1b75'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {loadAtlas} from '../engine.js?v=0d319bcb90350609'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=f01162c313c95726'
 import {NavigationController} from './navigation.js?v=3df723120b7646d6'
 import {preferenceStore} from './preferences.js?v=e353460ef62297e5'
-import {appearances,createPortrait} from './portrait.js?v=220c4ce9d60b7f03'
-import {createMoveMenu,paintRoutes} from './route-preview.js?v=4a9681c37541a43c'
+import {appearances,createPortrait} from './portrait.js?v=0d44c18458d4d55c'
+import {createMoveMenu,paintRoutes} from './route-preview.js?v=7549690dc85a176a'
 import {OUTDOOR,RUN} from '../character.js?v=013605594ba1a8c5'
 import {zone,EPS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=319cf9f418560d6a'
 import {NavigationDebug} from './debug.js?v=842c4e688ea24f87'
@@ -32,15 +33,47 @@ export class CharacterModeManager{
   this.engine=engine
   this.actor=actor
   this.captain=actor
+  this.spawn=[...actor.position]
+  this.initialDirection=actor.direction
   this.idle=actor.controller
   this.camera=new CharacterCameraController(actor)
   this.sync()
   addEventListener('pagehide',()=>this.revoke(),{capture:true,signal:this.lifetime.signal})
  }
+ enableResident(actor){
+  const session=this.resident
+  if(!session?.live()||actor.id!==session.member||actor.appearanceId!==session.appearance||actor.appearanceId==='NPC_001')throw Error('Unverified character')
+  this.portrait=createPortrait(()=>this.focus(),option=>session.change(option),null,actor.appearanceId)
+  this.menu=createMoveMenu(()=>this.confirmMove())
+  this.debug=new NavigationDebug(this)
+  this.player=new PlayerController()
+  this.activate(actor)
+ }
+ hasControl(){
+  if(!this.player)return false
+  if(this.resident)return this.resident.confirmed&&this.resident.live()&&this.member===this.actor.id&&
+   this.actor.appearanceId===this.resident.appearance&&this.actor!==this.captain
+  return this.member===currentOwner()&&this.ownerUser===identity.current().record?.user_id
+ }
  sync(){
+  const {phase,record}=identity.current()
+  const resident=shared&&phase==='ready'&&residentRole(record)&&record.user_id&&record.membership_id
+  if(this.resident&&!this.resident.live())this.revoke()
+  if(resident){
+   if(!this.resident){
+    this.revoke()
+    this.member=record.membership_id
+    this.resident=new ResidentSession(this,record)
+   }
+   if(!this.resident.confirmed)return
+   if(this.actor.displayName!==record.display_name){
+    this.actor.displayName=record.display_name
+    invalidate()
+   }
+  }
   const owner=currentOwner()
   const uid=owner?identity.current().record.user_id:null
-  if(owner!==this.member||owner&&uid!==this.ownerUser){
+  if(!resident&&(owner!==this.member||owner&&uid!==this.ownerUser)){
    this.revoke()
    if(!owner)return
    this.member=owner
@@ -59,7 +92,7 @@ export class CharacterModeManager{
    else setTimeout(warm,350)
    this.preload()
   }
-  if(!owner)return
+  if(!owner&&!resident)return
   this.portrait.sync(this.actor)
   if(this.restoreId&&this.canCommand())this.restoreDefault()
   if(!this.canCommand()&&this.switchTask)this.cancelSwitch()
@@ -148,7 +181,7 @@ export class CharacterModeManager{
   this.portrait.sync(next)
  }
  async choose(option,image,automatic=false){
-  if(!this.canCommand()||this.savingDefault)return
+  if(this.resident||!this.canCommand()||this.savingDefault)return
   if(!automatic)this.cancelRestore()
   this.cancelSwitch()
   const {id,name,atlas}=option
@@ -187,7 +220,7 @@ export class CharacterModeManager{
   }
  }
  canCommand(){
-  return !!this.player&&this.member===currentOwner()&&this.ownerUser===identity.current().record?.user_id&&!draft&&!visiting&&
+  return this.hasControl()&&!draft&&!visiting&&
    $('#library').hidden&&!$('dialog[open]')
  }
  focus(){
@@ -259,7 +292,7 @@ export class CharacterModeManager{
   invalidate()
  }
  approachSite(site){
-  if(!this.player||this.member!==currentOwner())return null
+  if(!this.hasControl())return null
   this.cancelRestore()
   const goal=this.navigation.door(site)
   this.approach=goal?this.prepare(goal,site):null
@@ -355,11 +388,14 @@ export class CharacterModeManager{
   if(this.pending&&!this.pending.direct)this.menu.place(this.pending.goal,!this.engine.movementReady)
  }
  revoke(){
+  this.resident?.destroy()
+  this.resident=null
+  this.captain.visible=true
   this.store?.close()
   this.store=this.ownerUser=this.restoreId=null
   this.autoAllowed=this.savingDefault=false
   this.cancelSwitch()
-  if(!this.player)return
+  if(!this.player){this.member=null;invalidate();return}
   if(this.actor!==this.captain)this.activate(this.captain)
   this.engine.homeBank.release(true)
   this.actor.preferredOutdoorMovement=RUN
@@ -367,6 +403,8 @@ export class CharacterModeManager{
   this.camera.free()
   this.player.stop(this.actor)
   this.actor.controller=this.idle
+  this.actor.position=[...this.spawn]
+  this.actor.direction=this.initialDirection
   this.cancelPreview()
   this.debug?.destroy()
   this.debug=this.approach=this.trip=null

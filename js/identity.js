@@ -1,4 +1,13 @@
 'use strict'
+// NPC-4D. Use the same code points as npc4d_private.clean_name.
+function checkCharacterName(input){
+ const name=input.normalize('NFC').replace(/[ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+/gu,' ').replace(/^ +| +$/g,'')
+ const count=[...name].length
+ const valid=count>=2&&count<=24&&new TextEncoder().encode(input).length<=4096&&
+  !/[\u0000\u0001-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E01EF}\ud800-\udfff]/u.test(name)&&/[^ \u0300-\u036f\u0483-\u0489\u0591-\u05bd\u064b-\u065f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]/u.test(name)
+ return {name,count,valid}
+}
+function residentRole(r){return r?.role==='resident'||r?.role==='manager'}
 // One SDK client for Auth, PostgREST and the map. Keep credentials in the SDK.
 const identity=(()=>{
  let api,listener,subscription,userId=null,version=0,record=null,phase='loading',refreshAt,readVersion=0
@@ -91,7 +100,7 @@ const identity=(()=>{
   addEventListener('online',resume)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()})
   // Recheck inactive sessions too, in case a realtime invalidation was missed.
-  setInterval(()=>{if(subscription&&!document.hidden)refreshAccess()},45000)
+  setInterval(async()=>{if(subscription&&!document.hidden){await refreshAccess();if(residentRole(record))await refreshProfile()}},45000)
   // Supabase normally uses BroadcastChannel. Re-read through the SDK on
   // storage changes too, including browsers where broadcasts are blocked.
   addEventListener('storage',e=>{
@@ -110,6 +119,7 @@ const identity=(()=>{
    }else if(!record||record.membership_id!==member.id){
     sync({user:{id:userId}},true)
    }else if(record.role!==member.role){
+    ++version; ++readVersion
     record={...record,role:member.role}
     listener(current(),true)
    }
@@ -121,8 +131,10 @@ const identity=(()=>{
   try{
    const {data,error}=await api.rpc('my_residence').abortSignal(AbortSignal.timeout(10000)).maybeSingle()
    if(generation!==version||request!==readVersion||error)return
-   if(data?.user_id!==userId){restrict();await refreshAccess();return}
+   if(data?.user_id!==userId||data.membership_id!==record.membership_id){restrict();await refreshAccess();return}
+   const changed=data.display_name!==record.display_name||data.avatar_key!==record.avatar_key
    record={...data,email:record.email,role:record.role}
+   if(changed)community.profileChanged()
    listener(current(),true)
   }catch{/* A transient network failure leaves the previously verified session intact. */}
  }
@@ -145,15 +157,37 @@ const identity=(()=>{
   if(!result.data.session)throw {code:'missing_session'}
   if(generation===version)sync(result.data.session)
  }
- async function edit(display_name,bio,avatar_key){
+ function acceptName(member,uid,name){
+  if(!record||record.membership_id!==member||userId!==uid||typeof name!=='string')return false
+  ++readVersion
+  if(record.display_name!==name){
+   record={...record,display_name:name}
+   community.profileChanged()
+   npcSystem?.control?.sync()
+   invalidate()
+  }
+  return true
+ }
+ async function edit(display_name,bio,avatar_key,prior){
   const generation=version
-  if(!record)throw {code:'session_expired'}
-  const {data,error}=await api.from('profiles').update({display_name,bio,avatar_key})
-    .eq('id',userId).select('id,display_name,bio,avatar_key').single()
+  if(!record||record.user_id!==prior.user_id||record.membership_id!==prior.membership_id)throw {code:'session_expired'}
+  const changes={}
+  if(display_name!==prior.display_name)changes.display_name=display_name
+  if(bio!==(prior.bio||''))changes.bio=bio
+  if(avatar_key!==prior.avatar_key)changes.avatar_key=avatar_key
+  if(!Object.keys(changes).length)return
+  let request=api.from('profiles').update(changes).eq('id',userId)
+  if('display_name' in changes)request=request.eq('display_name',prior.display_name)
+  const {data,error}=await request.select('id,display_name,bio,avatar_key').maybeSingle()
   if(error)throw error
-  if(generation!==version||data?.id!==userId)throw {code:'session_expired'}
+  if(generation!==version)throw {code:'session_expired'}
+  if(!data){await refreshProfile();throw {code:'profile_conflict'}}
+  if(data.id!==userId)throw {code:'session_expired'}
   ++readVersion
   record={...record,display_name:data.display_name,bio:data.bio,avatar_key:data.avatar_key}
+  npcSystem?.control?.sync()
+  community.profileChanged()
+  invalidate()
  }
  async function changePassword(current_password,password){
   if(!record)throw {code:'session_expired'}
@@ -165,5 +199,5 @@ const identity=(()=>{
   if(error)throw error
   if(userId)clear()
  }
- return {bind,current,authenticate,edit,changePassword,logout,reload,refreshProfile,refreshAccess}
+ return {bind,current,authenticate,edit,acceptName,changePassword,logout,reload,refreshProfile,refreshAccess}
 })()
