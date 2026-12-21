@@ -1,3 +1,57 @@
+// INFRA-1D: Pages retains the fallback files. Set this flag to false for rollback.
+const R2_HOUSE_ART = true
+const readDiaryTexture=(()=>{
+ const mode=new URLSearchParams(location.search).get('artSource')
+ const isPreview=location.origin==='http://localhost:4173'||location.origin==='http://127.0.0.1:4173'
+ const useR2=mode!=='local'&&(
+  (isPreview&&mode==='r2')||(R2_HOUSE_ART&&location.origin==='https://diary.rivebase.com')
+ )
+ const allowed=/^assets\/(?:houses\/(?:map|[SML])|lighting(?:\/map)?)\/[SML]\d{2}_(?:0\d|1[0-5])\.webp$/
+ const origin='https://assets.rivebase.com/'
+ let errors=0,pausedUntil=0
+
+ function read(img,url,remote){
+  return new Promise((resolve,reject)=>{
+   let settled=false,timer
+   function finish(failed){
+    if(settled)return
+    settled=true
+    clearTimeout(timer)
+    img.onload=img.onerror=null
+    if(failed){
+     if(remote)img.removeAttribute('src')
+     reject(Error('Không đọc được '+url))
+    }else resolve(img)
+   }
+   img.onload=async()=>{
+    try{if(img.decode)await img.decode()}catch{if(remote)return finish(true)}
+    finish(!img.naturalWidth||!img.naturalHeight)
+   }
+   img.onerror=()=>finish(true)
+   if(remote){
+    img.crossOrigin='anonymous'
+    timer=setTimeout(()=>finish(true),6000)
+   }
+   img.src=url
+  })
+ }
+
+ return async function(path,localImage){
+  // Resolve the existing manifest group first. Keep its version on both attempts.
+  const url=await resolveAsset(path)
+  if(useR2&&performance.now()>=pausedUntil&&allowed.test(path)&&url.split(/[?#]/,1)[0]===path){
+   try{
+    const image=await read(new Image(),origin+url,true)
+    errors=0
+    return image
+   }catch{
+    if(++errors>=3){pausedUntil=performance.now()+30000;errors=0}
+   }
+  }
+  return read(localImage,url,false)
+ }
+})()
+
 // References are scoped to scene, palette, draft or visit. Unreferenced entries are LRU.
 const atlas='assets/world/meadow.webp',shore='assets/world/shore.png',land='assets/world/terrain.webp'
 class TextureManager{
@@ -22,14 +76,15 @@ class TextureManager{
   this.images.delete(path);this.images.set(path,rec)
   if(rec.promise)return rec.promise
   this.loads++
-  rec.promise=new Promise((ok,no)=>{
-   rec.img.onload=async()=>{
-    try{await rec.img.decode()}catch{}
-    rec.bytes=4*rec.img.width*rec.img.height
-    rec.ready=true;ok(rec.img);this.trim()
-   }
-   rec.img.onerror=()=>{rec.promise=null;no(Error('Không đọc được '+path))}
-   resolveAsset(path).then(url=>{rec.img.src=url},no)
+  rec.promise=readDiaryTexture(path,rec.img).then(img=>{
+   rec.img=img
+   rec.bytes=4*img.naturalWidth*img.naturalHeight
+   rec.ready=true
+   this.trim()
+   return img
+  }).catch(error=>{
+   rec.promise=null
+   throw error
   })
   return rec.promise
  }
