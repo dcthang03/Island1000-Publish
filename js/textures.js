@@ -1,10 +1,20 @@
-// INFRA-1D: Pages retains the fallback files. Set this flag to false for rollback.
+// INFRA-1E: raw Pages deployments also have versioned, lazy asset groups.
+if(!globalThis.diaryManifest&&/^https?:$/.test(location.protocol)){
+ globalThis.diaryManifest={files:{},groups:{
+  "assets/houses/L/": "data/r2-1e/houses-L.json?v=b801674d1e0a5d1e",
+  "assets/houses/M/": "data/r2-1e/houses-M.json?v=7699b1b9f9dd1598",
+  "assets/houses/S/": "data/r2-1e/houses-S.json?v=6637799731cf38be",
+  "assets/houses/map/": "data/r2-1e/houses-map.json?v=cfda53f6af716ed5",
+  "assets/lighting/": "data/r2-1e/lighting.json?v=e48edde80a0ce753",
+  "assets/lighting/map/": "data/r2-1e/lighting-map.json?v=64973a562cc2ccd7"
+}}
+}
 const R2_HOUSE_ART = true
-const readDiaryTexture=(()=>{
+const islandArt=(()=>{
  const mode=new URLSearchParams(location.search).get('artSource')
  const isPreview=location.origin==='http://localhost:4173'||location.origin==='http://127.0.0.1:4173'
  const useR2=mode!=='local'&&(
-  (isPreview&&mode==='r2')||(R2_HOUSE_ART&&location.origin==='https://diary.rivebase.com')
+  (isPreview&&mode==='r2')||(R2_HOUSE_ART&&(isPreview||location.origin==='https://diary.rivebase.com'))
  )
  const allowed=/^assets\/(?:houses\/(?:map|[SML])|lighting(?:\/map)?)\/[SML]\d{2}_(?:0\d|1[0-5])\.webp$/
  const origin='https://assets.rivebase.com/'
@@ -36,10 +46,24 @@ const readDiaryTexture=(()=>{
   })
  }
 
- return async function(path,localImage){
-  // Resolve the existing manifest group first. Keep its version on both attempts.
+
+ function mapKey(path){
+  return path.replace(/^assets\/houses\/[SML]\//,'assets/houses/map/')
+   .replace(/^assets\/lighting\/(?!map\/)/,'assets/lighting/map/')
+ }
+ function available(path){
+  return useR2&&performance.now()>=pausedUntil&&allowed.test(path)
+ }
+ async function link(path){
+  const image=textures.ready(path)
+  if(image)return image.currentSrc||image.src
+  if(!available(path))return resolveAsset(mapKey(path))
+  return origin+await resolveAsset(path)
+ }
+ async function load(path,localImage){
+  if(!allowed.test(path))return read(localImage,await resolveAsset(path),false)
   const url=await resolveAsset(path)
-  if(useR2&&performance.now()>=pausedUntil&&allowed.test(path)&&url.split(/[?#]/,1)[0]===path){
+  if(available(path)&&url.split(/[?#]/,1)[0]===path){
    try{
     const image=await read(new Image(),origin+url,true)
     errors=0
@@ -48,9 +72,13 @@ const readDiaryTexture=(()=>{
     if(++errors>=3){pausedUntil=performance.now()+30000;errors=0}
    }
   }
-  return read(localImage,url,false)
+  // Original map image, same orientation and anchor, with its own content hash.
+  const key=mapKey(path)
+  return read(localImage,key===path?url:await resolveAsset(key),false)
  }
+ return {load,link}
 })()
+const readDiaryTexture=islandArt.load
 
 // References are scoped to scene, palette, draft or visit. Unreferenced entries are LRU.
 const atlas='assets/world/meadow.webp',shore='assets/world/shore.png',land='assets/world/terrain.webp'

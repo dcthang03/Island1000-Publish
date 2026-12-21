@@ -22,6 +22,22 @@ function showList(){
 }
 $('#find').oninput=showList
 for(const b of $$('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;showList()}
+// Cross-origin href alone may open a tab instead of downloading the original.
+for(const id of ['#source','#nightFile'])$(id).addEventListener('click',async event=>{
+ const a=event.currentTarget
+ if(!a.hasAttribute('href')||a.origin!=='https://assets.rivebase.com'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return
+ event.preventDefault()
+ const href=a.href
+ try{
+  const r=await fetch(href,{credentials:'omit',signal:AbortSignal.timeout(15000)})
+  if(!r.ok||!/^image\/webp/i.test(r.headers.get('Content-Type')||''))throw Error()
+  const download=document.createElement('a')
+  download.href=URL.createObjectURL(await r.blob())
+  download.download=new URL(href).pathname.split('/').pop()
+  document.body.append(download);download.click();download.remove()
+  setTimeout(()=>URL.revokeObjectURL(download.href),60000)
+ }catch{notice('Chưa tải được ảnh. Vui lòng thử lại.')}
+})
 $('#copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('#source').getAttribute('href'));notice('Đã sao chép đường dẫn ảnh')}
  catch{notice($('#source').getAttribute('href'))}
@@ -31,12 +47,14 @@ async function metadata(e,token){
  $('#title').textContent=m.name
  $('#code').textContent=m.modelId+'   /   '+winds[i]+'   /   '+angleText(i)
  $('#lot').textContent=dimensions(m.size)
- $('#source').href=assetUrl(hd?m.hd:m.sprite)
- $('#source').textContent=(hd?'HD':'Map')+' · '+m.frame.map(n=>n/(hd?1:3)).join(' × ')
+ const shownArt=textures.ready(hd?m.hd:m.sprite)
+ $('#source').href=shownArt.currentSrc||shownArt.src
+ const full=hd&&shownArt.naturalWidth===m.frame[0]
+ $('#source').textContent=(full?'HD':hd?'Map (dự phòng)':'Map')+' · '+shownArt.naturalWidth+' × '+shownArt.naturalHeight
  $('#json').removeAttribute('href');$('#nightFile').removeAttribute('href')
  $('#place').href='index.html?mode=local&build='+m.modelId+'&direction='+i
  $('#origin').textContent=inspection.anchor?'Tâm lô xanh · Neo cam '+m.anchor.x.toFixed(3)+' / '+m.anchor.y.toFixed(3):'Kéo ngang hoặc nhấn Q / E'
- const [json,night]=await Promise.all([resolveAsset('data/views/'+m.modelId+'_'+String(i).padStart(2,'0')+'.json'),resolveAsset(hd?m.night:m.nightMap)])
+ const [json,night]=await Promise.all([resolveAsset('data/views/'+m.modelId+'_'+String(i).padStart(2,'0')+'.json'),islandArt.link(hd?m.night:m.nightMap)])
  if(token===revision){$('#json').href=json;$('#nightFile').href=night}
 }
 function inspectFrame(e,img,light){

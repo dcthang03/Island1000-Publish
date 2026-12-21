@@ -52,7 +52,35 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
   }
   const initialSet=new Set(initial.filter(f=>assets.test(f)))
   const known=new Set(initialSet)
+  // Only the exact pinned R2 groups can supply a missing HD image.
+  const artGroups={
+  "assets/houses/L/": "data/r2-1e/houses-L.json?v=b801674d1e0a5d1e",
+  "assets/houses/M/": "data/r2-1e/houses-M.json?v=7699b1b9f9dd1598",
+  "assets/houses/S/": "data/r2-1e/houses-S.json?v=6637799731cf38be",
+  "assets/houses/map/": "data/r2-1e/houses-map.json?v=cfda53f6af716ed5",
+  "assets/lighting/": "data/r2-1e/lighting.json?v=e48edde80a0ce753",
+  "assets/lighting/map/": "data/r2-1e/lighting-map.json?v=64973a562cc2ccd7"
+}
+  const remote=new Map()
+  for(const [dir,ref] of Object.entries(artGroups)){
+    const [index,id]=ref.split('?v=')
+    assert(initialSet.has(index)&&digest(disk(index),16)===id,'Missing or changed R2 index '+index)
+    const rows=JSON.parse(read(index))
+    for(const [file,hash] of Object.entries(rows)){
+      assert(/^[SML]\d{2}_(?:0\d|1[0-5])\.webp$/.test(file)&&/^[a-f0-9]{16}$/.test(hash),'Bad R2 entry')
+      const key=dir+file
+      if(dir.endsWith('/map/')){
+        assert(initialSet.has(key)&&digest(disk(key),16)===hash,'Bad fallback '+key)
+      }else{
+        const fallback=(dir.startsWith('assets/houses/')?'assets/houses/map/':'assets/lighting/map/')+file
+        assert(!initialSet.has(key)&&initialSet.has(fallback),'Bad HD mapping '+key)
+        remote.set(key,hash)
+      }
+    }
+  }
+  assert.equal(remote.size,3200)
   function version(file){
+    if(remote.has(file))return remote.get(file)
     assert(known.has(file),'Missing static resource '+file)
     if(versions.has(file))return versions.get(file)
     assert(!visiting.has(file),'Circular import at '+file)
@@ -100,6 +128,13 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
     known.add(file)
     return file+'?v='+fingerprint(file)
   }
+  for(const [dir,ref] of Object.entries(artGroups)){
+    if(parts.has(dir)){
+      assert.deepEqual(parts.get(dir),JSON.parse(read(ref.split('?')[0])),'Map group mismatch '+dir)
+      parts.delete(dir)
+    }
+    groups[dir]=ref
+  }
   for(const [dir,rows] of parts){
     const file='manifest-'+dir.slice(0,-1).replaceAll('/','-')+'.json'
     groups[dir]=generated(file,JSON.stringify(rows))
@@ -130,7 +165,8 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
       assert.equal(digest(disk(file),id.length),id,file)
       if(initialSet.has(file)){
         const dir=path.posix.dirname(file)+'/'
-        assert.equal(files[file]??parts.get(dir)?.[file.slice(dir.length)],id,file)
+        if(artGroups[dir])assert(dir.endsWith('/map/')&&initialSet.has(file),'Unexpected HD file '+file)
+        else assert.equal(files[file]??parts.get(dir)?.[file.slice(dir.length)],id,file)
       }
     }
     if(file.endsWith('.css')||file.endsWith('.html')||moduleSource(file)){
@@ -171,7 +207,7 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
   version('assets/audio/audio-config.json')
   const tracks=JSON.parse(read('assets/audio/audio-manifest.json')).tracks
   for(const row of Object.values(tracks).flat())assert.equal(version('assets/audio/'+row.file),row.hash)
-  return {buildId,assets:versions.size,files:final.length,bytes,manifestBytes,manifest,groups}
+  return {buildId,assets:versions.size,remoteHD:remote.size,files:final.length,bytes,manifestBytes,manifest,groups}
 }
 module.exports={build,inventory}
 if(require.main===module)console.log('Validated Pages build',build(path.resolve(__dirname,'../../_site')))

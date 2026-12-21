@@ -1,0 +1,6 @@
+# R2 HD originals stay on the workstation. The map/ folders must be tracked.
+/assets/houses/S/*.webp
+/assets/houses/M/*.webp
+/assets/houses/L/*.webp
+/assets/lighting/*.webp
+/_site/

@@ -62,8 +62,14 @@ function publicFile(src){
 function stage(output,source=root){
   // Build in a fresh directory. Only public files belong in the Pages artifact.
   fs.mkdirSync(output)
+  // A local checkout may still have ignored HD originals.
+  function publish(src){
+    const key=path.relative(source,src).split(path.sep).join('/')
+    if(/^assets\/(?:houses\/[SML]\/|lighting\/)[^/]+\.webp$/i.test(key))return false
+    return publicFile(src)
+  }
   for(const file of ['assets','css','data','js','vendor','index.html','demo.html','catalog.html']){
-    fs.cpSync(path.join(source,file),path.join(output,file),{recursive:true,filter:publicFile})
+    fs.cpSync(path.join(source,file),path.join(output,file),{recursive:true,filter:publish})
   }
   const cname=path.join(source,'CNAME')
   if(fs.existsSync(cname)&&fs.lstatSync(cname).isFile())fs.copyFileSync(cname,path.join(output,'CNAME'))
