@@ -91,12 +91,12 @@ const office=(()=>{
   if(!reduceMotion.matches)content.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:185})
  }
  function onIdentity({record,phase},background){
+  npcSystem?.control?.sync()
   const b=$('#village'),home=!!record?.house_id,label=home?'Nhà của tôi':'Về làng'
   b.title=label;b.setAttribute('aria-label',label);b.querySelector('span').textContent=label
   if(record)dismissInvite()
-  // Only a login initiated at the harbour travels home. Logo and other-tab
-  // sign-ins leave the current map, zoom and selection in place.
-  const intent=dialog.open?afterAuth:null
+  // Activating the owner's controls must not move the map, even at the harbour.
+  const intent=dialog.open?(record?.role==='owner'&&afterAuth==='home'?'close':afterAuth):null
   if(record&&intent==='close')dialog.close()
   onlineHome.session(record,restoring?'restore':intent)
   if(record||phase==='visitor'||phase==='expired'||['suspended','pending','left'].includes(phase)){

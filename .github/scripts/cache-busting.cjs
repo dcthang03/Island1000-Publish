@@ -159,7 +159,15 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
   }
   for(const name of ['quay','quay-lights','ship-in'])version('assets/models/harbor/'+name+'.webp')
   version('css/captain.css')
-  for(const name of ['captain.json','captain.webp','captain-portrait.webp'])version('assets/characters/'+name)
+  const characterDir='assets/characters/'
+  version(characterDir+'captain.json')
+  version(characterDir+'captain-portrait.webp')
+  const captain=JSON.parse(read(characterDir+'captain.json'))
+  const sheets=captain.pages||[captain]
+  for(const page of sheets){
+    assert(/^[a-z0-9-]+\.webp$/.test(page.image),'Invalid NPC atlas path')
+    version(characterDir+page.image)
+  }
   version('assets/audio/audio-config.json')
   const tracks=JSON.parse(read('assets/audio/audio-manifest.json')).tracks
   for(const row of Object.values(tracks).flat())assert.equal(version('assets/audio/'+row.file),row.hash)

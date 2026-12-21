@@ -85,7 +85,7 @@ async function openSharedMap(){
  document.body.classList.add('shared')
  $('#archive').hidden=$('#mail').hidden=$('.build').hidden=true
  $('#view').setAttribute('aria-label','Diary Island')
- $('#tools').insertAdjacentHTML('beforeend','<div id="connection" class="glass" role="status"><span></span><button hidden>Thử lại</button></div>')
+ $('header').insertAdjacentHTML('beforeend','<div id="connection" class="glass" role="status"><span></span><button hidden>Thử lại</button></div>')
  $('#connection button').onclick=()=>location.reload()
  connectionStatus('sync')
  try{

@@ -3,11 +3,28 @@ export const CHARACTER_VISUAL_SCALE = 3.0
 export const CHARACTER_RUN_SPEED = 3.6
 export const CHARACTER_WALK_SPEED = 1.2
 export const OUTDOOR='OUTDOOR',INDOOR='INDOOR'
+export const RUN='RUN',WALK='WALK'
 
 // Directions in the rendered sheets are screen compass bearings. Work in
 // metres before the island's vertical foreshortening, so diagonals stay exact.
-export function bearing([dx,dy]){
- return (Math.round(Math.atan2(dx-dy,-dx-dy)*4/Math.PI)+8)%8
+export function bearing([dx,dy],count,previous){
+ const sector=Math.atan2(dx-dy,-dx-dy)*count/(2*Math.PI)
+ // A small dead band prevents noisy vectors at a sector boundary flipping views.
+ if(previous!==undefined){
+  const gap=Math.abs((sector-previous+1.5*count)%count-count/2)
+  if(gap<=.52)return previous
+ }
+ return (Math.round(sector)+count)%count
+}
+
+export function clipOffsets(atlas){
+ const starts={}
+ let start=0
+ for(const [name,count] of Object.entries(atlas.clips)){
+  starts[name]=start
+  start+=count*atlas.directions.length
+ }
+ return starts
 }
 
 export class IdleController{
@@ -36,9 +53,10 @@ export class WaypointController{
    }
    // Turn by at most one view per beat, without moving the ground pivot.
    const dx=target[0]-actor.position[0],dy=target[1]-actor.position[1]
-   const turn=(bearing([dx,dy])-actor.direction+8)%8
+   const count=actor.directionCount
+   const turn=(bearing([dx,dy],count)-actor.direction+count)%count
    if(turn){
-    actor.direction=(actor.direction+(turn<=4?1:7))%8
+    actor.direction=(actor.direction+(turn<=count/2?1:-1)+count)%count
     this.wait=.12
     continue
    }
@@ -62,15 +80,23 @@ export class CharacterEntity{
  visible=true
  state='Idle'
  environment=OUTDOOR
+ preferredOutdoorMovement=RUN
  phase=0
  constructor(profile,controller,atlas){
   this.id=profile.id
   this.type=profile.type
+  this.displayName=profile.displayName??profile.name
+  this.nameplateVisible=profile.nameplateVisible??true
+  this.nameplateColor=profile.nameplateColor
+  this.nameplateOffset=profile.nameplateOffset??6
   this.height=profile.height
-  this.homeDirection=this.direction=profile.direction
+  this.directionCount=atlas.directions.length
+  const facing=typeof profile.direction==='string'?atlas.directions.indexOf(profile.direction):profile.direction
+  this.homeDirection=this.direction=facing>=0&&facing<this.directionCount?facing:0
   this.position=[...profile.position]
   this.controller=controller
   this.atlas=atlas
+  this.offsets=atlas.offsets||clipOffsets(atlas)
   // Convert Blender units to metres, including the mesh's original hat.
   this.metresPerUnit=profile.height/atlas.modelHeight
   this.anchor=atlas.anchor
@@ -79,16 +105,27 @@ export class CharacterEntity{
  setEnvironment(value){
   if(value!==OUTDOOR&&value!==INDOOR)throw RangeError('Invalid character environment')
   this.environment=value
+  if(this.state!=='Idle')this.syncGait()
+ }
+ setOutdoorMovement(value){
+  if(value!==RUN&&value!==WALK)throw RangeError('Invalid movement')
+  if(this.environment!==OUTDOOR)return
+  this.preferredOutdoorMovement=value
+  if(this.state!=='Idle')this.syncGait()
+ }
+ get effectiveMovement(){
+  return this.environment===OUTDOOR?this.preferredOutdoorMovement:WALK
  }
  get effectiveMoveSpeed(){
-  return this.environment===OUTDOOR?CHARACTER_RUN_SPEED:CHARACTER_WALK_SPEED
+  return this.effectiveMovement===RUN?CHARACTER_RUN_SPEED:CHARACTER_WALK_SPEED
  }
  get movementClip(){
-  return this.environment===OUTDOOR&&this.atlas.clips.Run?'Run':'Walk'
+  // Earlier two-clip sheets only have a Walk cycle.
+  return this.effectiveMovement===RUN&&this.atlas.clips.Run?'Run':'Walk'
  }
  get stride(){
   // One complete cycle (two steps), converted to the rendered world size.
-  const {stride,runStride=stride}=this.atlas
+  const {stride,runStride}=this.atlas
   const units=this.movementClip==='Run'?runStride:stride
   return units*this.metresPerUnit*this.visualScale
  }
@@ -105,19 +142,25 @@ export class CharacterEntity{
   if(this.state!=='Idle'){this.state='Idle';this.phase=0}
   this.phase=(this.phase+dt*this.atlas.fps)%this.atlas.clips.Idle
  }
+ syncGait(){
+  const clip=this.movementClip
+  if(this.state===clip)return
+  // The two Blender actions start on the same foot. Keep the fraction of the cycle.
+  const fraction=this.state==='Idle' ? .25 : this.phase/this.atlas.clips[this.state]
+  this.phase=fraction*this.atlas.clips[clip]
+  this.state=clip
+ }
  walk(dx,dy,dt,length){
-  const clip=this.movementClip,count=this.atlas.clips[clip]
-  if(this.state!==clip){this.state=clip;this.phase=count/4}
+  this.syncGait()
+  const count=this.atlas.clips[this.state]
   const metres=Math.min(length,dt*this.effectiveMoveSpeed)
   this.position[0]+=dx*metres/length
   this.position[1]+=dy*metres/length
   this.phase=(this.phase+metres*count/this.stride)%count
  }
  get frame(){
-  if(this.state==='Idle')return this.direction*this.atlas.clips.Idle+Math.floor(this.phase)
-  // Sheet order is Idle, Walk, then the optional Run clip.
-  const {clips,directions}=this.atlas,count=clips[this.state]
-  const start=directions.length*(clips.Idle+(this.state==='Run'?clips.Walk:0))
-  return start+this.direction*count+Math.round(this.phase)%count
+  const count=this.atlas.clips[this.state]
+  const sample=this.state==='Idle'?Math.floor(this.phase):Math.round(this.phase)%count
+  return this.offsets[this.state]+this.direction*count+sample
  }
 }

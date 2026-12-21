@@ -53,6 +53,7 @@ const harbour=(()=>{
   g.lineWidth=1.7/k;g.strokeStyle='#fff6ccec';g.stroke();g.restore()
  }
  function arrive(register=false){
+  npcSystem?.control?.cancelPreview()
   if(draft)cancelDraft()
   $('#library').hidden=true
   select(null);residentPanel.close(true);office.dismissInvite()

@@ -43,7 +43,7 @@ async function change(count){
  if(!count)return
  try{
   const start=performance.now()
-  const atlas=await loadAtlas(captain.atlas,task.signal)
+  const atlas=await loadAtlas(captain.atlas,task.signal,shared)
   if(task.signal.aborted)return
   const actors=Array.from({length:count},(_,i)=>makeCaptain(i,atlas))
   npcSystem=new CharacterEngine(atlas,actors,foreground,inspect)
@@ -101,7 +101,7 @@ export async function start(value,ownerControl){
  await change(shared&&count?1:count)
  if(ownerControl&&npcSystem){
   const {CharacterModeManager}=await import('./owner/modes.js')
-  npcSystem.control=new CharacterModeManager(npcSystem.entities[0],captain.name)
+  npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.
  addEventListener('pagehide',event=>{

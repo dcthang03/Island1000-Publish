@@ -12,13 +12,18 @@ function mapControls(){
  }
  const fingers=new Map(),xy=e=>[e.clientX,e.clientY]
  const activePlayer=()=>npcSystem?.control?.player??null
- let start,drag=false,moving=false,offset,tapPlayer
+ // A pointer sequence belongs to the panel or tool that was open at press time.
+ const surface=()=>draft||visiting||$('dialog[open],#library:not([hidden]),#resident:not([hidden]),#portInvite:not([hidden])')
+ let start,drag=false,moving=false,offset,tapPlayer,tapSurface
  view.onpointerdown=e=>{
-  if(shared){harbour.hover(false);office.dismissInvite()}
   if(e.button!==0)return
   // A tap can retarget the actor during Find. Pan and zoom cancel via setCamera.
-  if(!fingers.size)tapPlayer=activePlayer()
-  if(!tapPlayer||fingers.size)stopCameraSlide()
+  if(!fingers.size){
+   tapPlayer=activePlayer()
+   tapSurface=surface()
+  }
+  if(shared){harbour.hover(false);office.dismissInvite()}
+  if(fingers.size||cameraSlide!==npcSystem?.control?.camera.flight)stopCameraSlide()
   hoverHouse(null)
   if(e.isTrusted)view.setPointerCapture(e.pointerId)
   if(!fingers.size){
@@ -33,10 +38,11 @@ function mapControls(){
   const now=xy(e)
   if(!fingers.has(e.pointerId)){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
-   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&!activePlayer()&&$('#library').hidden){
-    const port=shared&&harbour.contains(now)
-    hoverHouse(port?null:pickHouse(now))
-    if(shared)harbour.hover(port)
+   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
+    const target=mapTarget(now)
+    hoverHouse(target.house||null)
+    if(shared)harbour.hover(target.kind==='harbour')
+    if(target.kind==='character')view.style.cursor='pointer'
    }
    return
   }
@@ -59,12 +65,11 @@ function mapControls(){
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(!fingers.delete(e.pointerId))return
   if(!fingers.size)view.classList.remove('drag')
-  // Discard a tap spanning a selection change, including logout mid-gesture.
-  if(!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()){
+  // Discard a gesture spanning a change of owner, editor, dialog or sheet.
+  if(!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()){
    if(!$('#library').hidden)$('#library').hidden=true
    else if(draft)pin(worldAt(xy(e)))
-   else if(tapPlayer)npcSystem.control.destination(xy(e))
-   else if(!visiting)hit(xy(e))
+   else if(!visiting&&!$('dialog[open]'))hit(xy(e))
   }
  }
  view.addEventListener('wheel',e=>{
@@ -78,7 +83,8 @@ function mapControls(){
   if($('dialog[open]'))return
   if(e.key==='Escape'&&!e.isComposing&&!$('#resident').hidden){hideJournal();return}
   if(e.target.matches('input,textarea,select'))return
-  if(e.key==='Escape'){
+  if(e.key==='Escape'&&!e.isComposing){
+   if(npcSystem?.control?.cancelPreview())return
    if(draft)cancelDraft()
    else if(visiting)leave()
    else {select(null);$('#library').hidden=true}

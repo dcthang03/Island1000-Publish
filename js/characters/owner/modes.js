@@ -2,8 +2,8 @@ import {PlayerController} from './player.js'
 import {CharacterCameraController} from './camera.js'
 import {NavigationController} from './navigation.js'
 import {createPortrait} from './portrait.js'
-
-export const ISLAND_MODE='island',CHARACTER_SELECTED='character'
+import {createMoveMenu,paintRoutes} from './route-preview.js'
+import {OUTDOOR,RUN,WALK} from '../character.js'
 
 // identity publishes a ready profile only after active island membership
 // and my_residence have both been checked by the existing auth flow.
@@ -14,100 +14,156 @@ function currentOwner(){
 }
 
 export class CharacterModeManager{
- mode=ISLAND_MODE
+ activeCharacterId=null
  player=null
+ pending=null
+ get pendingPath(){return this.pending?.path??null}
+ get pendingDestination(){return this.pendingPath?this.pending.goal:null}
  member=null
  navigation=new NavigationController()
  lifetime=new AbortController()
- constructor(actor,name){
+ constructor(engine,actor){
+  this.engine=engine
   this.actor=actor
-  this.name=name
   this.idle=actor.controller
   this.camera=new CharacterCameraController(actor)
   this.sync()
-  addEventListener('pagehide',()=>this.leave(),{capture:true,signal:this.lifetime.signal})
+  addEventListener('pagehide',()=>this.revoke(),{capture:true,signal:this.lifetime.signal})
  }
  sync(){
   const owner=currentOwner()
   if(owner!==this.member){
-   this.leave()
-   this.portrait?.group.remove()
+   this.revoke()
+   if(!owner)return
    this.member=owner
-   this.portrait=owner?createPortrait(this.name,()=>this.toggle(),()=>{
-    if(this.canCommand())this.camera.focus()
-   }):null
+   this.activeCharacterId=this.actor.id
+   this.actor.controller=this.player=new PlayerController()
+   this.portrait=createPortrait(()=>this.focus(),()=>this.toggleMovement())
+   this.menu=createMoveMenu(()=>this.confirmMove(),()=>this.cancelPreview())
+   this.preload()
   }
   if(!owner)return
-  const busy=!!(visiting||draft)
-  if(busy)this.leave()
-  if(this.portrait.group.hidden!==busy)this.portrait.group.hidden=busy
+  this.portrait.sync(this.actor)
+  if(this.pending&&!this.canPreview())this.cancelPreview()
+  if(draft||visiting){
+   if(this.player.target)this.player.stop(this.actor)
+   this.camera.free()
+  }
   if(this.navigation.stale()){
-   this.player?.stop(this.actor)
-   this.marker=null
+   if(this.player.target)this.player.stop(this.actor)
    this.navigation.reset()
+   if(this.pendingPath)this.preview(this.pending.goal)
   }
  }
- available(){
-  return this.member&&currentOwner()===this.member&&!draft&&!visiting&&!$('dialog[open]')
+ async preload(){
+  if(this.engine.movementReady||this.engine.preparing)return
+  try{
+   await this.engine.prepareMovement()
+  }catch{
+   this.cancelPreview()
+   if(this.member&&!this.lifetime.signal.aborted)notice('Chưa tải được hoạt ảnh. Chạm mặt đất để thử lại.')
+  }
  }
- canCommand(){return this.mode===CHARACTER_SELECTED&&this.available()}
- toggle(){
-  if(this.mode===CHARACTER_SELECTED)return this.leave()
-  if(!this.available())return
+ canCommand(){
+  return !!this.player&&this.member===currentOwner()&&!draft&&!visiting&&
+   $('#library').hidden&&!$('dialog[open]')
+ }
+ focus(){
+  if(!this.canCommand())return
   if(selected)select(null)
-  else stopCameraSlide()
-  $('#library').hidden=true
   hoverHouse(null)
   harbour.hover(false)
-  this.mode=CHARACTER_SELECTED
-  this.player=new PlayerController()
-  this.actor.controller=this.player
-  this.portrait.select(true)
-  document.body.classList.add('characterMode')
+  this.camera.focus()
  }
- destination(pt){
-  if(!this.canCommand())return
-  if(harbour.contains(pt)||harbour.overShip(pt)||pickHouse(pt))return
-  const goal=worldAt(pt),pixel=project(goal)
-  if(npcSystem.occluders.some(o=>polyDist(pixel,o.outline)<=0))return
-  const path=this.navigation.route(this.actor.position,goal)
-  if(!path)return
-  this.player.move(path)
-  this.marker={goal,start:performance.now()}
+ toggleMovement(){
+  if(!this.canCommand()||this.actor.environment!==OUTDOOR)return
+  this.actor.setOutdoorMovement(this.actor.preferredOutdoorMovement===RUN?WALK:RUN)
+  this.portrait.sync(this.actor)
+ }
+ canPreview(){
+  return this.canCommand()&&!selected&&$('#resident').hidden
+ }
+ destination(pt,target=mapTarget(pt)){
+  if(!this.canPreview()||target.kind!=='ground')return
+  this.preview(worldAt(pt))
+ }
+ route(goal){
+  const pt=screen(goal),pixel=project(goal)
+  if(pickHouse(pt)||harbour.contains(pt)||harbour.overShip(pt)||
+   this.engine.occluders.some(o=>polyDist(pixel,o.outline)<=0))return null
+  return this.navigation.route(this.actor.position,goal)
+ }
+ preview(goal,path=this.route(goal)){
+  this.pending={goal,path,origin:[...this.actor.position],journey:this.player.path,index:this.player.index}
+  this.menu.hide()
+  if(path)this.preload()
   invalidate()
  }
+ cancelPreview(){
+  if(!this.pending)return false
+  this.pending=null
+  this.menu.hide()
+  invalidate()
+  return true
+ }
+ confirmMove(){
+  if(!this.pendingPath||this.menu.group.hidden)return
+  if(!this.canPreview())return this.cancelPreview()
+  if(!this.engine.movementReady)return this.preload()
+  const {goal,path}=this.pending
+  const next=this.route(goal)
+  if(!next)return this.preview(goal,null)
+  // A different turn, or a bend shifted by more than a navigation cell,
+  // needs a fresh decision. Never silently replace the advertised route.
+  if(path.length!==next.length||next.some((p,i)=>dist(p,path[i])>.5)){
+   this.preview(goal,next)
+   notice('Đường đi đã thay đổi. Hãy kiểm tra và bấm Đi đến lần nữa.')
+   return
+  }
+  const valid=path.every((p,i)=>this.navigation.direct(i?path[i-1]:this.actor.position,p))
+  this.cancelPreview()
+  this.player.move(valid?path:next)
+ }
+ trackPreview(){
+  const pending=this.pending,from=this.actor.position
+  if(!pending?.path||!pending.journey.length||!dist(from,pending.origin))return
+  const {path,origin,journey,index}=pending
+  const end=this.player.path===journey?this.player.index:journey.length
+  // As A advances, connect the moving start to B using only line-of-sight
+  // tests. If a corner intervenes, retrace the validated legs just crossed.
+  if(!this.navigation.direct(from,path[0])){
+   path.unshift(...journey.slice(index,end).reverse(),origin)
+  }
+  while(path.length>1&&this.navigation.direct(from,path[1]))path.shift()
+  pending.origin=[...from]
+  pending.index=end
+ }
  update(seconds){
+  this.trackPreview()
   this.camera.update(seconds)
  }
- paint(ctx,ms){
-  if(!this.marker)return
-  const t=clamp((ms-this.marker.start)/500)
-  if(t===1){this.marker=null;return}
-  ctx.save()
-  ctx.globalAlpha=.95*(1-t*t)
-  ctx.strokeStyle='#fff2bf'
-  ctx.lineWidth=2/camera.scale
-  const r=(10+8*(1-t)**3)/camera.scale
-  ctx.beginPath()
-  ctx.ellipse(...project(this.marker.goal),r,r*.53,0,0,tau)
-  ctx.stroke()
-  ctx.restore()
+ paint(ctx){
+  if(!this.player)return
+  paintRoutes(ctx,this.actor.position,this.player,this.pending)
+  if(this.pendingPath)this.menu.place(this.pending.goal,this.actor.effectiveMovement===RUN,!this.engine.movementReady)
  }
- leave(){
-  if(this.mode===ISLAND_MODE)return
+ revoke(){
+  if(!this.player)return
+  this.camera.free()
   this.player.stop(this.actor)
   this.actor.controller=this.idle
-  this.player=this.marker=null
-  this.mode=ISLAND_MODE
-  this.portrait.select(false)
-  document.body.classList.remove('characterMode')
-  this.camera.free()
+  this.cancelPreview()
+  this.menu.group.remove()
+  this.menu=null
+  this.player=null
+  this.member=this.activeCharacterId=null
+  this.portrait.group.remove()
+  this.portrait=null
+  this.navigation.reset()
   invalidate()
  }
  destroy(){
-  this.leave()
   this.lifetime.abort()
-  this.portrait?.group.remove()
-  this.navigation.reset()
+  this.revoke()
  }
 }

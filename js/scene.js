@@ -219,11 +219,16 @@ function homeView(e,fallback){
  // The resident sheet is closed before measuring the remaining map controls.
  const preferred=cameraZoom.home(e.parcel.size)
  const halfWidth=(right-left)*preferred/2+8
- const upper=$('header').getBoundingClientRect().bottom
+ let upper=$('header').getBoundingClientRect().bottom
  let lower=$('#places').getBoundingClientRect().top||h
- for(const bar of $$('#zoom,#connection,#work')){
+ const overlaps=box=>box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth
+ for(const bar of $$('#connection,#captainTools')){
   const box=bar.getBoundingClientRect()
-  if(box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth)lower=Math.min(lower,box.top)
+  if(overlaps(box))upper=Math.max(upper,box.bottom)
+ }
+ for(const bar of $$('#zoom,#work')){
+  const box=bar.getBoundingClientRect()
+  if(overlaps(box))lower=Math.min(lower,box.top)
  }
  const scale=Math.min(preferred,(w-32)/(right-left),(lower-upper-64)/(bottom-top))
  const center=[(left+right)/2,(top+bottom)/2]

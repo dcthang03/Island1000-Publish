@@ -34,12 +34,28 @@
 #puffs button:hover{background:#fff}
 .placing #archive{display:none}
 #toast{max-width:88vw}
-#connection{left:var(--edge);bottom:calc(var(--edge) + 65px);padding:9px 14px;font-size:12px;max-width:calc(100vw - 100px)}
+.shared header{left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right))}
+#connection{
+ position:absolute;right:0;top:calc(100% + 9px);padding:9px 14px;font-size:12px;
+ max-width:calc(100% - 72px);line-height:1.4
+}
 #connection:before{content:"";flex-shrink:0;width:8px;height:8px;border-radius:50%;background:var(--shell);margin-right:4px}
 #connection[data-state="live"]:before{background:#318169}
-#connection button{font-size:12px;min-height:28px;background:var(--mist)}
+#connection button{font-size:12px;min-height:28px;background:var(--mist);white-space:nowrap}
+/* Keep the version prompt clear of both rows, including the offline retry button. */
+@media(max-width:1260px){
+ .shared:not(.reading):not(.placing) #releaseNotice{
+  top:calc(max(var(--edge),env(safe-area-inset-top)) + 120px);
+  max-width:calc(100vw - 2 * max(90px,env(safe-area-inset-left) + 68px,env(safe-area-inset-right) + 68px))
+ }
+}
+@media(max-width:540px) and (orientation:portrait){
+ .shared:not(.reading):not(.placing) #releaseNotice{
+  top:calc(max(var(--edge),env(safe-area-inset-top)) + 188px);max-width:calc(100vw - 24px)
+ }
+}
 .shared .build a{padding:0 16px;border-radius:22px}
-.visiting #connection,.reading #connection{display:none}
+.visiting #connection,.reading #connection,.shared:has(#library:not([hidden])) #connection{display:none}
 @media(max-width:460px){.shared .build a{padding:0 8px;font-size:12px}}
 @media(max-width:780px){
  #library{padding:12px;width:calc(100vw - 22px);bottom:77px}

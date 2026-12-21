@@ -1,15 +1,38 @@
+import {clipOffsets} from './character.js'
+import {CharacterNameplates} from './nameplates.js'
+
 // This layer belongs to VillageRenderer. It has no canvas, renderer or ticker
 // of its own. Sprite frames and all texture references die with the session.
-export async function loadAtlas(path,signal){
+async function decodePage(page,signal){
+ if(page.source)return
+ const image=new Image()
+ image.src=await resolveAsset(page.path)
+ await image.decode()
+ signal.throwIfAborted()
+ if(image.width!==page.size[0]||image.height!==page.size[1])throw Error('NPC atlas dimensions')
+ page.source=image
+}
+function legacyGrid(data){
+ const [w,h]=data.cell,cols=data.size[0]/w
+ const count=Object.values(data.clips).reduce((a,b)=>a+b,0)*data.directions.length
+ const frames=Array.from({length:count},(_,i)=>[i%cols*w,Math.floor(i/cols)*h,w,h,...data.anchor])
+ return [{image:data.image,size:data.size,first:0,frames}]
+}
+export async function loadAtlas(path,signal,idleOnly=false){
  const response=await fetch(await resolveAsset(path+'.json'),{signal})
  if(!response.ok)throw Error('NPC atlas '+response.status)
  const data=await response.json()
- const image=new Image()
- image.src=await resolveAsset(path+'.webp')
- await image.decode()
- signal.throwIfAborted()
- if(image.width!==data.size[0]||image.height!==data.size[1])throw Error('NPC atlas dimensions')
- return {...data,image}
+ if(data.clips.Run&&!(data.runStride>0))throw Error('Missing Run stride')
+ const offsets=clipOffsets(data)
+ const pages=data.pages||legacyGrid(data)
+ const folder=path.slice(0,path.lastIndexOf('/')+1)
+ for(const page of pages){
+  page.path=folder+page.image
+  page.start=(page.clip?offsets[page.clip]:0)+page.first
+ }
+ const initial=pages.filter(p=>!idleOnly||!p.clip||p.clip==='Idle')
+ await Promise.all(initial.map(p=>decodePage(p,signal)))
+ return {...data,pages,offsets}
 }
 
 function cutout(outline){
@@ -32,25 +55,52 @@ export class CharacterEngine{
   this.entities=entities
   this.inspect=inspect
   this.frames=[]
+  this.nameplates=new CharacterNameplates(this.frames)
+  this.textures=[]
+  this.loading=new AbortController()
   this.occluders=foreground.map(o=>{
    const x=o.outline.map(p=>p[0]),y=o.outline.map(p=>p[1])
    return {...o,box:{l:Math.min(...x),r:Math.max(...x),t:Math.min(...y),b:Math.max(...y)}}
   })
   this.order=[]
   this.last=0
-  const [w,h]=atlas.cell
-  const cols=atlas.image.width/w
-  const count=Object.values(atlas.clips).reduce((a,b)=>a+b,0)*atlas.directions.length
-  for(let i=0;i<count;i++){
-   this.frames.push({source:atlas.image,crop:[i%cols*w,Math.floor(i/cols)*h,w,h]})
+  if(renderer.gpu)this.layer=new PIXI.Container()
+  this.movementReady=atlas.pages.every(p=>p.source)
+  try{
+   for(const page of atlas.pages)if(page.source)this.installPage(page)
+  }catch(error){
+   this.destroy()
+   throw error
   }
-  if(renderer.gpu){
-   this.layer=new PIXI.Container()
-   this.texture=PIXI.Texture.from(atlas.image,true)
-   for(const art of this.frames)art.texture=new PIXI.Texture({
-    source:this.texture.source,frame:new PIXI.Rectangle(...art.crop)
-   })
+ }
+ installPage(page){
+  const {source,start}=page
+  if(this.frames[start])return
+  let texture
+  if(this.layer){
+   texture=PIXI.Texture.from(source,true)
+   this.textures.push(texture)
+   // Upload before enabling movement, outside the input and animation paths.
+   renderer.gpu.texture.initSource(texture.source)
   }
+  for(const [i,[x,y,w,h,ax,ay]] of page.frames.entries()){
+   const art={source,crop:[x,y,w,h],anchor:[ax,ay]}
+   if(texture)art.texture=new PIXI.Texture({source:texture.source,frame:new PIXI.Rectangle(x,y,w,h)})
+   this.frames[start+i]=art
+  }
+ }
+ prepareMovement(){
+  if(this.movementReady)return Promise.resolve()
+  if(!this.preparing){
+   const {signal}=this.loading
+   const pending=this.atlas.pages.filter(p=>!this.frames[p.start])
+   this.preparing=Promise.all(pending.map(page=>decodePage(page,signal))).then(()=>{
+    signal.throwIfAborted()
+    for(const page of pending)this.installPage(page)
+    this.movementReady=true
+   }).finally(()=>{this.preparing=null})
+  }
+  return this.preparing
  }
  advance(ms){
   if(document.hidden){this.last=0;return}
@@ -83,8 +133,9 @@ export class CharacterEngine{
  packet(actor){
   const [kx,ky]=actor.scale
   const [x,y]=project(actor.position)
-  return {actor,art:this.frames[actor.frame],x:x-actor.anchor[0]*kx,y:y-actor.anchor[1]*ky,
-   w:this.atlas.cell[0]*kx,h:this.atlas.cell[1]*ky,z:y}
+  const art=this.frames[actor.frame]
+  return {actor,art,x:x-art.anchor[0]*kx,y:y-art.anchor[1]*ky,
+   w:art.crop[2]*kx,h:art.crop[3]*ky,z:y}
  }
  depthIndex(items,bounds){
   // The controlled actor uses the same back-to-front list as the island.
@@ -119,6 +170,7 @@ export class CharacterEngine{
    item.masks=this.occluders.filter(o=>(visible(item,o.box)||visible(item.shadow,o.box))&&o.behind(actor))
    order.push(item)
   }
+  this.nameplates.draw(order,bounds,this.cover,this.entities[0])
   // A single pose can be behind both a building and a stack of crates.
   if(!order.length)return
   if(layer)group.addChildAt(layer,depth)
@@ -158,26 +210,33 @@ export class CharacterEngine{
   this.pixel.drawImage(source,sx+Math.floor(u*w),sy+Math.floor(v*h),1,1,0,0,1,1)
   return this.pixel.getImageData(0,0,1,1).data[3]>=40
  }
- select(pt){
+ actorAt(pt){
   const [x,y]=project(worldAt(pt))
   for(let i=this.order.length-1;i>=0;i--){
    const item=this.order[i]
-   if(camera.scale*item.actor.visualScale<7)continue
    if(!this.opaque(item,x,y)||this.cover.some(o=>this.opaque(o,x,y)))continue
    if(item.masks.some(o=>polyDist([x,y],o.outline)<=0))continue
-   this.inspect(item.actor)
-   return true
+   return item.actor
   }
-  return false
+  return null
  }
  destroy(){
+  this.loading.abort()
   this.control?.destroy()
+  this.nameplates.destroy()
   this.layer?.destroy({children:true})
-  for(const art of this.frames)art.texture?.destroy()
-  this.texture?.destroy(true)
+  for(const art of this.frames)art?.texture?.destroy()
+  for(const texture of this.textures){
+   renderer.activeTextures.delete(texture.source)
+   texture.destroy(true)
+  }
+  for(const page of this.atlas.pages){
+   renderer.activeTextures.delete(page.source)
+   page.source=null
+  }
   for(const o of this.occluders)if(o.packet)cacheSource.get(o.packet.art.source)?.destroy(true)
   this.displayed.clear()
-  this.entities.length=this.order.length=this.frames.length=0
+  this.entities.length=this.order.length=this.frames.length=this.textures.length=0
   invalidate()
  }
 }

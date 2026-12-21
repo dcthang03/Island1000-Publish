@@ -1,34 +1,47 @@
-export function createPortrait(name,toggle,focus){
+import {OUTDOOR,RUN} from '../character.js'
+
+const run='<circle cx="16" cy="4" r="1.65"/><path d="m5 10 3-4 6 2 2 4 5-1M14 8l-4 6 5 2 2 5M10 14l-4 4-4-1"/>'
+const walk='<circle cx="13" cy="4" r="1.65"/><path d="m5 13 2-4 5-2 3 5 4 1M12 7l-1 7 4 3 1 4M11 14l-2 4-3 3"/>'
+
+export function movementIcon(running){
+ return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(running?run:walk)+'</svg>'
+}
+
+export function createPortrait(focus,toggleMovement){
  const group=document.createElement('div')
  group.id='captainTools'
  const button=document.createElement('button')
  button.id='captainControl'
  button.type='button'
- button.setAttribute('aria-label','Điều khiển '+name)
- button.setAttribute('aria-pressed','false')
- button.title=name
+ button.title='Tìm nhân vật'
+ button.setAttribute('aria-label',button.title)
  const portrait=new Image()
  portrait.alt=''
  portrait.draggable=false
  portrait.src=assetUrl('assets/characters/captain-portrait.webp')
  button.append(portrait)
- button.onclick=toggle
- const find=document.createElement('button')
- find.type='button'
- find.id='findCharacter'
- find.className='glass'
- find.title='Tìm nhân vật'
- find.setAttribute('aria-label',find.title)
- find.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>'
- find.onclick=focus
- find.hidden=true
- group.append(button,find)
- document.body.append(group)
+ button.onclick=focus
+ const movement=document.createElement('button')
+ movement.type='button'
+ movement.id='captainMovement'
+ movement.className='glass'
+ movement.onclick=toggleMovement
+ movement.hidden=true
+ group.append(button,movement)
+ $('header').append(group)
+ let running
  return {
   group,
-  select(active){
-   pressed(button,active)
-   find.hidden=!active
+  sync(actor){
+   const show=actor.environment===OUTDOOR
+   if(movement.hidden===show)movement.hidden=!show
+   const isRun=actor.preferredOutdoorMovement===RUN
+   if(!show||running===isRun)return
+   running=isRun
+   pressed(movement,running)
+   movement.title=running?'Đang chạy · Bấm để đi bộ.':'Đang đi bộ · Bấm để chạy.'
+   movement.setAttribute('aria-label',movement.title)
+   movement.innerHTML=movementIcon(running)
   }
  }
 }

@@ -107,6 +107,8 @@ function simplify(cells,visited,start,end,from,to){
 export class NavigationController{
  stale(){return this.cells&&this.layout!==entries}
  reset(){this.cells=this.layout=null}
+ // Check just one preview segment against the existing mask, without a search.
+ direct(from,to){return !!this.cells&&!this.stale()&&clear(this.cells,from,to)}
  route(from,to){
   if(![...from,...to].every(v=>Number.isFinite(v)&&Math.abs(v)<width*step/2))return null
   if(!this.cells||this.stale()){

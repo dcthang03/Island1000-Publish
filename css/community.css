@@ -1,5 +1,5 @@
 /* Shared island, from placement to the resident Wall. */
-.shared.placing #connection,.shared.placing #clouds,.shared.reading .build,.shared:has(#work:not([hidden])) #connection{display:none}
+.shared.placing #connection,.shared.placing #clouds,.shared.reading .build{display:none}
 .shared #clouds[aria-pressed=true]{color:var(--deep)}
 /* Both the harbour and the map open this same private collection. */
 .shared #library{
@@ -100,7 +100,6 @@
  .shared #places{gap:0}
  .shared #places span{display:none}
  .shared #places svg{display:block}
- .shared #connection{bottom:calc(var(--edge) + 60px);max-width:calc(100vw - 72px)}
  .shared.reading #places{display:none}
  .shared.reading #toast{top:max(14px,env(safe-area-inset-top));white-space:nowrap}
  .shared #stream input,.islandAction :is(input,textarea){font-size:16px}

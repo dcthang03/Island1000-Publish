@@ -96,7 +96,7 @@ const thoughts=(()=>{
   const bounds=[],sprites=new Map(),frame=renderer.slots[0]?.houses||[]
   if(!hide&&(own||available)){
    for(const item of frame)if(item.house?.remote&&completed(item.house))sprites.set(item.house.remote.id,item)
-   for(const el of $$('header .glass,#tools>.glass,#toast,#portKey')){
+   for(const el of $$('header .glass,#captainTools,#tools>.glass,#toast,#portKey')){
     if(!el.hidden&&el.offsetWidth)bounds.push(el.getBoundingClientRect())
    }
   }

@@ -1,0 +1,102 @@
+// Use the same world-space silhouettes as house picking.
+function covers(house,x,y){
+ const u=(x-house.x)/house.w,v=(y-house.y)/house.h
+ if(u<0||u>=1||v<0||v>=1)return false
+ const mask=houseMask(house.art.source)
+ return mask?.alpha[Math.floor(v*mask.h)*mask.w+Math.floor(u*mask.w)]
+}
+
+export class CharacterNameplates{
+ labels=new Map()
+ anchors=new Map()
+ constructor(frames){this.frames=frames}
+ // Each bearing has a different projected height and lean. Measure once per
+ // cycle, excluding transparent padding. The current stride phase never enters
+ // the projection, so a moving head cannot make the text bounce.
+ anchor(actor){
+  const count=actor.atlas.clips[actor.state]
+  const first=actor.offsets[actor.state]+actor.direction*count
+  if(this.anchors.has(first))return this.anchors.get(first)
+  let high=this.frames[first]
+  for(let i=1;i<count;i++){
+   const frame=this.frames[first+i]
+   if(frame.anchor[1]>high.anchor[1])high=frame
+  }
+  const edge=this.headSamples(high)[0]?.[1]??0
+  const top=high.anchor[1]-edge*high.crop[3]
+  let center=0
+  for(let i=0;i<4;i++){
+   const art=this.frames[first+Math.floor(i*count/4)]
+   const crown=this.headSamples(art).filter(([,v])=>v<.10)
+   if(crown.length)center+=(crown.reduce((n,[u])=>n+u,0)/crown.length*art.crop[2]-art.anchor[0])/4
+  }
+  const anchor={center,top}
+  this.anchors.set(first,anchor)
+  return anchor
+ }
+ headSamples(art){
+  if(art.head)return art.head
+  const cols=32,rows=20
+  this.probe??=board(cols,rows).getContext('2d',{willReadFrequently:true})
+  const [x,y,w,h]=art.crop
+  this.probe.clearRect(0,0,cols,rows)
+  this.probe.drawImage(art.source,x,y,w,h/5,0,0,cols,rows)
+  const pixels=this.probe.getImageData(0,0,cols,rows).data
+  const head=[]
+  for(let i=0;i<cols*rows;i++){
+   if(pixels[i*4+3]>127)head.push([(i%cols+.5)/cols,(Math.floor(i/cols)+.5)/(5*rows)])
+  }
+  art.head=head
+  return head
+ }
+ headVisible(item,cover){
+  const houses=cover.filter(o=>o.house&&o.z>item.z&&o.x<item.x+item.w&&o.x+o.w>item.x&&
+   o.y<item.y+item.h/5&&o.y+o.h>item.y)
+  if(!houses.length&&!item.masks.length)return true
+  return this.headSamples(item.art).some(([u,v])=>{
+   const x=item.x+item.w*u,y=item.y+item.h*v
+   return !item.masks.some(m=>polyDist([x,y],m.outline)<=0)&&!houses.some(o=>covers(o,x,y))
+  })
+ }
+ update(item,bounds,cover){
+  const a=item.actor
+  if(!a.displayName||!a.nameplateVisible||!visible(item,bounds)||!this.headVisible(item,cover))return
+  let label=this.labels.get(a)
+  if(!label){
+   const node=document.createElement('span')
+   node.className='characterNameplate'
+   node.dataset.characterId=a.id
+   $('#stage').append(node)
+   label={node}
+   this.labels.set(a,label)
+  }
+  const {node}=label
+  label.shown=true
+  if(node.hidden)node.hidden=false
+  if(node.textContent!==a.displayName)node.textContent=a.displayName
+  if(label.color!==a.nameplateColor){
+   label.color=a.nameplateColor
+   node.style.color=label.color||''
+  }
+  const {center,top}=this.anchor(a)
+  const [pivot,ground]=screen(a.position)
+  const x=pivot+center*a.scale[0]*camera.scale
+  const y=ground-top*a.scale[1]*camera.scale-a.nameplateOffset
+  if(label.x!==x||label.y!==y){
+   label.x=x;label.y=y
+   node.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-100%)'
+  }
+ }
+ draw(order,bounds,cover,primary){
+  for(const item of order)this.update(item,bounds,item.actor===primary?cover:renderer.slots[0].houses)
+  for(const label of this.labels.values()){
+   if(!label.shown&&!label.node.hidden)label.node.hidden=true
+   label.shown=false
+  }
+ }
+ destroy(){
+  for(const label of this.labels.values())label.node.remove()
+  this.labels.clear()
+  this.anchors.clear()
+ }
+}

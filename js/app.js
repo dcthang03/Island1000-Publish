@@ -123,16 +123,32 @@ function leave(){
  document.body.classList.remove('visiting')
  return showDetail(e,false).catch(fail)
 }
+// Hover and tap use the same front-to-back priority. Only ground can issue a route.
+function mapTarget(pt){
+ const actor=npcSystem?.actorAt(pt)
+ if(actor)return {kind:'character',actor}
+ const house=pickHouse(pt)
+ if(house)return {kind:'house',house}
+ if(shared&&harbour.contains(pt))return {kind:'harbour'}
+ return {kind:'ground'}
+}
 function hit(pt){
- if(npcSystem?.select(pt))return
- if(shared){
-  office.dismissInvite()
-  if(harbour.contains(pt)){harbour.arrive();return}
+ const target=mapTarget(pt)
+ if(target.kind!=='ground')npcSystem?.control?.cancelPreview()
+ if(target.kind==='character')return npcSystem.inspect(target.actor)
+ if(target.kind==='house'){
+  const e=target.house
+  islandAudio.effect(completed(e)?'house-click':'land-click')
+  return select(e===selected?null:e)
  }
- const e=pickHouse(pt)
- if(e&&completed(e))islandAudio.effect('house-click')
- else if(e||polyDist(worldAt(pt),shoreLine)<0&&polyDist(worldAt(pt),lake)>0)islandAudio.effect('land-click')
- select(e===selected?null:e)
+ if(target.kind==='harbour')return harbour.arrive()
+ // The first tap outside an open sheet dismisses it, even while it slides away.
+ if(selected)return select(null)
+ if(!$('#resident').hidden)return
+ const point=worldAt(pt)
+ if(polyDist(point,shoreLine)<0&&polyDist(point,lake)>0)islandAudio.effect('land-click')
+ if(npcSystem?.control?.player)npcSystem.control.destination(pt,target)
+ else select(null)
 }
 function controls(){
  mapControls();journalControls();roomControls()

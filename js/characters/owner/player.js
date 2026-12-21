@@ -18,7 +18,7 @@ export class PlayerController{
    const dx=point[0]-actor.position[0],dy=point[1]-actor.position[1]
    const length=Math.hypot(dx,dy)
    if(length>0){
-    actor.direction=bearing([dx,dy])
+    actor.direction=bearing([dx,dy],actor.directionCount,actor.direction)
     const duration=length/actor.effectiveMoveSpeed
     actor.walk(dx,dy,Math.min(seconds,duration),length)
     if(seconds<duration)return

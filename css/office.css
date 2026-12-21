@@ -130,7 +130,6 @@ body:has(#office[data-mode="management"][open]) #confirm p{white-space:pre-wrap;
  #officeMessage{margin:8px 0 0}
  .shared #places span{display:inline}
  .shared #places button{padding:0 10px;font-size:12px;gap:4px}
- .shared #connection{bottom:calc(var(--edge) + 58px)}
 }
 @media(max-width:600px){
  .shared #places button{padding:0 7px;font-size:11px}
