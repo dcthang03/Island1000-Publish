@@ -3,8 +3,9 @@ import {loadAtlas} from '../engine.js?v=0d319bcb90350609'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=f01162c313c95726'
 import {NavigationController} from './navigation.js?v=3df723120b7646d6'
-import {createPortrait} from './portrait.js?v=2202565030dd2ec2'
-import {createMoveMenu,paintRoutes} from './route-preview.js?v=5b13b243c176e8ee'
+import {preferenceStore} from './preferences.js?v=e353460ef62297e5'
+import {appearances,createPortrait} from './portrait.js?v=220c4ce9d60b7f03'
+import {createMoveMenu,paintRoutes} from './route-preview.js?v=4a9681c37541a43c'
 import {OUTDOOR,RUN} from '../character.js?v=013605594ba1a8c5'
 import {zone,EPS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=319cf9f418560d6a'
 import {NavigationDebug} from './debug.js?v=842c4e688ea24f87'
@@ -38,13 +39,18 @@ export class CharacterModeManager{
  }
  sync(){
   const owner=currentOwner()
-  if(owner!==this.member){
+  const uid=owner?identity.current().record.user_id:null
+  if(owner!==this.member||owner&&uid!==this.ownerUser){
    this.revoke()
    if(!owner)return
    this.member=owner
    this.activeCharacterId=this.actor.id
    this.actor.controller=this.player=new PlayerController()
-   this.portrait=createPortrait(()=>this.focus(),(option,img)=>this.choose(option,img))
+   this.ownerUser=uid
+   this.portrait=createPortrait(()=>this.focus(),(option,img)=>this.choose(option,img),()=>this.saveDefault())
+   this.store=preferenceStore(islandData.client,owner,uid)
+   this.autoAllowed=true
+   this.readDefault(this.store)
    this.menu=createMoveMenu(()=>this.confirmMove())
    this.debug=new NavigationDebug(this)
    // Warm the shared grid once, away from the first movement gesture.
@@ -55,6 +61,7 @@ export class CharacterModeManager{
   }
   if(!owner)return
   this.portrait.sync(this.actor)
+  if(this.restoreId&&this.canCommand())this.restoreDefault()
   if(!this.canCommand()&&this.switchTask)this.cancelSwitch()
   if(this.pending&&!this.canPreview())this.cancelPreview()
   // Remote observation suspends input but leaves an accepted journey intact.
@@ -67,7 +74,51 @@ export class CharacterModeManager{
    if(!this.trip)this.debug.reset()
   }
  }
+ isSession(store){
+  return this.store===store&&this.member===currentOwner()&&identity.current().record?.user_id===this.ownerUser
+ }
+ cancelRestore(){
+  this.autoAllowed=false
+  this.restoreId=null
+  if(this.restoring)this.cancelSwitch()
+ }
+ async readDefault(store){
+  try{
+   const id=await store.read()
+   if(!this.isSession(store))return
+   this.portrait.preference('ready',id)
+   if(!id||id===this.actor.id||!this.autoAllowed)return
+   this.restoreId=id
+   if(this.canCommand())this.restoreDefault()
+  }catch{
+   if(this.isSession(store))this.portrait.preference('offline')
+  }
+ }
+ restoreDefault(){
+  const option=appearances.find(o=>o.id===this.restoreId)
+  this.restoreId=null
+  if(!option||!this.autoAllowed||this.pending||this.player.target||this.trip||this.approach||this.switchTask)return
+  const image=new Image()
+  image.src=assetUrl(option.portrait)
+  this.choose(option,image,true)
+ }
+ async saveDefault(){
+  const store=this.store
+  if(!this.canCommand()||!store||this.switchTask||this.savingDefault)return
+  this.cancelRestore()
+  this.savingDefault=true
+  this.portrait.preference('saving')
+  try{
+   const saved=await store.save(this.actor.appearanceId)
+   if(this.isSession(store))this.portrait.preference('ready',saved)
+  }catch{
+   if(this.isSession(store))this.portrait.preference('uncertain')
+  }finally{
+   if(this.store===store)this.savingDefault=false
+  }
+ }
  cancelSwitch(){
+  this.restoring=false
   const prior=this.switchTask
   this.switchTask=null
   prior?.abort()
@@ -96,11 +147,13 @@ export class CharacterModeManager{
   next.controller=this.player=new PlayerController()
   this.portrait.sync(next)
  }
- async choose(option,image){
-  if(!this.canCommand())return
+ async choose(option,image,automatic=false){
+  if(!this.canCommand()||this.savingDefault)return
+  if(!automatic)this.cancelRestore()
   this.cancelSwitch()
   const {id,name,atlas}=option
-  if(id===this.actor.id){this.portrait.close();return}
+  if(id===this.actor.id)return
+  this.restoring=automatic
   const member=this.member,task=this.switchTask=new AbortController()
   this.portrait.busy(id)
   try{
@@ -115,7 +168,7 @@ export class CharacterModeManager{
    this.activate(next)
    this.switchTask=null
    this.portrait.busy(null)
-   this.portrait.close()
+   this.restoring=false
   }catch(error){
    if(this.switchTask!==task)return
    this.cancelSwitch()
@@ -134,11 +187,12 @@ export class CharacterModeManager{
   }
  }
  canCommand(){
-  return !!this.player&&this.member===currentOwner()&&!draft&&!visiting&&
+  return !!this.player&&this.member===currentOwner()&&this.ownerUser===identity.current().record?.user_id&&!draft&&!visiting&&
    $('#library').hidden&&!$('dialog[open]')
  }
  focus(){
   if(!this.canCommand())return
+  this.cancelRestore()
   buildingInteractions.close()
   if(selected)select(null)
   hoverHouse(null)
@@ -182,6 +236,7 @@ export class CharacterModeManager{
  }
  destination(pt,target=mapTarget(pt)){
   if(!this.canPreview()||target.kind!=='ground')return
+  this.cancelRestore()
   const click=worldAt(pt),distance=dist(this.actor.position,click)
   this.halt()
   if(zone(distance)==='turn'){
@@ -196,6 +251,7 @@ export class CharacterModeManager{
   this.request(route)
  }
  request(route,confirmed=false){
+  this.cancelRestore()
   this.debug.point(route.click,route)
   if((!route.run||confirmed)&&this.engine.movementReady)return this.start(route)
   this.pending={...route,direct:!route.run||confirmed}
@@ -204,6 +260,7 @@ export class CharacterModeManager{
  }
  approachSite(site){
   if(!this.player||this.member!==currentOwner())return null
+  this.cancelRestore()
   const goal=this.navigation.door(site)
   this.approach=goal?this.prepare(goal,site):null
   if(this.approach)this.debug.point(goal,this.approach)
@@ -298,6 +355,9 @@ export class CharacterModeManager{
   if(this.pending&&!this.pending.direct)this.menu.place(this.pending.goal,!this.engine.movementReady)
  }
  revoke(){
+  this.store?.close()
+  this.store=this.ownerUser=this.restoreId=null
+  this.autoAllowed=this.savingDefault=false
   this.cancelSwitch()
   if(!this.player)return
   if(this.actor!==this.captain)this.activate(this.captain)

@@ -10,7 +10,7 @@ export const appearances=[
  }))
 ]
 
-export function createPortrait(focus,choose){
+export function createPortrait(focus,choose,saveDefault){
  const lifetime=new AbortController()
  const {signal}=lifetime
  const group=document.createElement('div')
@@ -47,6 +47,30 @@ export function createPortrait(focus,choose){
  status.setAttribute('role','status')
  const rows=new Map()
  let current=appearances[0].id
+ const save=document.createElement('button')
+ save.id='characterSave'
+ save.type='button'
+ save.onclick=()=>{if(!save.disabled)saveDefault()}
+ let saved=null,loading=false,phase='reading'
+ function paint(){
+  for(const [key,row] of rows){
+   row.toggleAttribute('data-default',key===saved)
+   const label=appearances.find(a=>a.id===key).name
+   row.setAttribute('aria-label',label+(key===saved?', mặc định':''))
+   row.disabled=phase==='saving'
+  }
+  save.disabled=loading||phase==='reading'||phase==='saving'||current===saved
+  save.textContent=phase==='reading'?'Đang đọc lựa chọn…':phase==='saving'?'Đang lưu…':
+   current===saved?'Đã đặt làm mặc định':'Đặt làm mặc định'
+ }
+ function preference(next,value){
+  phase=next
+  if(next==='ready')saved=value
+  if(next==='uncertain')saved=null
+  paint()
+  if(!loading)status.textContent=next==='offline'?'Chưa đọc được lựa chọn. Bạn vẫn có thể đổi nhân vật.':
+   next==='uncertain'?'Chưa xác nhận được. Bấm lưu để thử lại.':''
+ }
  function close(){
   panel.hidden=true
   change.setAttribute('aria-expanded','false')
@@ -71,7 +95,8 @@ export function createPortrait(focus,choose){
     rows.set(option.id,row)
     panel.append(row)
    }
-   panel.append(status)
+   panel.append(save,status)
+   paint()
   }
   panel.hidden=false
   change.setAttribute('aria-expanded','true')
@@ -92,7 +117,10 @@ export function createPortrait(focus,choose){
  return {
   group,
   close,
+  preference,
   busy(id){
+   loading=!!id
+   paint()
    for(const [key,row] of rows)row.toggleAttribute('data-loading',key===id)
    status.textContent=id?'Đang tải nhân vật…':''
   },
@@ -104,6 +132,7 @@ export function createPortrait(focus,choose){
   sync(actor){
    if(current!==actor.appearanceId){
     current=actor.appearanceId
+    paint()
     portrait.src=assetUrl(appearances.find(o=>o.id===current).portrait)
     for(const [key,row] of rows)row.setAttribute('aria-pressed',String(key===current))
    }

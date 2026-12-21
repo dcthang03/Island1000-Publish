@@ -116,3 +116,18 @@
 #navDebug output{color:#ffe6aa}
 #navDebug[hidden],#buildingMenu [data-action="APPROACH"][hidden]{display:none}
 @media(max-width:560px){#navDebug{left:8px;font-size:10.5px;bottom:74px;max-width:calc(100vw - 105px)}}
+
+/* NPC-4C. Keep the tick for the current actor. The caption marks a saved choice. */
+#characterChoices [data-default] span::after{
+ content:"Mặc định";display:block;color:#2a6756;font-size:11px;line-height:1.5;font-weight:600
+}
+#captainTools #characterChoices #characterSave{
+ display:flex;align-items:center;justify-content:center;min-height:42px;
+ margin-top:3px;padding:10px 8px;line-height:1.25;text-align:center;
+ background:#20564e;color:#fffdf2;border-radius:12px
+}
+#captainTools #characterChoices #characterSave:hover:not(:disabled){background:#17443c}
+#captainTools #characterChoices #characterSave:focus-visible{outline:2px solid #fbe3a5;outline-offset:-4px}
+#captainTools #characterChoices #characterSave:disabled{background:#e4ede7;color:#3c5b53;cursor:default;opacity:1}
+#characterChoices [data-loading]::after{border:none;width:auto;height:auto;transform:none}
+#characterChoices [role=status]{white-space:normal;color:#3c5b53;overflow-wrap:anywhere}
