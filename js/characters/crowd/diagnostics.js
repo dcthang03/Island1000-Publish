@@ -1,7 +1,7 @@
 import {mpConfig} from './network.js?v=c1b14c822094164b'
 const labels={
- mode:'Chế độ',api:'Máy chủ',socket:'WebSocket',version:'Phiên bản máy chủ',
- status:'Kết nối',auth:'Xác thực',map:'Bản đồ',online:'Trực tuyến',rtt:'RTT',
+ client:'Bản giao diện',mode:'Chế độ',api:'Máy chủ',socket:'WebSocket',version:'Phiên bản máy chủ',
+ status:'Kết nối',auth:'Xác thực',map:'Bản đồ',grid:'Đối chiếu lưới',online:'Trực tuyến',rtt:'RTT',
  age:'Khung gần nhất',rate:'Tần suất khung',seq:'Số thứ tự',gaps:'Số thứ tự bị bỏ qua',
  attempts:'Lần kết nối lại',loginMs:'Đăng nhập',mapMs:'Dựng và đối chiếu lưới',
  connectMs:'Mở WebSocket',authMs:'Xác minh tại phòng',reconnectMs:'Kết nối lại',error:'Lỗi gần nhất'
@@ -9,7 +9,7 @@ const labels={
 export class Diagnostics{
  constructor(){
   this.panel=$('#mpDebug')
-  this.values={mode:mpConfig.mode,api:mpConfig.api,socket:mpConfig.socket,
+  this.values={client:document.documentElement.dataset.build||'—',mode:mpConfig.mode,api:mpConfig.api,socket:mpConfig.socket,
    version:'Chưa kiểm tra',auth:'Chưa đăng nhập',rtt:'Chưa đo',gaps:0,attempts:0,error:'Không có'}
   this.nodes={}
   for(const [key,label] of Object.entries(labels)){

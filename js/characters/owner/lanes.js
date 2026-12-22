@@ -1,66 +1,26 @@
+import {seed,openRuns,treeCells} from '../../../data/multiplayer-terrain.js?v=db90293ec09dd450'
 import {pedestrian as cfg} from './rules.js?v=319cf9f418560d6a'
 import {onDeck} from '../captain.js?v=152ecce989dafaff'
 
 // Bounds in the original quay artwork's deck units (4 per metre). The dock
 // is one image, so leave a margin inside its edges and around the equipment.
 const surfaces=[[-198,-117,203,69],[-34,66,7,248],[-171,66,-144,155]]
-const freight=[
- [-112,-47,97,26],[-22,24,22,29], // office and entrance
- [-198,-64,-132,-17],[-197,-1,-136,30],[-138,33,-115,57],[-94,32,-60,56],
- [-49,34,-30,49],[-94,60,-90,64],[30,35,47,53],[58,31,81,53],[84,60,90,66],
- [197,-73,203,-67],[199,64,203,69],[-171,151,-168,155],[-32,246,-28,248],
- [99,-19,120,0],[101,-76,107,-69],[121,-82,189,-19],[116,10,151,39],
- [155,0,206,63],[-170,72,-142,103],[-172,118,-148,142],
- [-33,79,-5,99],[-35,111,-2,141],[-29,146,-7,167],[-27,180,-4,205],[-37,225,-15,245]
-]
 
-// Physical clearance is independent of the lanes. Grass is passable only
-// for a safe projection ray or a recovery from a previous map revision.
+// Canvas edge coverage differs between graphics engines. Start with exactly
+// the same cells as the simulation, then remove trees cleared by live roads.
 const width=1536,radius=cfg.clearance
 export const BLOCK=0,GRASS=1,ROAD=2,SHOULDER=3,CORNER=4,DECK=5
 const broad=([x,y])=>Math.floor(y*2+768)*width+Math.floor(x*2+768)
 function physical(){
- // Rasterize once on the first target, in ground coordinates. Only the one
- // byte per cell mask survives. Partial edge cells are never walkable.
- const canvas=board(width,width),ctx=canvas.getContext('2d',{willReadFrequently:true})
- ctx.translate(width/2,width/2)
- ctx.scale(2,2)
- ctx.lineWidth=2*radius
- ctx.lineJoin='round'
- function polygon(points){
-  ctx.beginPath()
-  for(const p of points)ctx.lineTo(...p)
-  ctx.closePath()
-  ctx.fill()
- }
- function box([a,b,x,y]){
-  const [l,t]=onDeck([a,b])
-  ctx.beginPath()
-  ctx.rect(l,t,(x-a)/4,(y-b)/4)
-  ctx.fill()
- }
- function block([x,y],r){
-  ctx.beginPath()
-  ctx.arc(x,y,r+radius,0,tau)
-  ctx.fill()
- }
- polygon(shoreLine)
- ctx.globalCompositeOperation='destination-out'
- ctx.stroke()
- ctx.globalCompositeOperation='source-over'
- for(const surface of surfaces)box(surface)
- ctx.globalCompositeOperation='destination-out'
- polygon(lake);ctx.stroke()
- for(const area of freight){box(area);ctx.stroke()}
- for(const rock of rocks)block(rock,rock[2])
- for(const {x,y,k} of wilderness.stones)block([x/4,y/4],k*.18)
- const cleared=new Set()
- for(const e of entries)for(const id of (sceneCache.get(e)?.cleared||treesIn(e)))cleared.add(id)
- for(const tree of treeItems)if(!cleared.has(tree.id))block(tree.p,.45)
- const data=ctx.getImageData(0,0,width,width).data
+ if(wildSeed!==seed)throw Error('terrain')
  const cells=new Uint8Array(width*width)
- for(let i=0;i<cells.length;i++)cells[i]=data[4*i+3]===255?GRASS:BLOCK
- canvas.width=canvas.height=1
+ for(const [start,end] of openRuns)cells.fill(1,start,end)
+ const cleared=new Set()
+ for(const e of entries)for(const id of treesIn(e))cleared.add(id)
+ for(const row of treeCells){
+  if(cleared.has(row[0]))continue
+  for(let i=1;i<row.length;i++)cells[row[i]]=0
+ }
  return cells
 }
 

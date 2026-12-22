@@ -210,9 +210,12 @@ async function boot(){
  }
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
-  const start=()=>import('./characters/crowd/room.js?v=e85e7bd5f05ac910').then(m=>m.start()).catch(()=>{
+  const start=()=>import('./characters/crowd/room.js?v=5238e8b51d24d962').then(m=>m.start()).catch(()=>{
    $('#mpBar').hidden=false
-   $('#mpStatus').textContent='Nhân vật ngoại tuyến'
+   $('#mpBar').dataset.state='offline'
+   $('#mpStatus').textContent='Nhân vật · Ngoại tuyến'
+   $('#mpDetail').hidden=false
+   $('#mpDetail').textContent='MP-START · Chưa tải được mã hoặc ảnh nhân vật.'
    $('#mpRetry').hidden=false
    $('#mpRetry').onclick=()=>{ $('#mpRetry').hidden=true;start() }
   })

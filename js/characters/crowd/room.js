@@ -1,17 +1,17 @@
 import {loadAtlas,FrameBank} from '../engine.js?v=4c45ce82bbf4d806'
 import {captain,foreground,makeCaptain} from '../captain.js?v=152ecce989dafaff'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
-import {NavigationController} from '../owner/navigation.js?v=3df723120b7646d6'
+import {NavigationController} from '../owner/navigation.js?v=12df9ab64c29168f'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
 import {createPortrait,appearances} from '../owner/portrait.js?v=0d44c18458d4d55c'
 import {paintRoutes,trail,createMoveMenu} from '../owner/route-preview.js?v=5d5a8816e999e094'
 import {CrowdRenderer} from './renderer.js?v=84a4ee89ccc33d27'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {ResidentSession} from '../resident-session.js?v=88e8115f19cbf34a'
+import {ResidentSession} from '../resident-session.js?v=41bdea5ad5c1bb2b'
 import {preferenceStore} from '../owner/preferences.js?v=e353460ef62297e5'
-import {inspect as inspectCaptain} from '../preview.js?v=e3919f0cf0b09a16'
-import {Diagnostics} from './diagnostics.js?v=e9c38ac334e976c5'
-import {Link} from './link.js?v=9cdea6a97e590561'
+import {inspect as inspectCaptain} from '../preview.js?v=f3608c91692488c1'
+import {Diagnostics} from './diagnostics.js?v=d88efdd5c78e028b'
+import {Link} from './link.js?v=59489a3792a3fc53'
 
 class RoomView{
  navigation=new NavigationController()
@@ -29,10 +29,14 @@ class RoomView{
   $('#mpCancel').onclick=()=>this.halt()
   document.addEventListener('visibilitychange',()=>{
    this.engine.last=0
-   if(!document.hidden)this.link?.sync()
+   if(!document.hidden)this.link?.resume()
   })
   addEventListener('pagehide',()=>this.reset())
-  addEventListener('pageshow',e=>{if(e.persisted)this.sync()})
+  addEventListener('pageshow',e=>{
+   if(!e.persisted)return
+   this.sync()
+   this.link?.resume()
+  })
  }
  get player(){return this.link?.online&&this.link.active&&this.ready?this.actor:null}
  hasControl(){return !!this.player}
@@ -50,6 +54,8 @@ class RoomView{
   this.saving=false
   this.diag.reset()
   Object.assign(this.diag.values,{auth:'Chưa đăng nhập',error:'Không có',attempts:0,gaps:0,mapMs:null,reconnectMs:null})
+  this.diag.values.grid=null
+  $('#mpDetail').hidden=true
   $('#mpDebug').open=false
   $('#mpDebug').hidden=$('#mpBar').hidden=true
   $('#mpRetry').hidden=true
@@ -137,11 +143,15 @@ class RoomView{
   return this.loading
  }
  async verifyMap(map){
-  if(!Array.isArray(map.houses)||!map.version||map.signature?.length!==5)throw Error('map')
+  if(!Array.isArray(map?.houses)||!map.version||!Array.isArray(map.signature)||map.signature.length!==5)throw Error('map')
   const g=this.navigation.grid
   const hex=async a=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',a)),x=>x.toString(16).padStart(2,'0')).join('')
   const signature=await Promise.all([g.keys,g.links,g.types,g.owners,g.component].map(hex))
-  if(this.navigation.stale()||signature.some((s,i)=>s!==map.signature[i]))throw Error('grid')
+  if(this.navigation.stale())throw Error('stale')
+  const fields=['ô','liên kết','loại','chủ','vùng']
+  const mismatch=fields.filter((_,i)=>signature[i]!==map.signature[i])
+  this.diag.values.grid=mismatch.length?'Lệch '+mismatch.join(', '):'Khớp 5/5'
+  if(mismatch.length)throw Error('grid')
  }
  get pending(){return this.player?.trip?.pending?this.actor.trip:null}
  model(a,id){
@@ -266,7 +276,7 @@ class RoomView{
    return
   }
   if(!this.ready||!this.link?.online)return
-  if(this.navigation.stale()){this.link.restart();return}
+  if(this.navigation.stale()){this.link.restart(false,'STALE');return}
   if(draft||visiting)this.camera.free()
   if(this.choice&&this.portrait.group.querySelector('#characterChoices').hidden&&!this.saving){
    this.choice=null

@@ -1,4 +1,23 @@
+import {deadline} from './timeout.js?v=2d535c53ba19de70'
 import {mpConfig} from './network.js?v=c1b14c822094164b'
+
+// UI messages never interpolate credentials, exception strings or server payloads.
+const faults={
+ SESSION:'Chưa đọc được phiên đăng nhập.',
+ OFFLINE:'Mất mạng. Đang chờ kết nối.',
+ SERVER:'Máy chủ chưa sẵn sàng.',
+ MAP:'Chưa đọc được bản đồ từ máy chủ.',
+ GRID:'Lưới đảo không khớp máy chủ.',
+ STALE:'Bản đồ vừa thay đổi. Cần đồng bộ lại.',
+ VERIFY:'Không kiểm tra được lưới trên máy này.',
+ ART:'Chưa tải được ảnh nhân vật.',
+ WS:'Không mở được kết nối WSS.',
+ AUTH:'Chưa nhận được xác nhận vào phòng.',
+ FRAME:'Chưa nhận được khung đầy đủ.',
+ DATA:'Không đọc được khung nhân vật.',
+ SYNC:'Phòng chưa trả lời đồng bộ.',
+ LOST:'Mất kết nối với phòng.'
+}
 
 // The SDK owns the session. Each identity has a separate transport lifetime.
 export class Link{
@@ -29,12 +48,27 @@ export class Link{
    }
   }
   this.sub=islandData.client.auth.onAuthStateChange(changed).data.subscription
-  addEventListener('online',()=>{if(!this.online&&!this.ws&&!this.request)this.restart(true)},{signal})
-  addEventListener('offline',()=>{this.disconnect();this.schedule()},{signal})
+  addEventListener('online',()=>this.resume(),{signal})
+  addEventListener('offline',()=>{
+   if(this.blocked)return
+   this.disconnect();this.schedule('OFFLINE')
+  },{signal})
+  navigator.connection?.addEventListener?.('change',()=>this.resume(),{signal})
   this.monitor=setInterval(()=>{
-   if(!document.hidden&&this.online&&performance.now()-this.seen>9000)this.restart()
+   if(!document.hidden&&this.online&&Date.now()-this.seen>9000)this.restart(false,'LOST')
   },1500)
   this.prepare()
+ }
+ resume(){
+  if(this.life.signal.aborted||this.blocked||document.hidden)return
+  if(this.online&&this.ws?.readyState===1){this.sync();return}
+  if(this.request&&Date.now()-this.started<125000)return
+  if(this.ws&&this.ws.readyState<=1&&Date.now()-this.progress<45000)return
+  this.restart(true)
+ }
+ failInfo(code,message=faults[code]){
+  this.problem='MP-'+code+' · '+message
+  this.diag.values.error=this.problem
  }
  status(text,fields={}){
   if(this.life.signal.aborted)return
@@ -46,7 +80,12 @@ export class Link{
    text==='Đang chờ máy chủ khởi động'?'Đang chờ máy chủ':'Đang kết nối'
   bar.hidden=false
   if(bar.dataset.state!==state)bar.dataset.state=state
-  if($('#mpStatus').textContent!==description)$('#mpStatus').textContent=description
+  const label='Nhân vật · '+description
+  if($('#mpStatus').textContent!==label)$('#mpStatus').textContent=label
+  const detail=$('#mpDetail')
+  const note=this.online?'':this.problem||text
+  if(detail.textContent!==note)detail.textContent=note
+  detail.hidden=!note
   $('#mpRetry').hidden=!this.failed
  }
  disconnect(logout=false){
@@ -57,8 +96,8 @@ export class Link{
   const ws=this.ws
   this.ws=null
   if(ws){
-   if(logout&&ws.readyState===1)ws.send('{"op":"logout"}')
-   ws.close()
+   try{if(logout&&ws.readyState===1)ws.send('{"op":"logout"}')}catch{}
+   try{ws.close()}catch{}
   }
   this.online=this.active=this.waiting=false
   this.token=null
@@ -73,30 +112,31 @@ export class Link{
   clearInterval(this.monitor)
   this.disconnect(true)
  }
- restart(manual=false){
+ restart(manual=false,code='LOST'){
   if(this.life.signal.aborted)return
   this.disconnect()
-  this.failed=false
-  if(manual){this.attempts=0;this.prepare()}
-  else this.schedule()
+  this.failed=this.blocked=false
+  if(manual){this.attempts=0;this.problem='';this.prepare()}
+  else this.schedule(code)
  }
- stop(message){
+ stop(message,code='AUTH'){
   this.disconnect()
-  this.failed=true
-  this.status('Không được phép',{auth:'Chưa xác minh',error:message})
+  this.failed=this.blocked=true
+  this.failInfo(code,message)
+  this.status('Không được phép',{auth:'Chưa xác minh'})
   notice(message)
  }
- schedule(error='Mất kết nối với phòng.'){
+ schedule(code='LOST'){
   if(this.life.signal.aborted||this.retry||this.failed)return
   this.reconnectAt??=performance.now()
-  this.diag.values.error=error
+  this.failInfo(code)
   if(this.attempts>=7){
    this.failed=true
-   this.status('Máy chủ không khả dụng',{auth:'Chờ thử lại'})
+   this.status('Đã hết lượt thử tự động',{auth:'Chờ thử lại'})
    return
   }
   this.status('Đang kết nối lại',{auth:'Chờ thử lại'})
-  if(!navigator.onLine)return
+  if(navigator.onLine===false)return
   const delay=Math.min(15000,600*2**this.attempts)+Math.random()*250
   this.retry=setTimeout(()=>{
    this.retry=null
@@ -108,41 +148,66 @@ export class Link{
  async prepare(){
   if(this.request||this.ws||this.life.signal.aborted)return
   const request=this.request=new AbortController()
-  const signal=AbortSignal.any([request.signal,AbortSignal.timeout(125000)])
+  this.started=Date.now()
   const current=()=>this.request===request&&!this.life.signal.aborted
-  let warm
+  let warm,task,stage='SESSION'
   try{
-   this.status('Đang kết nối',{auth:'Đang kiểm tra phiên'})
+   this.status('Đang kiểm tra phiên',{auth:'Đang kiểm tra phiên',grid:null})
+   task=deadline(request.signal,125000)
+   const {signal}=task
+   signal.addEventListener('abort',()=>{
+    if(current()&&!request.signal.aborted)this.restart(false,stage)
+   },{once:true})
    const {data,error}=await islandData.client.auth.getSession()
    if(!current())return
    if(error)throw Error('session')
    if(!data.session?.access_token||data.session.user.id!==this.uid){
-    this.stop('Cần đăng nhập để điều khiển nhân vật.');return
+    this.stop('Cần đăng nhập để điều khiển nhân vật.','SESSION');return
    }
    this.token=data.session.access_token
-   this.status('Đang đồng bộ bản đồ',{auth:'Đã đăng nhập Supabase'})
+   stage='MAP'
+   this.status('Đang tải bản đồ',{auth:'Đã đăng nhập Supabase'})
    const start=performance.now()
    warm=setTimeout(()=>{if(current())this.status('Đang chờ máy chủ khởi động')},3000)
    const response=await fetch(mpConfig.api+'/island',{cache:'no-store',credentials:'omit',redirect:'error',signal})
-   if(!response.ok)throw Error('island')
    clearTimeout(warm)
+   if(!response.ok){if(response.status>=500)stage='SERVER';throw Error('island')}
    const map=await response.json()
    if(!current())return
+   stage='VERIFY'
+   this.status('Đang đối chiếu lưới',{map:map.version})
    await this.view.verifyMap(map)
    if(!current())return
+   this.diag.duration('mapMs',start)
+   this.mapVersion=map.version
+   stage='ART'
+   this.status('Đang tải ảnh nhân vật')
    await this.view.loadBanks()
    if(!current())return
-   signal.throwIfAborted()
-   if(this.view.navigation.stale())throw Error('grid')
-   this.diag.duration('mapMs',start)
-   this.mapVersion=this.diag.values.map=map.version
+   if(this.view.navigation.stale())throw Error('stale')
    this.request=null
    this.open()
   }catch(e){
    if(!current())return
    this.request=null
-   this.schedule(e.message==='grid'?'Lưới đảo đang thay đổi. Chờ đồng bộ lại.':'Chưa thể tải dữ liệu nhân vật hoặc bản đồ.')
-  }finally{clearTimeout(warm)}
+   if(e.message==='grid'||e.message==='terrain')stage='GRID'
+   if(e.message==='stale')stage='STALE'
+   if(e.message==='map')stage='MAP'
+   this.schedule(stage)
+  }finally{clearTimeout(warm);task?.close()}
+ }
+ post(ws,message){
+  if(this.ws!==ws||!ws)return
+  try{
+   if(ws.readyState!==1)throw Error('socket')
+   ws.send(JSON.stringify(message))
+  }catch{this.restart(false,'LOST')}
+ }
+ expect(ws,stage,ms=45000){
+  clearTimeout(this.deadline)
+  this.expected=stage
+  this.progress=Date.now()
+  this.deadline=setTimeout(()=>{if(this.ws===ws&&!this.online)this.restart(false,stage)},ms)
  }
  reverify(){
   if(!this.ws||this.ws.readyState!==1||this.life.signal.aborted)return
@@ -157,20 +222,20 @@ export class Link{
   this.view.renderControls()
   this.authStart=this.authSent=performance.now()
   this.status('Đang xác thực',{auth:'Đang kiểm tra quyền vào phòng'})
-  clearTimeout(this.deadline)
-  this.deadline=setTimeout(()=>{if(this.ws===ws&&!this.online)this.restart()},45000)
-  ws.send(JSON.stringify({op:'auth',token:this.token}))
+  this.expect(ws,'AUTH')
+  this.post(ws,{op:'auth',token:this.token})
  }
  open(){
   if(this.life.signal.aborted||!this.token||this.ws)return
   this.seq=this.last=0
   this.waiting=false
-  this.status('Đang kết nối',{auth:'Đã đăng nhập Supabase'})
+  this.status('Đang mở WSS',{auth:'Đã đăng nhập Supabase'})
   const start=performance.now()
   let ws
-  try{ws=this.ws=new WebSocket(mpConfig.socket)}catch{this.schedule();return}
+  try{ws=this.ws=new WebSocket(mpConfig.socket)}catch{this.schedule('WS');return}
   const current=()=>this.ws===ws&&!this.life.signal.aborted
-  this.deadline=setTimeout(()=>{if(current()&&!this.online)this.restart()},45000)
+  this.expect(ws,'WS')
+  ws.onerror=()=>{if(current())this.restart(false,this.online?'LOST':this.expected||'WS')}
   ws.onopen=()=>{
    if(!current())return
    this.diag.duration('connectMs',start)
@@ -180,29 +245,31 @@ export class Link{
    if(!current()||this.failed)return
    try{
     const f=JSON.parse(e.data)
-    this.seen=performance.now()
+    this.seen=Date.now()
     if(f.type==='beat')return
     if(f.type==='error'){
-     if(f.reason==='network'){this.restart();return}
+     if(f.reason==='network'){this.restart(false,'SERVER');return}
      this.stop(f.reason==='character'?'Chưa xác minh được nhân vật của bạn.':
       f.reason==='expired'?'Phiên chơi đã hết hạn. Vui lòng đăng nhập lại.':'Chưa được phép vào phòng chơi.')
      return
     }
     if(f.type==='checking'||f.type==='loading'){
+     this.expect(ws,f.type==='loading'?'SERVER':'AUTH')
      this.down(f.type==='loading'?'Đang đồng bộ bản đồ':'Đang xác thực')
      return
     }
     if(f.type==='map'){
      this.diag.duration('authMs',this.authStart)
      this.authStart=null
-     this.down('Đang đồng bộ bản đồ')
+     if(f.map!==this.mapVersion){this.restart(false,'STALE');return}
      this.diag.values.auth='Đã xác minh'
-     if(f.map!==this.mapVersion){this.restart();return}
-     ws.send(JSON.stringify({op:'ready',map:f.map}))
+     this.down('Đang chờ khung nhân vật')
+     this.expect(ws,'FRAME')
+     this.post(ws,{op:'ready',map:f.map})
      return
     }
     if(f.type==='reject'){
-     this.diag.values.error='Máy chủ từ chối lệnh ('+f.reason+').'
+     this.diag.values.error='Máy chủ từ chối lệnh.'
      notice(f.reason==='route'?'Không tìm thấy lối đi phù hợp.':'Lệnh đã thay đổi. Hãy chọn lại.')
      if(f.reason==='order')this.restart()
      else this.sync()
@@ -212,12 +279,16 @@ export class Link{
     if(f.type==='ok'){if(f.follow&&this.active&&f.seat===this.seat&&f.cmd===this.view.actor?.command)this.view.camera.track();return}
 
     if(f.type!=='frame'||f.no<=this.last)return
-    if(f.map!==this.mapVersion){this.restart();return}
+    if(f.map!==this.mapVersion){this.restart(false,'STALE');return}
     if(!f.full&&(!this.online||f.epoch!==this.epoch||f.map!==this.map||f.no!==this.last+1)){
      if(this.last)this.sync()
      else this.restart()
      return
     }
+    this.diag.frame(f,this.last)
+    this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
+    this.online=true
+    this.view.frame(f)
     if(f.full){
      clearTimeout(this.deadline)
      this.diag.duration('authMs',this.authStart)
@@ -226,18 +297,13 @@ export class Link{
      this.reconnectAt=null
      this.waiting=false
      this.attempts=0
+     this.problem=''
     }
-    this.diag.frame(f,this.last)
-    this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
-    this.online=true
-    this.view.frame(f)
     this.status('Đã kết nối',{auth:'Đã xác minh'})
-   }catch{this.restart()}
+   }catch{this.restart(false,'DATA')}
   }
   ws.onclose=()=>{
-   if(!current())return
-   this.disconnect()
-   this.schedule()
+   if(current())this.restart(false,this.online?'LOST':this.expected||'WS')
   }
  }
  down(text){
@@ -250,11 +316,11 @@ export class Link{
   this.waiting=true
   this.down('Đang đồng bộ bản đồ')
   const ws=this.ws
-  ws.send('{"op":"sync"}')
-  setTimeout(()=>{if(this.ws===ws&&this.waiting)this.restart()},7000)
+  this.expect(ws,'SYNC',7000)
+  this.post(ws,{op:'sync'})
  }
  send(op,extra={}){
   if(!this.online||this.ws.readyState!==1||!this.active&&op!=='take')return
-  this.ws.send(JSON.stringify({op,epoch:this.epoch,map:this.map,id:this.own,seat:this.seat,seq:++this.seq,...extra}))
+  this.post(this.ws,{op,epoch:this.epoch,map:this.map,id:this.own,seat:this.seat,seq:++this.seq,...extra})
  }
 }

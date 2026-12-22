@@ -1,3 +1,4 @@
+import {deadline} from './crowd/timeout.js?v=2d535c53ba19de70'
 import {appearances} from './owner/portrait.js?v=0d44c18458d4d55c'
 
 const options=appearances.slice(1)
@@ -97,9 +98,13 @@ export class ResidentSession{
  message(text){if(this.live())$('#claimMsg').textContent=text}
  async rpc(method,args={}){
   if(!this.live())throw Error()
-  const signal=AbortSignal.any([this.life.signal,AbortSignal.timeout(11000)])
-  const {data,error,status}=await islandData.client.rpc('npc4d_'+method,{p_member:this.member,...args}).abortSignal(signal)
-  signal.throwIfAborted()
+  const task=deadline(this.life.signal,11000)
+  let response
+  try{
+   response=await islandData.client.rpc('npc4d_'+method,{p_member:this.member,...args}).abortSignal(task.signal)
+   if(task.signal.aborted)throw Error('timeout')
+  }finally{task.close()}
+  const {data,error,status}=response
   if(!this.live())throw Error()
   if(error){
    if(status===401||error.code==='42501')identity.reload(true)
@@ -131,7 +136,7 @@ export class ResidentSession{
  }
  retry(e){
   if(!this.live())return
-  const box=this.screen('error','Chưa mở được nhân vật',problem(e))
+  const box=this.screen('error','Chưa mở được nhân vật','MP-PROFILE · '+problem(e))
   const b=element(box,'button','Thử lại')
   b.className='claimPrimary';b.id='claimRetry';b.onclick=()=>this.read()
  }
