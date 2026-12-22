@@ -16,22 +16,23 @@ export class CharacterNameplates{
  anchor(actor){
   const count=actor.atlas.clips[actor.state]
   const first=actor.offsets[actor.state]+actor.direction*count
-  if(this.anchors.has(first))return this.anchors.get(first)
-  let high=this.frames[first]
+  const key=actor.appearanceId+':'+first,frames=actor.bank?.frames||this.frames
+  if(this.anchors.has(key))return this.anchors.get(key)
+  let high=frames[first]
   for(let i=1;i<count;i++){
-   const frame=this.frames[first+i]
+   const frame=frames[first+i]
    if(frame.anchor[1]>high.anchor[1])high=frame
   }
   const edge=this.headSamples(high)[0]?.[1]??0
   const top=high.anchor[1]-edge*high.crop[3]
   let center=0
   for(let i=0;i<4;i++){
-   const art=this.frames[first+Math.floor(i*count/4)]
+   const art=frames[first+Math.floor(i*count/4)]
    const crown=this.headSamples(art).filter(([,v])=>v<.10)
    if(crown.length)center+=(crown.reduce((n,[u])=>n+u,0)/crown.length*art.crop[2]-art.anchor[0])/4
   }
   const anchor={center,top}
-  this.anchors.set(first,anchor)
+  this.anchors.set(key,anchor)
   return anchor
  }
  headSamples(art){
@@ -79,16 +80,32 @@ export class CharacterNameplates{
    node.style.color=label.color||''
   }
   const {center,top}=this.anchor(a)
-  const [pivot,ground]=screen(a.position)
-  const x=pivot+center*a.scale[0]*camera.scale
-  const y=ground-top*a.scale[1]*camera.scale-a.nameplateOffset
+  const [pivot,ground]=screen(a.renderPosition||a.position)
+  let x=pivot+center*a.scale[0]*camera.scale
+  let y=ground-top*a.scale[1]*camera.scale-a.nameplateOffset
+  if(this.placed){
+   const half=7+a.displayName.length*4
+   if(x>=0&&x<=mapViewport.w)x=clamp(x,half+3,mapViewport.w-half-3)
+   const me=a===this.primary
+   if(label.me!==me){label.me=me;node.classList.toggle('mine',me)}
+   for(let j=0;j<3;j++){
+    if(!this.placed.some(p=>Math.abs(p.x-x)<p.half+half&&Math.abs(p.y-y)<20))break
+    if(j===2){label.shown=false;return}
+    y-=21
+   }
+   this.placed.push({x,y,half})
+  }
   if(label.x!==x||label.y!==y){
    label.x=x;label.y=y
    node.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-100%)'
   }
  }
  draw(order,bounds,cover,primary){
-  for(const item of order)this.update(item,bounds,item.actor===primary?cover:renderer.slots[0].houses)
+  this.primary=primary
+  this.placed=[]
+  const first=order.find(p=>p.actor===primary)
+  if(first)this.update(first,bounds,first.cover||cover)
+  for(const item of order)if(item!==first)this.update(item,bounds,item.cover||renderer.slots[0].houses)
   for(const label of this.labels.values()){
    if(!label.shown&&!label.node.hidden)label.node.hidden=true
    label.shown=false

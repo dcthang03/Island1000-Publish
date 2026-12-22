@@ -1,5 +1,5 @@
 import {clipOffsets} from './character.js?v=013605594ba1a8c5'
-import {CharacterNameplates} from './nameplates.js?v=0511ebb492ea6ebf'
+import {CharacterNameplates} from './nameplates.js?v=fa50c4ed6ba23046'
 
 // This layer belongs to VillageRenderer. It has no canvas, renderer or ticker
 // of its own. Sprite frames and all texture references die with the session.
@@ -61,7 +61,7 @@ export async function loadAtlas(path,signal,idleOnly=false,residentId){
  return {...data,pages,offsets}
 }
 
-function cutout(outline){
+export function cutout(outline){
  const k=portArt[0].width*4/quayBox.width
  const x=outline.map(p=>p[0]),y=outline.map(p=>p[1])
  const l=Math.min(...x),t=Math.min(...y)
@@ -77,7 +77,7 @@ function cutout(outline){
 
 // Retain only Captain's idle page for offline revocation. Page resources
 // are owned by this bank, never by the map or the shared shadow layer.
-class FrameBank{
+export class FrameBank{
  frames=[]
  pages=new Map()
  constructor(atlas){
@@ -202,8 +202,8 @@ export class CharacterEngine{
  }
  packet(actor){
   const [kx,ky]=actor.scale
-  const [x,y]=project(actor.position)
-  const art=this.frames[actor.frame]
+  const [x,y]=project(actor.renderPosition||actor.position)
+  const art=(actor.bank||this.bank).frames[actor.frame]
   return {actor,art,x:x-art.anchor[0]*kx,y:y-art.anchor[1]*ky,
    w:art.crop[2]*kx,h:art.crop[3]*ky,z:y}
  }
@@ -284,7 +284,7 @@ export class CharacterEngine{
   const [x,y]=project(worldAt(pt))
   for(let i=this.order.length-1;i>=0;i--){
    const item=this.order[i]
-   if(!this.opaque(item,x,y)||this.cover.some(o=>this.opaque(o,x,y)))continue
+   if(!this.opaque(item,x,y)||(item.cover||this.cover).some(o=>this.opaque(o,x,y)))continue
    if(item.masks.some(o=>polyDist([x,y],o.outline)<=0))continue
    return item.actor
   }

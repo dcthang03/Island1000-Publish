@@ -12,12 +12,20 @@ function outline(ctx,color,weight){
 
 // The guide already carries the map transform. Work in CSS pixels relative
 // to that origin so the marks remain small and legible at every zoom level.
-function trail(ctx,from,path,index,color){
+export function trail(ctx,from,path,index,color,remote=false,draft=false,hot=false){
  const {scale,ox,oy,w,h}=panels()[0]
  const point=p=>{const [x,y]=project(p);return [x*scale,y*scale]}
  const goal=point(path.at(-1))
  const [fx,fy]=point(from)
- const size=clamp(3+scale*.16,3.5,5.5),spacing=size*4
+ const size=clamp(3+scale*.16,3.5,5.5),spacing=size*(draft?7:4)
+ if(draft){
+  ctx.beginPath()
+  ctx.moveTo(fx,fy)
+  for(let i=index;i<path.length;i++)ctx.lineTo(...point(path[i]))
+  ctx.setLineDash([4,8])
+  outline(ctx,color,1.15)
+  ctx.setLineDash([])
+ }
  let ahead=goal,offset=spacing
  ctx.beginPath()
  // Measure backwards from the destination, carrying the remainder across
@@ -44,10 +52,11 @@ function trail(ctx,from,path,index,color){
   offset-=length
   ahead=start
  }
- outline(ctx,color,2.6)
+ outline(ctx,color,remote?(hot?2.3:draft?1.65:2.05):2.6)
  ctx.beginPath()
  ctx.ellipse(...goal,11,11*.53,0,0,tau)
- outline(ctx,color,2.3)
+ outline(ctx,color,remote&&!hot?1.7:2.3)
+ if(draft)return
  ctx.fillStyle=color
  ctx.beginPath()
  ctx.ellipse(...goal,3,3*.53,0,0,tau)
@@ -84,7 +93,7 @@ function positionMenu(group,{x,y,w,h}){
  const inset=side=>margin+(parseFloat(style.getPropertyValue('--safe-'+side))||0)
  const l=inset('left'),r=w-width-inset('right'),t=inset('top'),b=h-height-inset('bottom')
  const left=clamp(x-width/2,l,r),above=y-height-16,below=y+16
- const obstacles=$$('header .glass,#captainTools,#tools>.bar,#releaseNotice')
+ const obstacles=$$('header .glass,#mpBar,#mpDebug,#captainTools,#tools>.bar,#releaseNotice')
   .map(el=>el.getBoundingClientRect()).filter(rect=>rect.width)
  for(const item of npcSystem.order){
   const {ox,oy,scale}=panels()[0]

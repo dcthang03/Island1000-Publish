@@ -1,4 +1,4 @@
-import { CharacterEngine, loadAtlas } from './engine.js?v=0d319bcb90350609'
+import { CharacterEngine, loadAtlas } from './engine.js?v=4c45ce82bbf4d806'
 import { CHARACTER_VISUAL_SCALE } from './character.js?v=013605594ba1a8c5'
 import { captain, makeCaptain, foreground, spawn } from './captain.js?v=152ecce989dafaff'
 
@@ -7,7 +7,7 @@ const percentages=[100,150,200,250,300,350,400,450]
 let visualScale=CHARACTER_VISUAL_SCALE
 let pending,dialog,toolbar
 
-function inspect(actor){
+export function inspect(actor){
  if(actor?.appearanceId&&actor.appearanceId!==captain.id)return
  if(!dialog){
   dialog=document.createElement('dialog')
@@ -102,7 +102,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js?v=38eeff32a6c314e8')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=0ac37f082ca905e6')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

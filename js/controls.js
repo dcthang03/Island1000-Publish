@@ -42,6 +42,7 @@ function mapControls(){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
    else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
     const target=mapTarget(now)
+    npcSystem?.control?.highlight?.(target.actor)
     hoverHouse(target.house||null)
     if(shared)harbour.hover(target.kind==='harbour')
     if(target.kind==='character')view.style.cursor='pointer'
@@ -65,7 +66,7 @@ function mapControls(){
   }
   fingers.set(e.pointerId,now)
  }
- view.onpointerleave=()=>{hoverHouse(null);if(shared)harbour.hover(false)}
+ view.onpointerleave=()=>{npcSystem?.control?.highlight?.(null);hoverHouse(null);if(shared)harbour.hover(false)}
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(!fingers.delete(e.pointerId))return
   if(!fingers.size)view.classList.remove('drag')

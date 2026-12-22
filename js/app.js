@@ -1,7 +1,6 @@
 'use strict'
 const isDemo=page==='demo'
 const ENABLE_NPC_SYSTEM = true
-const ENABLE_OWNER_CHARACTER_CONTROL = true
 const shared=!isDemo&&islandData.enabled
 const storageKey='Island1000.diary.parcels.v5'+(isDemo?'.demo':'')
 let entries=[],state,selected=null,visiting=null,previous,stories={},readOnly=false
@@ -210,21 +209,14 @@ async function boot(){
   history.replaceState(null,'',location.pathname+(!isDemo&&diaryCloud?'?mode=local':''))
  }
  requestAnimationFrame(animate)
- // Only loopback builds accept overrides. Membership is checked by the
- // existing identity flow independently of these feature switches.
- const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
- if(!isDemo&&((shared&&ENABLE_NPC_SYSTEM)||(local&&query.has('npc')))){
-  const count=shared?'1':(query.get('npc')??'1')
-  const ownerControl=shared&&ENABLE_OWNER_CHARACTER_CONTROL
-  import('./characters/preview.js?v=112834bc43efc8af').then(({start})=>start(count,ownerControl))
-   .catch(error=>{
-    console.error(error);notice('Không thể tải hệ thống NPC.')
-    if(shared){
-     const retry=element($('header'),'button','Tải lại nhân vật')
-     retry.className='glass';retry.style.pointerEvents='auto'
-     retry.onclick=()=>location.reload()
-    }
-   })
+ if(shared&&ENABLE_NPC_SYSTEM){
+  const start=()=>import('./characters/crowd/room.js?v=e85e7bd5f05ac910').then(m=>m.start()).catch(()=>{
+   $('#mpBar').hidden=false
+   $('#mpStatus').textContent='Nhân vật ngoại tuyến'
+   $('#mpRetry').hidden=false
+   $('#mpRetry').onclick=()=>{ $('#mpRetry').hidden=true;start() }
+  })
+  start()
  }
 }
 boot().catch(fail)

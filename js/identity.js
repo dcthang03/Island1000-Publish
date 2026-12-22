@@ -152,9 +152,11 @@ const identity=(()=>{
     throw {code:'signup_not_ready'}
   }
   if(generation!==version||userId)return
+  const began=performance.now()
   const result=register?await api.auth.signUp(credentials):await api.auth.signInWithPassword(credentials)
   if(result.error)throw result.error
   if(!result.data.session)throw {code:'missing_session'}
+  npcSystem?.control?.loginTime?.(began)
   if(generation===version)sync(result.data.session)
  }
  function acceptName(member,uid,name){

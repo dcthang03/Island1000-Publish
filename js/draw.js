@@ -140,7 +140,7 @@ class VillageRenderer {
     ctx.fillStyle='#103d53';ctx.fillRect(x,y,w,h);ctx.translate(ox,oy);ctx.scale(scale,scale)
     const light=[]
     for(let j=0;j<items.length;j++){
-     if(j===depth){ctx.globalAlpha=1;npcSystem.draw(bounds)}
+     if(depth instanceof Map&&depth.has(j)){ctx.globalAlpha=1;npcSystem.draw(bounds,null,j)}
      const item=items[j]
      if(!visible(item,bounds))continue
      if(item.mesh){drawRibbon(ctx,item.mesh);continue}
@@ -160,7 +160,7 @@ class VillageRenderer {
      if(item.house)ctx.filter='none'
     }
     ctx.globalAlpha=1
-    if(depth===items.length)npcSystem?.draw(bounds)
+    if(depth instanceof Map&&depth.has(items.length))npcSystem.draw(bounds,null,items.length)
     if(time!=='sun'){
      ctx.globalCompositeOperation='multiply'
      ctx.fillStyle='#'+hours[time][1].toString(16)
@@ -174,7 +174,7 @@ class VillageRenderer {
   if(this.gpu){
    // Keep static slot indices unchanged for patchSites and the next frame.
    try{this.gpu.render(this.root)}
-   finally{npcSystem?.layer?.removeFromParent()}
+   finally{npcSystem?.detach()}
   }
  }
  stats(){

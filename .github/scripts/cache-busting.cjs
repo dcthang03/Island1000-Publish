@@ -158,13 +158,14 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
   const sequence=Number(run||0)
   assert(Number.isSafeInteger(sequence)&&sequence>=0)
   for(const file of entries){
-    const html=read(file)
+    const html=read(file).replace(/ data-build="[^"]*" data-release-run="\d+"/,'')
+      .replace(/<script defer src="js\/release\.js(?:\?v=[0-9a-f]+)?"><\/script>\s*/,'')
     assert(html.includes('<script defer ')&&html.includes('<html '),'Missing entry point in '+file)
     const next=html.replace('<html ','<html data-build="'+buildId+'" data-release-run="'+sequence+'" ')
       .replace('<script defer ','<script defer src="asset-manifest.js"></script>\n<script defer src="js/release.js"></script>\n<script defer ')
     write(file,rewrite(next,htmlLinks,file))
   }
-  write('version.json',JSON.stringify({buildId,sequence,builtAt:new Date().toISOString(),assetManifest:manifest})+'\n')
+  write('version.json',JSON.stringify({buildId,sequence,phase:'NPC-4E3D',builtAt:new Date().toISOString(),assetManifest:manifest})+'\n')
 
   // Verify the files on disk, including the rewritten CSS dependencies.
   const final=inventory(root)
@@ -222,5 +223,45 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
   for(const row of Object.values(tracks).flat())assert.equal(version('assets/audio/'+row.file),row.hash)
   return {buildId,assets:versions.size,remoteHD:remote.size,files:final.length,bytes,manifestBytes,manifest,groups}
 }
-module.exports={build,inventory}
+// Direct Pages and the Actions artifact share the same on-page update checker.
+// Run with --source before submitting a new revision of the main island.
+function source(root){
+ const {createHash}=require('node:crypto')
+ const text=file=>fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n')
+ const hash=s=>createHash('sha256').update(s).digest('hex').slice(0,16)
+ const write=(file,s)=>{if(!fs.existsSync(path.join(root,file))||text(file)!==s)fs.writeFileSync(path.join(root,file),s)}
+ const cache=new Map(),stack=new Set()
+ function stamp(file){
+  if(cache.has(file))return cache.get(file)
+  assert(!stack.has(file),'Circular import at '+file)
+  stack.add(file)
+  let data=text(file)
+  if(moduleSource(file)){
+   data=data.replace(moduleLinks,(all,pre,ref,end)=>{
+    const rel=ref.split('?')[0]
+    return pre+rel+'?v='+stamp(path.posix.join(path.posix.dirname(file),rel))+end
+   })
+   write(file,data)
+  }
+  stack.delete(file)
+  const id=hash(data)
+  cache.set(file,id)
+  return id
+ }
+ let html=text('index.html').replace(/ data-build="[^"]*" data-release-run="\d+"/,'')
+ html=html.replace(htmlLinks,(all,pre,ref,end)=>{
+  const file=ref.split('?')[0]
+  if(!/^(js\/|css\/|data\/|vendor\/)[\w./-]+\.(js|css)$/.test(file))return all
+  return pre+file+'?v='+stamp(file)+end
+ })
+ const buildId=hash(html).slice(0,12)
+ write('index.html',html.replace('<html ','<html data-build="'+buildId+'" data-release-run="0" '))
+ const record={buildId,sequence:0,phase:'NPC-4E3D'}
+ write('version.json',JSON.stringify(record)+'\n')
+ return record
+}
+
+module.exports={build,inventory,source}
+if(require.main===module&&process.argv.includes('--source'))console.log(source(path.resolve(__dirname,'../..')))
+else
 if(require.main===module)console.log('Validated Pages build',build(path.resolve(__dirname,'../../_site')))

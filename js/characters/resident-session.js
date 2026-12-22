@@ -1,6 +1,4 @@
 import {appearances} from './owner/portrait.js?v=0d44c18458d4d55c'
-import {loadAtlas} from './engine.js?v=0d319bcb90350609'
-import {CharacterEntity,IdleController} from './character.js?v=013605594ba1a8c5'
 
 const options=appearances.slice(1)
 const find=id=>options.find(o=>o.id===id)
@@ -75,7 +73,6 @@ export class ResidentSession{
   residentPanel.close(true);buildingInteractions.close()
   for(const other of $$('dialog[open]'))if(other!==this.dialog)other.close()
   office.dismissInvite()
-  this.control.captain.visible=false
   this.read()
  }
  screen(step,title,note){
@@ -255,18 +252,8 @@ export class ResidentSession{
   }
  }
  async prepare(id){
-  const option=find(id)
-  if(!option||!this.live())throw Error()
-  const task=new AbortController()
-  const signal=AbortSignal.any([this.life.signal,task.signal,AbortSignal.timeout(24000)])
-  try{
-   const image=new Image()
-   image.src=assetUrl(option.portrait)
-   const [atlas]=await Promise.all([loadAtlas(option.atlas,signal,false,id),image.decode()])
-   signal.throwIfAborted()
-   return new CharacterEntity({id:this.member,type:'resident',name:this.base,height:1.75,
-    position:this.control.actor.position},new IdleController(),atlas)
-  }catch{task.abort();throw {image:true}}
+  if(!find(id)||!this.live())throw Error()
+  return {appearanceId:id}
  }
  async mount(data,loaded){
   this.adopt(data)
@@ -279,7 +266,7 @@ export class ResidentSession{
   this.confirmed=true
   this.dialog.close();this.dialog.replaceChildren()
   this.input=this.draft=null
-  this.control.camera.focus()
+  this.control.connectResident()
   identity.refreshProfile()
  }
  async change(option){
