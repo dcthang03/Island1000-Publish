@@ -74,20 +74,13 @@ async function syncHomes(rows,ids){
 
 let stopSharing
 function connectionStatus(key){
- const titles={live:'Đảo chung · Trực tuyến',sync:'Đang đồng bộ đảo…',stale:'Mất kết nối · Dữ liệu có thể đã cũ',
-  error:'Không tải được đảo chung',setup:'Chưa cấu hình kết nối Supabase'}
- const box=$('#connection')
- box.dataset.state=key
- box.querySelector('span').textContent=titles[key]
- box.querySelector('button').hidden=!['error','stale'].includes(key)
+ mpInfo.island(key)
 }
 async function openSharedMap(){
  readOnly=true
  document.body.classList.add('shared')
  $('#archive').hidden=$('#mail').hidden=$('.build').hidden=true
  $('#view').setAttribute('aria-label','Diary Island')
- $('header').insertAdjacentHTML('beforeend','<div id="connection" class="glass" role="status"><span></span><button hidden>Thử lại</button></div>')
- $('#connection button').onclick=()=>location.reload()
  connectionStatus('sync')
  try{
   const info=await islandData.open()
@@ -102,6 +95,7 @@ async function openSharedMap(){
 }
 function watchSharedMap(){
  const start=()=>{stopSharing?.();stopSharing=islandData.watch(syncHomes,connectionStatus,community.changed)}
+ mpInfo.rewatch=start
  start()
  addEventListener('pagehide',()=>{stopSharing?.();stopSharing=null})
  addEventListener('pageshow',event=>{if(event.persisted)start()})

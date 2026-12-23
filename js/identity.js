@@ -12,23 +12,24 @@ function residentRole(r){return r?.role==='resident'||r?.role==='manager'}
 const identity=(()=>{
  let api,listener,subscription,userId=null,version=0,record=null,phase='loading',refreshAt,readVersion=0
  const current=()=>({phase,record})
+ function notify(){globalThis.mpInfo?.identity(phase);listener(current())}
  const inactive=status=>['pending','suspended','left'].includes(status)
  function restrict(status){
   ++version
   ++readVersion
   record=null;phase=inactive(status)?status:'unavailable'
-  listener(current())
+  notify()
  }
  function clear(next='visitor'){
   ++version;userId=null;record=null
-  phase=next;listener(current())
+  phase=next;notify()
  }
  function sync(session,force=false){
   const id=session?.user?.id
   if(!id){if(userId||phase!=='visitor')clear();return}
   if(!force&&userId===id&&(['ready','loading'].includes(phase)||inactive(phase)))return
   const generation=++version
-  userId=id;record=null;phase='loading';listener(current())
+  userId=id;record=null;phase='loading';notify()
   // Never wait on another SDK call within the auth-state callback.
   setTimeout(async()=>{
    if(generation!==version)return
@@ -49,9 +50,9 @@ const identity=(()=>{
     if(failure||!data||data.user_id!==id||data.membership_id!==member.id)throw failure||Error()
     record={...data,email:user.email,role:member.role}
     phase='ready'
-    listener(current())
+    notify()
    }catch{
-    if(generation===version){phase='unavailable';record=null;listener(current())}
+    if(generation===version){phase='unavailable';record=null;notify()}
    }
   },0)
  }
@@ -154,7 +155,7 @@ const identity=(()=>{
   if(generation!==version||userId)return
   const began=performance.now()
   const result=register?await api.auth.signUp(credentials):await api.auth.signInWithPassword(credentials)
-  if(result.error)throw result.error
+  if(result.error){globalThis.mpInfo?.problem('MP-LOGIN');throw result.error}
   if(!result.data.session)throw {code:'missing_session'}
   npcSystem?.control?.loginTime?.(began)
   if(generation===version)sync(result.data.session)

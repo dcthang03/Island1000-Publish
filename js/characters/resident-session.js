@@ -138,6 +138,9 @@ export class ResidentSession{
   if(!this.live())return
   const box=this.screen('error','Chưa mở được nhân vật','MP-PROFILE · '+problem(e))
   const b=element(box,'button','Thử lại')
+  mpInfo.problem('MP-PROFILE')
+  const help=element(box,'button','Kết nối và chẩn đoán')
+  help.type='button';help.className='mpAccess';help.onclick=()=>mpInfo.show()
   b.className='claimPrimary';b.id='claimRetry';b.onclick=()=>this.read()
  }
  first(){

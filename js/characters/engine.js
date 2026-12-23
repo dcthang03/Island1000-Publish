@@ -234,7 +234,7 @@ export class CharacterEngine{
    if(!actor.visible)continue
    const item=this.packet(actor)
    const s=actor.visualScale
-   item.shadow=packet(plant('shade'),plus(actor.position,[.1,-.06],s),.14*s)
+   item.shadow=packet(plant('shade'),plus(actor.renderPosition||actor.position,[.1,-.06],s),.14*s)
    if(!visible(item,bounds)&&!visible(item.shadow,bounds))continue
    this.displayed.add(actor)
    item.masks=this.occluders.filter(o=>(visible(item,o.box)||visible(item.shadow,o.box))&&o.behind(actor))

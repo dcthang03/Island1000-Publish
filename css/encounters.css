@@ -1,0 +1,90 @@
+/* Gặp gỡ trên PC. Các bảng chỉ bắt sự kiện trong phần đang hiển thị. */
+.gh {
+ --sea:#12665e; --mist:#dbeae5; --paper:#fffdf5;
+ position:fixed; z-index:19; display:flex; flex-direction:column; gap:12px;
+ padding:16px; border-radius:22px; border:1px solid #ffffffc9;
+ background:linear-gradient(140deg,#fffef6f5,#edf7f2ed); color:#183d43;
+ box-shadow:0 10px 36px #0c343839,0 1px 3px #14353d25,inset 0 1px #fff;
+ backdrop-filter:blur(18px) saturate(125%);font:500 clamp(14px,.77vw,18px)/1.5 var(--sans)
+}
+.gh[hidden],.gh [hidden]{display:none!important}
+.gh button{min-height:2.6em;border-radius:13px;font:600 .96em var(--sans);padding:0 1em;color:#24544f}
+.gh button:hover{background:#dceae3}
+.gh button.ghPrimary{background:var(--sea);color:white;flex:1 0 auto;box-shadow:inset 0 1px #ffffff40}
+.gh button.ghPrimary:hover{background:#0b514c}
+.gh button:focus-visible{outline:3px solid #ebae58;outline-offset:2px}
+.ghRow{display:flex;gap:10px;align-items:center}
+.ghInfo{flex:1;min-width:0}
+.gh strong,.gh small{display:block;overflow-wrap:anywhere}
+.gh small{color:#456362;font-size:.87em;line-height:1.48}
+.gh strong{font-weight:650}
+.gh .ghClose{min-width:32px;min-height:32px;font-size:21px;padding:0}
+.ghPortrait{width:3.15em;height:3.15em;object-fit:cover;border-radius:50%;background:#cfe9e2;border:2px solid white;box-shadow:0 1px 4px #123c3b25}
+.ghMenu{width:clamp(264px,15.6vw,338px)}
+.ghDisclosure{border-top:1px solid #153d4321;padding-top:.7em}
+.ghInvite{top:82px;left:50%;transform:translateX(-50%);width:clamp(370px,22vw,520px);animation:ghAppear .2s ease-out}
+.ghInvite>.ghRow:last-child button{flex:1}
+@keyframes ghAppear{from{opacity:0;translate:0 -8px}}
+
+.ghChat{
+ width:clamp(370px,21vw,540px);right:calc(var(--edge) + 8px);bottom:calc(var(--edge) + 66px);
+ gap:0;padding:0;overflow:hidden;animation:ghAppear .17s ease-out;
+ box-shadow:0 18px 60px #0b303944,0 1px 3px #12292c2b;isolation:isolate
+}
+.reading .ghChat{right:calc(var(--reserved,410px) + 20px)}
+.ghChatTop{padding:1em;gap:.65em;background:linear-gradient(100deg,#cae8e0a6,#fffaf1bf)}
+.ghChatTop strong{font-size:1.07em;line-height:1.35}
+.ghChatTop small{font-size:.84em;color:#245e56}
+.ghChatTop .ghFinish{color:#904533;background:#fff5ebcf;font-size:.88em;padding:0 .85em;border:1px solid #97452827}
+.ghChatTop .ghFinish:hover{background:#ffe5d3}
+.ghChatTop .ghClose{font-size:1.28em;min-width:1.9em}
+.ghMini .ghClose{font-size:.89em;padding:0 .7em;background:#d3ece6;min-height:2.4em}
+.ghMini .ghChatTop{padding:.7em 1em}
+.ghConversation{position:relative}
+.ghLines{
+ display:flex;flex-flow:column nowrap;gap:10px;overflow:auto;overscroll-behavior:contain;
+ height:clamp(200px,28vh,480px);padding:1em;background:#fffefa55;border-block:1px solid #1e645524;
+ scrollbar-width:thin;scrollbar-color:#72979166 transparent;overflow-anchor:none;
+ user-select:text
+}
+.ghStart,.ghFinal{font-size:.85em;text-align:center;align-self:center;max-width:93%;color:#466865;padding:.35em .65em}
+.ghLine{display:flex;flex-direction:column;align-items:flex-start;align-self:flex-start;max-width:86%;gap:3px;flex-shrink:0}
+.ghLine small{padding-inline:.6em;font-size:.8em}
+.ghLine>div{
+ color:#123e42;background:#fffefa;padding:.64em .95em;border-radius:5px 17px 17px 17px;
+ white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 3px #122e3620;max-width:100%;unicode-bidi:plaintext
+}
+.ghMine{align-self:flex-end;align-items:flex-end}
+.ghMine>div{background:#186860;color:#fff;border-radius:17px 5px 17px 17px}
+.ghComposer{display:flex;flex-direction:column;padding:.86em;gap:.55em}
+.ghComposer textarea{
+ display:block;resize:none;background:#fffefae8;border:1px solid #284d4930;
+ color:#183d43;border-radius:14px;font:inherit;line-height:1.45;padding:.7em .9em;width:100%;
+ max-height:9em;overscroll-behavior:contain;user-select:text;box-sizing:border-box
+}
+.ghComposer textarea:focus{outline:2px solid #359a8990}
+.ghComposer .ghRow{justify-content:space-between;padding-left:.42em}
+.ghComposer .ghLimit{color:#aa4528}
+.ghComposer .ghPrimary{flex:none;min-width:6.3em}
+.ghChat .ghJump{
+ position:absolute;left:50%;transform:translateX(-50%);top:calc(clamp(200px,28vh,480px) - 46px);
+ padding:.44em 1em;min-height:30px;color:white;background:#144943;box-shadow:0 2px 8px #183a4640;border-radius:24px;font-size:.86em
+}
+.ghChat .ghJump:hover{background:var(--sea)}
+.ghCloud{
+ position:fixed;top:0;left:0;z-index:10;width:max-content;max-width:clamp(210px,14vw,352px);
+ padding:.65em 1em;border-radius:18px;border:1px solid #a99d78a6;
+ background:#fffdf2;color:#193842;filter:drop-shadow(0 3px 5px #1f313f38);
+ font:550 clamp(14px,.83vw,21px)/1.43 var(--sans);
+ pointer-events:auto;animation:ghSpeak linear both
+}
+.ghCloud[hidden]{display:none}
+.ghWords{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;unicode-bidi:plaintext}
+.ghCloud::after,.ghCloud::before{
+ content:'';position:absolute;left:0;right:0;height:var(--drop);top:calc(100% - 1px);pointer-events:none;
+ clip-path:polygon(calc(var(--tail) - 10px) 0,calc(var(--tail) + 7px) 0,var(--tip) 100%);background:#fffdf2
+}
+.ghCloud::before{background:#a99d78;top:100%;height:calc(var(--drop) + 1px)}
+@keyframes ghSpeak{0%{opacity:0}4%,89%{opacity:1}100%{opacity:0}}
+
+.ghGoodbye{right:calc(var(--edge) + 8px);bottom:calc(var(--edge) + 66px);padding:1em 1.3em;pointer-events:none;animation:ghSpeak 2.25s linear both}

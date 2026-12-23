@@ -1,5 +1,5 @@
 function mapControls(){
- const releaseFollow=()=>npcSystem?.control?.camera.releaseFollow()
+ const releaseFollow=()=>{npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
  for(const el of $$('#places button,#zoom button:not(#audio)'))el.addEventListener('click',releaseFollow)
  $('#visit').onclick=()=>visit();$('#return').onclick=leave
  $('#hideLibrary').onclick=()=>$('#library').hidden=true
@@ -16,16 +16,23 @@ function mapControls(){
  const activePlayer=()=>npcSystem?.control?.player??null
  // A pointer sequence belongs to the panel or tool that was open at press time.
  const surface=()=>draft||visiting||$('dialog[open],#library:not([hidden]),#resident:not([hidden]),#portInvite:not([hidden])')||buildingInteractions.target
+ let tapRevision=0,revision=0
+ const invalidateTap=()=>{revision++}
+ document.addEventListener('pointerdown',e=>{if(e.target!==view)invalidateTap()},true)
+ document.addEventListener('visibilitychange',invalidateTap)
+ document.addEventListener('toggle',invalidateTap,true)
+ window.addEventListener('blur',invalidateTap)
  let start,drag=false,moving=false,offset,tapPlayer,tapSurface
  view.onpointerdown=e=>{
   if(e.button!==0)return
   // A tap can retarget the actor during Find. Pan and zoom cancel via setCamera.
   if(!fingers.size){
+   tapRevision=revision
    tapPlayer=activePlayer()
    tapSurface=surface()
   }
   if(shared){harbour.hover(false);office.dismissInvite()}
-  if(fingers.size||cameraSlide!==npcSystem?.control?.camera.flight)stopCameraSlide()
+  if(fingers.size||!npcSystem?.control?.encounters?.chatting&&cameraSlide!==npcSystem?.control?.camera.flight)stopCameraSlide()
   hoverHouse(null)
   if(e.isTrusted)view.setPointerCapture(e.pointerId)
   if(!fingers.size){
@@ -71,7 +78,7 @@ function mapControls(){
   if(!fingers.delete(e.pointerId))return
   if(!fingers.size)view.classList.remove('drag')
   // Discard a gesture spanning a change of owner, editor, dialog or sheet.
-  if(!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()){
+  if(tapRevision===revision&&!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
    if(!$('#library').hidden)$('#library').hidden=true
    else if(draft)pin(worldAt(xy(e)))
    else if(!visiting&&!$('dialog[open]'))hit(xy(e))

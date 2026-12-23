@@ -103,6 +103,7 @@ function select(e=null){
  invalidate()
 }
 function visit(e=selected){
+ if(npcSystem?.control?.encounters?.guard())return
  if(!e||!completed(e)||visiting||draft)return
  visiting=e;previous={...camera}
  select(null)
@@ -126,6 +127,8 @@ function leave(){
 }
 // Hover and tap use the same front-to-back priority. Only ground can issue a route.
 function mapTarget(pt){
+ const label=npcSystem?.control?.encounters?.labelAt(pt)
+ if(label)return {kind:'character',actor:label}
  const actor=npcSystem?.actorAt(pt)
  const control=npcSystem?.control
  // Let the owner's boots reveal the ground, while keeping opaque torso hits.
@@ -138,6 +141,7 @@ function mapTarget(pt){
 }
 function hit(pt){
  const target=mapTarget(pt)
+ if(target.kind!=='character'&&npcSystem?.control?.encounters?.guard())return
  if(target.kind!=='ground')npcSystem?.control?.cancelPreview()
  if(target.kind==='character'){
   buildingInteractions.close()
@@ -186,11 +190,12 @@ function controls(){
 }
 async function boot(){
  if(!isDemo){
-  if(shared)$('header nav').remove()
+  if(shared)$('header nav')?.remove()
   if(diaryCloud&&!shared)$('#islandInfo').insertAdjacentHTML('beforebegin','<a href="index.html?mode=supabase">Mở đảo chung</a>')
  }
  if(shared){
   if(!await openSharedMap())return
+  mpInfo.mapLoaded=true
  }else restore()
  state=contextFor(entries)
  await Promise.all([renderer.init(),textures.reserve('island',sharedArt)])
@@ -210,16 +215,15 @@ async function boot(){
  }
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
-  const start=()=>import('./characters/crowd/room.js?v=5238e8b51d24d962').then(m=>m.start()).catch(()=>{
-   $('#mpBar').hidden=false
-   $('#mpBar').dataset.state='offline'
-   $('#mpStatus').textContent='Nhân vật · Ngoại tuyến'
-   $('#mpDetail').hidden=false
-   $('#mpDetail').textContent='MP-START · Chưa tải được mã hoặc ảnh nhân vật.'
-   $('#mpRetry').hidden=false
-   $('#mpRetry').onclick=()=>{ $('#mpRetry').hidden=true;start() }
-  })
-  start()
+  let loading,attempt=0
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=e503914c82b8323d'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+   mpInfo.started=true;mpInfo.buttons()
+  }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
+  mpInfo.startRoom()
  }
 }
-boot().catch(fail)
+function startIsland(){
+ return boot().catch(e=>{if(shared)mpInfo.problem('MP-ISLAND');fail(e)})
+}
+if(shared)mpInfo.init(startIsland)
+startIsland()

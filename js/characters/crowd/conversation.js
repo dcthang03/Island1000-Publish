@@ -1,0 +1,180 @@
+import {node,button,portrait} from './social-ui.js?v=045282ab7e3ad358'
+
+const glyphs=new Intl.Segmenter('vi',{granularity:'grapheme'})
+const count=value=>Array.from(glyphs.segment(value)).length
+const length=value=>new TextEncoder().encode(JSON.stringify(value)).byteLength
+
+function focusPair(view,other,width){
+ const [x,y]=project(mix(view.actor.position,other.position,.5))
+ const h=view.actor.height*view.actor.visualScale*1.06
+ const scale=clamp(Math.max(camera.scale,mapViewport.h*.19/h),minZoom(),44)
+ const offset=Math.min(mapViewport.w*.16,width/2+16)
+ return boundedCamera([x+offset/scale,y-h*.7],scale)
+}
+
+export class Conversation{
+ mid=0
+ pending=new Map()
+ unread=0
+ mini=false
+ composing=false
+ constructor(owner,f){
+  this.owner=owner
+  this.id=f.meeting
+  const panel=this.panel=node(document.body,'section','gh ghChat')
+  try{
+   panel.setAttribute('aria-label','Trò chuyện với '+f.name)
+   const head=node(panel,'div','ghRow ghChatTop')
+   portrait(head,f.model)
+   const info=node(head,'div','ghInfo')
+   node(info,'strong','',f.name)
+   node(info,'small','','Công khai trong 20 m')
+   this.fold=button(head,'−',()=>this.toggle(),'ghClose')
+   this.fold.setAttribute('aria-label','Thu nhỏ')
+   this.end=button(head,'Kết thúc',()=>owner.halt(),'ghFinish')
+   this.end.title='Kết thúc trò chuyện'
+   this.body=node(panel,'div','ghConversation')
+   const log=this.log=node(this.body,'div','ghLines')
+   log.setAttribute('role','log')
+   log.setAttribute('aria-label','Hội thoại công khai')
+   log.tabIndex=0
+   node(log,'div','ghStart','Hai bạn đã chào nhau. Cư dân trong phạm vi 20 m có thể đọc lời bạn nói.')
+   this.jump=button(this.body,'',()=>this.latest(),'ghJump')
+   this.jump.hidden=true
+   log.onscroll=()=>{if(!this.mini&&this.atEnd())this.read()}
+   const form=node(this.body,'div','ghComposer')
+   const input=this.input=node(form,'textarea')
+   input.placeholder='Viết lời nhắn…'
+   input.setAttribute('aria-label','Lời nói công khai')
+   input.rows=2
+   input.autocomplete='off'
+   input.spellcheck=false
+   const tools=node(form,'div','ghRow')
+   this.counter=node(tools,'small')
+   this.counter.setAttribute('aria-live','polite')
+   this.submit=button(tools,'Gửi ↑',()=>this.send(),'ghPrimary')
+   input.oncompositionstart=()=>{this.composing=true}
+   input.oncompositionend=()=>{this.composing=false;this.imeEnd=performance.now();this.measure()}
+   input.oninput=()=>this.measure()
+   input.onkeydown=e=>{
+    if(this.composing||e.isComposing||e.keyCode===229)return
+    if(e.key==='Enter'&&!e.shiftKey&&performance.now()-this.imeEnd<65){e.preventDefault();return}
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!e.repeat)this.send()}
+   }
+   for(const event of ['keydown','keyup','wheel','pointerdown','click'])panel.addEventListener(event,e=>e.stopPropagation())
+   this.measure()
+   this.latest()
+  }catch(e){panel.remove();throw e}
+ }
+ focus(other){
+  if(!other)return
+  const view=this.owner.view
+  this.before={pos:[...camera.pos],scale:camera.scale}
+  view.camera.free()
+  this.goal=focusPair(view,other,this.panel.offsetWidth)
+  slideCamera(()=>this.goal,()=>{this.arrived=true},760)
+  this.flight=cameraSlide
+ }
+ manualCamera(){
+  this.before=null
+  if(this.flight&&this.flight===cameraSlide)stopCameraSlide()
+ }
+ escape(e){
+  if(this.composing||e.keyCode===229||e.target.matches('input,textarea,[contenteditable=true]')&&e.target!==this.input)return false
+  if(e.target===this.input){this.input.blur();return true}
+  if(this.mini)return false
+  this.toggle()
+  return true
+ }
+ toggle(){
+  this.mini=!this.mini
+  this.body.hidden=this.mini
+  this.panel.classList.toggle('ghMini',this.mini)
+  this.fold.setAttribute('aria-label',this.mini?'Mở trò chuyện':'Thu nhỏ')
+  this.badge()
+  if(!this.mini&&this.atEnd())this.read()
+ }
+ atEnd(){return this.log.scrollHeight-this.log.scrollTop-this.log.clientHeight<24}
+ latest(){this.log.scrollTop=this.log.scrollHeight;this.read()}
+ read(){this.unread=0;this.badge()}
+ badge(){
+  const n=this.unread
+  this.fold.textContent=this.mini?(n?'Mở · '+n:'Mở'):'−'
+  this.jump.hidden=!n
+  this.jump.textContent=n+' tin mới ↓'
+ }
+ measure(){
+  const value=this.input.value.normalize('NFC').trim()
+  const size=value.length>8192?Infinity:count(value)
+  const tooBig=size>240||length(value)>762
+  this.counter.textContent=(size===Infinity?'240+':size)+' / 240'+(tooBig?' · Cần rút gọn':'')
+  this.counter.classList.toggle('ghLimit',tooBig)
+  this.submit.disabled=!value||tooBig
+  return !tooBig&&value
+ }
+ send(){
+  if(this.composing||this.owner.pending)return
+  const text=this.measure()
+  if(!text)return
+  const link=this.owner.link
+  if(!this.owner.enabled||this.owner.current?.meeting!==this.id||link.ws?.readyState!==1)return notice('Chưa gửi. Kiểm tra kết nối.')
+  const mid=++this.mid,seq=link.seq+1
+  const fields={meeting:this.id,mid,text}
+  // Tính cả phần địa chỉ và JSON theo đúng giới hạn socket hiện có.
+  if(length(link.packet('say',fields,seq))>1024)return notice('Chưa gửi. Hãy rút gọn tin nhắn.')
+  const timer=setTimeout(()=>{
+   if(this.pending.delete(seq))notice('Chưa xác nhận được tin vừa gửi.')
+  },8500)
+  this.pending.set(seq,{mid,timer})
+  link.send('say',fields)
+  this.input.value=''
+  this.measure()
+  if(document.activeElement===this.submit)this.input.focus({preventScroll:true})
+ }
+ settle(seq){
+  clearTimeout(this.pending.get(seq)?.timer)
+  this.pending.delete(seq)
+ }
+ message(f){
+  if(f.meeting!==this.id||this.last===f.messageId)return
+  this.last=f.messageId
+  const mine=f.speaker===this.owner.view.actor?.id
+  if(mine)for(const [seq,item] of this.pending)if(item.mid===f.mid)this.settle(seq)
+  const stick=!this.mini&&this.atEnd()
+  const log=this.log
+  const line=node(log,'div',f.final?'ghFinal':'ghLine'+(mine?' ghMine':''))
+  if(f.final){
+   this.final=f.name+' · '+f.text
+   line.textContent=this.final
+  }else{
+   node(line,'small','',mine?'Bạn':f.name)
+   node(line,'div','',f.text)
+  }
+  if(log.childElementCount>100){
+   const removed=log.firstElementChild,adjust=removed.offsetHeight+10,scroll=log.scrollTop
+   removed.remove()
+   if(!stick)log.scrollTop=Math.max(0,scroll-adjust)
+  }
+  if(stick)this.latest()
+  else{this.unread++;this.badge()}
+ }
+ close(){
+  for(const entry of this.pending.values())clearTimeout(entry.timer)
+  if(this.pending.size)notice('Chưa xác nhận được tin nhắn trước khi đóng.')
+  this.pending.clear()
+  this.input.value=''
+  this.log.replaceChildren()
+  this.panel.remove()
+  if(this.final){
+   const end=node(document.body,'div','gh ghGoodbye',this.final)
+   end.setAttribute('role','status')
+   setTimeout(()=>end.remove(),2250)
+  }
+  if(!this.before)return
+  const same=this.arrived&&!cameraSlide&&Math.abs(camera.scale-this.goal.scale)<.001&&dist(camera.pos,this.goal.pos)<.01
+  if(same||this.flight&&cameraSlide===this.flight){
+   const saved=this.before
+   slideCamera(()=>saved,null,620)
+  }
+ }
+}

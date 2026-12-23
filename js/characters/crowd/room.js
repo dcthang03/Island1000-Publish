@@ -1,17 +1,17 @@
-import {loadAtlas,FrameBank} from '../engine.js?v=4c45ce82bbf4d806'
-import {captain,foreground,makeCaptain} from '../captain.js?v=152ecce989dafaff'
+import {loadAtlas,FrameBank} from '../engine.js?v=072394bd5773ae48'
+import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
-import {NavigationController} from '../owner/navigation.js?v=12df9ab64c29168f'
+import {NavigationController} from '../owner/navigation.js?v=a3a85b3e990ad482'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
 import {createPortrait,appearances} from '../owner/portrait.js?v=0d44c18458d4d55c'
-import {paintRoutes,trail,createMoveMenu} from '../owner/route-preview.js?v=5d5a8816e999e094'
-import {CrowdRenderer} from './renderer.js?v=84a4ee89ccc33d27'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=5d5a8816e999e094'
+import {CrowdRenderer} from './renderer.js?v=ee412267a1b26885'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {ResidentSession} from '../resident-session.js?v=41bdea5ad5c1bb2b'
+import {ResidentSession} from '../resident-session.js?v=fea5b364f3234b22'
 import {preferenceStore} from '../owner/preferences.js?v=e353460ef62297e5'
-import {inspect as inspectCaptain} from '../preview.js?v=f3608c91692488c1'
-import {Diagnostics} from './diagnostics.js?v=d88efdd5c78e028b'
-import {Link} from './link.js?v=59489a3792a3fc53'
+import {inspect as inspectCaptain} from '../preview.js?v=ce18a763c87001aa'
+import {Encounters} from './meet.js?v=b2ba7b25679ba300'
+import {Link} from './link.js?v=f78511154c748570'
 
 class RoomView{
  navigation=new NavigationController()
@@ -22,10 +22,9 @@ class RoomView{
   this.captain=makeCaptain(0,home)
   this.captain.bank=engine.homeBank
   this.camera=new CharacterCameraController(null)
-  this.menu=createMoveMenu(()=>this.confirm())
-  this.diag=new Diagnostics()
+  this.diag=mpInfo
+  this.encounters=new Encounters(this)
   $('#mpTake').onclick=()=>this.link?.send('take')
-  $('#mpRetry').onclick=()=>this.link?.restart(true)
   $('#mpCancel').onclick=()=>this.halt()
   document.addEventListener('visibilitychange',()=>{
    this.engine.last=0
@@ -55,10 +54,7 @@ class RoomView{
   this.diag.reset()
   Object.assign(this.diag.values,{auth:'Chưa đăng nhập',error:'Không có',attempts:0,gaps:0,mapMs:null,reconnectMs:null})
   this.diag.values.grid=null
-  $('#mpDetail').hidden=true
-  $('#mpDebug').open=false
-  $('#mpDebug').hidden=$('#mpBar').hidden=true
-  $('#mpRetry').hidden=true
+  this.diag.guest()
  }
  sync(){
   const {phase,record:r}=identity.current()
@@ -78,7 +74,7 @@ class RoomView{
    return
   }
   const owner=r.role==='owner'
-  $('#mpDebug').hidden=!owner
+  this.diag.joining()
   if(!owner){
    this.resident=new ResidentSession(this,r)
    return
@@ -204,15 +200,18 @@ class RoomView{
   if(!this.choice)this.portrait.sync(this.actor)
   if(!f.active)this.camera.free()
   this.ready=true
+  this.encounters.frame(f)
   this.renderControls();invalidate()
  }
  renderControls(){
   const online=this.ready&&this.link?.online
   if(this.portrait)this.portrait.group.hidden=!online||!this.link.active
   $('#mpTake').hidden=!online||this.link.active
-  $('#mpCancel').hidden=!online||!this.player?.trip
+  $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
+  this.encounters.controls()
  }
  empty(){
+  this.encounters.reset()
   this.release()
   this.ready=false
   this.actor=this.world=this.hover=this.watch=null
@@ -232,28 +231,25 @@ class RoomView{
   buildingInteractions.close();if(selected)select(null)
   hoverHouse(null);this.camera.focus()
  }
- canCommand(){return !!this.player&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
+ canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  groundZone(pt){return this.actor?zone(dist(worldAt(pt),this.actor.position)):''}
  cursor(pt){return this.canCommand()?this.groundZone(pt)==='turn'?'alias':'crosshair':''}
  release(){
-  this.menu.hide();this.followCommand=null;this.camera?.free();this.approach=null;this.watch=null
+  this.link?.unfollow();this.camera?.free();this.approach=null;this.watch=null
  }
  halt(){
-  if(!this.player?.trip)return
-  this.release();this.link.send('cancel',{cmd:this.actor.command,rev:this.actor.rev})
+  if(!this.player||this.encounters.halt())return
+  this.release()
+  this.link.intent.halt()
  }
- cancelPreview(){if(!this.pending)return false;this.halt();return true}
- confirm(){
-  if(!this.pending||!this.canCommand())return
-  this.menu.hide();this.link.send('confirm',{cmd:this.actor.command,rev:this.actor.rev})
- }
+ cancelPreview(){return false}
  destination(pt){
   if(!this.canCommand())return
   const p=worldAt(pt)
   if(this.groundZone(pt)!=='turn'&&(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))){
    this.halt();return notice('Không tìm thấy lối đi phù hợp.')
   }
-  this.release();this.link.send('point',{goal:p})
+  this.release();this.link.intent.push('point',{goal:p})
  }
  approachSite(site){
   const p=this.navigation.door(site)
@@ -264,8 +260,8 @@ class RoomView{
  visitSite(site){
   if(!this.canCommand()||(site!=='port'&&!site?.parcel))return
   this.release()
-  if(site==='port')this.link.send('point',{goal:this.navigation.door('port')})
-  else this.link.send('door',{house:site.parcel.parcelId})
+  if(site==='port')this.link.intent.push('point',{goal:this.navigation.door('port')})
+  else this.link.intent.push('door',{house:site.parcel.parcelId})
  }
 
  update(dt){
@@ -277,6 +273,7 @@ class RoomView{
   }
   if(!this.ready||!this.link?.online)return
   if(this.navigation.stale()){this.link.restart(false,'STALE');return}
+  this.encounters.scene()
   if(draft||visiting)this.camera.free()
   if(this.choice&&this.portrait.group.querySelector('#characterChoices').hidden&&!this.saving){
    this.choice=null
@@ -319,22 +316,19 @@ class RoomView{
   const t=a.trip
   paintRoutes(ctx,a.renderPosition||a.position,t&&!t.pending?{target:t.path.at(-1),path:t.path,index:0}:{},this.pending||this.approach)
   if(a.wait){ctx.save();ctx.scale(1/camera.scale,1/camera.scale);pin(a.position,13,'#ffae4e',true);ctx.restore()}
-  if(this.pending&&this.canCommand()&&!selected&&!buildingInteractions.target&&$('#resident').hidden)this.menu.place(t.path.at(-1),false)
-  else this.menu.hide()
  }
 
- destroy(){this.reset()}
+ destroy(){this.reset();this.encounters.destroy()}
 }
 
 export async function start(){
  const home=await loadAtlas(captain.atlas,AbortSignal.timeout(30000),true)
  const engine=new CrowdRenderer(home,[],foreground,actor=>{
+  if(engine.control.encounters.inspect(actor))return
   if(actor?.appearanceId==='NPC_001')inspectCaptain(actor)
   else engine.control.inspect(actor)
  })
  const view=engine.control=new RoomView(engine,home)
  npcSystem=engine
- $('#mpRetry').hidden=true
- $('#mpBar').hidden=true
  view.sync()
 }

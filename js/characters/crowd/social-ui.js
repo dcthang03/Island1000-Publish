@@ -1,0 +1,31 @@
+import {appearances} from '../owner/portrait.js?v=0d44c18458d4d55c'
+
+export const disclosure='Trò chuyện công khai · Người trong phạm vi 20 m có thể đọc lời bạn nói'
+export const desktop=()=>matchMedia('(any-pointer: fine)').matches
+export const outdoors=()=>!visiting&&!draft&&!interiorActive()
+
+export function node(parent,tag,css='',text=''){
+ const el=document.createElement(tag)
+ el.className=css
+ el.textContent=text
+ parent.append(el)
+ return el
+}
+export function button(parent,text,onClick,css=''){
+ const el=node(parent,'button',css,text)
+ el.type='button'
+ el.onclick=onClick
+ return el
+}
+export function portrait(parent,id){
+ const img=node(parent,'img','ghPortrait')
+ img.alt='';img.draggable=false
+ const asset=appearances.find(item=>item.id===id)
+ if(asset)img.src=assetUrl(asset.portrait)
+ return img
+}
+export function anchor(view,actor){
+ const plate=view.engine.nameplates.labels.get(actor)
+ if(!plate||plate.node.hidden||!view.engine.displayed.has(actor))return null
+ return {x:plate.x,y:plate.y-plate.node.offsetHeight}
+}

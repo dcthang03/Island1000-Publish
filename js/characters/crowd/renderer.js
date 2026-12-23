@@ -1,4 +1,4 @@
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=4c45ce82bbf4d806'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=072394bd5773ae48'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{
@@ -53,7 +53,7 @@ export class CrowdRenderer extends CharacterEngine{
     if(body.z>=z)continue
     const [door,gate]=house.road.segments[0].path
     if(house.road.segments[0].kind==='private'&&project(gate)[1]>project(door)[1]&&
-      lineDistance(a.position,door,gate)<.83){
+      lineDistance(a.renderPosition||a.position,door,gate)<.83){
      body.z=z+.002+Math.max(0,body.z-project(door)[1])*.0001
     }
    }
@@ -70,6 +70,7 @@ export class CrowdRenderer extends CharacterEngine{
    this.slots.get(body.depth).push(body)
   }
   this.nameplates.draw(this.order,bounds,[],this.control?.actor)
+  this.control?.encounters?.place()
   return this.slots
  }
  draw(bounds,group,index){

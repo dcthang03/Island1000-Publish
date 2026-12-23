@@ -1,5 +1,7 @@
+import {desktop,outdoors} from './social-ui.js?v=045282ab7e3ad358'
+import {Intent} from './intent.js?v=70042a5cc40fdd7a'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
-import {mpConfig} from './network.js?v=c1b14c822094164b'
+import {mpConfig} from './network.js?v=3191b14b60af79cc'
 
 // UI messages never interpolate credentials, exception strings or server payloads.
 const faults={
@@ -28,6 +30,7 @@ export class Link{
  life=new AbortController()
  constructor(view,uid){
   this.view=view
+  this.intent=new Intent(this)
   this.diag=view.diag
   this.uid=uid
  }
@@ -68,27 +71,24 @@ export class Link{
  }
  failInfo(code,message=faults[code]){
   this.problem='MP-'+code+' · '+message
-  this.diag.values.error=this.problem
+  this.diag.problem('MP-'+code)
  }
  status(text,fields={}){
   if(this.life.signal.aborted)return
   this.diag.set(text,fields)
   const bar=$('#mpBar')
   const state=this.online?'online':this.failed||navigator.onLine===false?'offline':this.reconnectAt!=null?'retry':'connecting'
-  const description=state==='online'?(this.active?'Trực tuyến':'Trực tuyến · Chỉ xem'):
+  const description=state==='online'?(this.active?'Trực tuyến':'Chỉ xem'):
    state==='offline'?'Ngoại tuyến':state==='retry'?'Đang kết nối lại':
    text==='Đang chờ máy chủ khởi động'?'Đang chờ máy chủ':'Đang kết nối'
   bar.hidden=false
   if(bar.dataset.state!==state)bar.dataset.state=state
   const label='Nhân vật · '+description
   if($('#mpStatus').textContent!==label)$('#mpStatus').textContent=label
-  const detail=$('#mpDetail')
-  const note=this.online?'':this.problem||text
-  if(detail.textContent!==note)detail.textContent=note
-  detail.hidden=!note
-  $('#mpRetry').hidden=!this.failed
+  this.diag.state(this,description,this.online?'':this.problem||text)
  }
  disconnect(logout=false){
+  this.intent.clear();this.pointNow=this.social=false
   this.request?.abort()
   this.request=null
   clearTimeout(this.retry);this.retry=null
@@ -218,8 +218,9 @@ export class Link{
  }
  authenticate(ws){
   if(this.ws!==ws||!this.token||this.failed)return
+  this.view.encounters.reset()
   this.online=this.active=false
-  this.view.renderControls()
+  this.intent.clear();this.view.renderControls()
   this.authStart=this.authSent=performance.now()
   this.status('Đang xác thực',{auth:'Đang kiểm tra quyền vào phòng'})
   this.expect(ws,'AUTH')
@@ -247,13 +248,22 @@ export class Link{
     const f=JSON.parse(e.data)
     this.seen=Date.now()
     if(f.type==='beat')return
+    if(f.type==='social'){
+     if(f.seat===this.seat&&this.social){
+      try{this.view.encounters.receive(f)}
+      catch{this.view.renderControls();notice('Không thể mở bảng tương tác. Bạn có thể hủy ở cuối màn hình.')}
+     }
+     return
+    }
+    if(f.type==='presence'){if(this.online&&f.epoch===this.epoch&&f.map===this.map&&f.seat===this.seat)this.diag.presence(f);return}
     if(f.type==='error'){
      if(f.reason==='network'){this.restart(false,'SERVER');return}
      this.stop(f.reason==='character'?'Chưa xác minh được nhân vật của bạn.':
-      f.reason==='expired'?'Phiên chơi đã hết hạn. Vui lòng đăng nhập lại.':'Chưa được phép vào phòng chơi.')
+      f.reason==='expired'?'Phiên chơi đã hết hạn. Vui lòng đăng nhập lại.':'Chưa được phép vào phòng chơi.',f.reason==='expired'?'SESSION':f.reason==='character'?'PROFILE':'DENIED')
      return
     }
     if(f.type==='checking'||f.type==='loading'){
+     this.view.encounters.reset()
      this.expect(ws,f.type==='loading'?'SERVER':'AUTH')
      this.down(f.type==='loading'?'Đang đồng bộ bản đồ':'Đang xác thực')
      return
@@ -265,18 +275,21 @@ export class Link{
      this.diag.values.auth='Đã xác minh'
      this.down('Đang chờ khung nhân vật')
      this.expect(ws,'FRAME')
-     this.post(ws,{op:'ready',map:f.map})
+     this.social=f.social===true&&desktop()
+     this.outdoors=outdoors()
+     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{})})
      return
     }
     if(f.type==='reject'){
-     this.diag.values.error='Máy chủ từ chối lệnh.'
+     if(this.intent.rejected(f))return
+     this.diag.problem('MP-COMMAND')
      notice(f.reason==='route'?'Không tìm thấy lối đi phù hợp.':'Lệnh đã thay đổi. Hãy chọn lại.')
      if(f.reason==='order')this.restart()
      else this.sync()
      return
     }
-    if(f.type==='watch'){this.active=false;this.view.menu.hide();this.view.renderControls();this.status('Đã kết nối');notice('Cửa sổ khác đã tiếp quản.');return}
-    if(f.type==='ok'){if(f.follow&&this.active&&f.seat===this.seat&&f.cmd===this.view.actor?.command)this.view.camera.track();return}
+    if(f.type==='watch'){this.view.encounters.reset();this.active=false;this.intent.clear();this.view.camera.free();this.view.renderControls();this.status('Đã kết nối');notice('Cửa sổ khác đã tiếp quản.');return}
+    if(f.type==='ok'){this.intent.ack(f);return}
 
     if(f.type!=='frame'||f.no<=this.last)return
     if(f.map!==this.mapVersion){this.restart(false,'STALE');return}
@@ -285,6 +298,10 @@ export class Link{
      else this.restart()
      return
     }
+    if(this.last&&(f.seat!==this.seat||f.own!==this.own||f.epoch!==this.epoch||this.active&&!f.active)){
+     this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
+    }
+    if(f.full)this.pointNow=f.pointNow===true
     this.diag.frame(f,this.last)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
     this.online=true
@@ -296,6 +313,7 @@ export class Link{
      this.diag.duration('reconnectMs',this.reconnectAt)
      this.reconnectAt=null
      this.waiting=false
+     this.intent.resume()
      this.attempts=0
      this.problem=''
     }
@@ -306,21 +324,26 @@ export class Link{
    if(current())this.restart(false,this.online?'LOST':this.expected||'WS')
   }
  }
- down(text){
+ down(text,keepCancel=false){
+  if(!keepCancel)this.intent.clear()
   this.online=this.active=false
   this.view.renderControls()
   this.status(text)
  }
- sync(){
+ sync(keepCancel=false){
   if(this.waiting||!this.last||this.ws?.readyState!==1)return
   this.waiting=true
-  this.down('Đang đồng bộ bản đồ')
+  this.down('Đang đồng bộ bản đồ',keepCancel)
   const ws=this.ws
   this.expect(ws,'SYNC',7000)
   this.post(ws,{op:'sync'})
  }
+ unfollow(){if(this.intent.flight)this.intent.flight.follow=false;if(this.intent.next)this.intent.next.follow=false}
+ packet(op,extra,seq){
+  return {op,epoch:this.epoch,map:this.map,id:this.own,seat:this.seat,seq,...extra}
+ }
  send(op,extra={}){
   if(!this.online||this.ws.readyState!==1||!this.active&&op!=='take')return
-  this.post(this.ws,{op,epoch:this.epoch,map:this.map,id:this.own,seat:this.seat,seq:++this.seq,...extra})
+  this.post(this.ws,this.packet(op,extra,++this.seq))
  }
 }

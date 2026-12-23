@@ -56,6 +56,7 @@ function changeModel(size){
  moveDraft(d.raw,true)
 }
 function startDraft(size,point){
+ if(npcSystem?.control?.encounters?.guard())return
  if(shared&&!onlineHome.canBuild(size))return
  if(visiting)leave()
  if(draft)cancelDraft()

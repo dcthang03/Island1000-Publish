@@ -110,9 +110,10 @@ function compose(){
   t.item.fall=t.shadow.fall=cleared.get(t.id)
   ground.push(t.shadow);things.push(t.item)
  }
+ // Baked quay and lights are floor passes. Raised objects are cut out by CharacterEngine.
  const q=quayBox
- things.push({...imageAt(portArt[0],q.x/4,q.y/4,q.width/4,q.height/4),stableKey:portArt[0]})
- if(power)things.push({...imageAt(portArt[1],q.x/4,q.y/4,q.width/4,q.height/4,power),stableKey:portArt[1]})
+ ground.push({...imageAt(portArt[0],q.x/4,q.y/4,q.width/4,q.height/4),stableKey:portArt[0]})
+ if(power)ground.push({...imageAt(portArt[1],q.x/4,q.y/4,q.width/4,q.height/4,power),stableKey:portArt[1]})
  things.sort((a,b)=>a.z-b.z)
  const items=base.concat(ground,things)
  items.depthStart=base.length+ground.length
@@ -222,11 +223,11 @@ function homeView(e,fallback){
  let upper=$('header').getBoundingClientRect().bottom
  let lower=$('#places').getBoundingClientRect().top||h
  const overlaps=box=>box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth
- for(const bar of $$('#connection,#captainTools')){
+ for(const bar of $$('#mpBar,#captainTools')){
   const box=bar.getBoundingClientRect()
   if(overlaps(box))upper=Math.max(upper,box.bottom)
  }
- for(const bar of $$('#zoom,#work')){
+ for(const bar of $$('#zoom,#work,#mpCancel')){
   const box=bar.getBoundingClientRect()
   if(overlaps(box))lower=Math.min(lower,box.top)
  }

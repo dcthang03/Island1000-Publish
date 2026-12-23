@@ -26,7 +26,7 @@ export function makeCaptain(index,atlas){
 // where a walker passes behind freight or the port office.
 function mask(a,b,pixels){
  const [x,y]=onDeck([a,b])
- return {outline:pixels.map(point),behind:actor=>actor.position[0]<x||actor.position[1]<y}
+ return {outline:pixels.map(point),behind:actor=>{const feet=actor.renderPosition||actor.position;return feet[0]<x||feet[1]<y}}
 }
 function lamp(a,b,u,v){
  return mask(a,b,[[u-7,v-53],[u,v-59],[u+7,v-53],[u+3,v-42],[u+2,v-9],

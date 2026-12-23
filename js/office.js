@@ -201,7 +201,7 @@ const office=(()=>{
   return processAction(async()=>{
    afterAuth=fromLogo?'close':register?null:'home'
    try{await identity.authenticate(register,mail,password)}
-   catch(error){afterAuth=null;throw error}
+   catch(error){globalThis.mpInfo?.problem('MP-LOGIN');afterAuth=null;throw error}
   })
  }
  function click(event){
@@ -256,7 +256,7 @@ const office=(()=>{
  function bind(){
   $('#tools').insertAdjacentHTML('beforeend','<section id="portInvite" class="glass" hidden><div><strong>Bạn muốn xây nhà tại đây?</strong><p>Hãy ghé bến cảng để trở thành cư dân của đảo.</p>'+action('goRegister','Đến bến cảng',true)+'</div>'+button('inviteClose','Đóng','','close')+'</section>'+
    '<dialog id="office" aria-labelledby="officeHeading"><div id="officeGrip"></div><div class="officeHead">'+heading+button('officeClose','Đóng văn phòng cảng','','close')+'</div>'+
-   '<div id="officeBody"></div><p id="officeMessage" hidden role="status" aria-live="polite"></p></dialog>')
+   '<div id="officeBody"></div><button type="button" id="officeDiagnostics" class="mpAccess">Kết nối và chẩn đoán</button><p id="officeMessage" hidden role="status" aria-live="polite"></p></dialog>')
   dialog=$('#office');content=$('#officeBody');invite=$('#portInvite')
   const build=document.documentElement.dataset.build
   element(dialog,'small','Diary Island · '+(build?'Build '+build:'Local Development')).id='buildInfo'
@@ -268,6 +268,7 @@ const office=(()=>{
    stopCameraSlide()
    open(false,'logo')
   }
+  $('#officeDiagnostics').onclick=()=>mpInfo.show()
   $('#officeClose').onclick=()=>dialog.close()
   $('#goRegister').onclick=()=>harbour.arrive(true)
   $('#inviteClose').onclick=dismissInvite
