@@ -56,9 +56,10 @@ $('#tools').innerHTML=toolbar+
  '<dialog id="confirm"><h2></h2><p></p><div class="row">'+button('dismiss','Hủy','Hủy',null)+button('proceed','Xác nhận','Xác nhận','check')+'</div></dialog>'+blueprintUI()+journalUI()+archiveUI()+roomUI()
 if(desktopHUD){
  document.body.classList.add('hudPC')
- // Hàng đồng hồ chỉ tham gia bố cục khi được bật ở giai đoạn sau.
+ // Giữ nguyên hai hàng khi mở bảng nhà để camera đo đúng phần trống.
  $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
  $('#hudTime').prepend($('#time'))
+ if(shared)bindClockHUD()
  const column=document.createElement('div')
  column.id='hudTop'
  column.append($('#mpBar'))
@@ -199,7 +200,7 @@ function hit(pt,mouse=false){
 }
 function controls(){
  mapControls();journalControls();roomControls()
- for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
+ if(!shared)for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
  islandAudio.bind()
  bindBlueprint()
  $('#build').onclick=()=>{select(null);openLibrary()}
@@ -247,7 +248,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=26f938d2f64c01cd'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=91446accddb3d2b6'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

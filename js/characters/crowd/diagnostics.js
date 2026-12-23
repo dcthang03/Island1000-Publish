@@ -47,8 +47,12 @@ globalThis.mpInfo=(()=>{
    addEventListener('pageshow',e=>{if(e.persisted)resume()})
    addEventListener('online',resume)
    addEventListener('offline',()=>{suspend();this.total(null)})
+   let lastCheck=performance.now()
    setInterval(()=>{
+    const previous=lastCheck
+    lastCheck=performance.now()
     if(document.hidden)return
+    if(!this.inRoom&&lastCheck-previous>5000)this.poll(0,true)
     if(this.measured&&performance.now()-this.measured>6500)this.clearPing()
     if(this.count!=null&&performance.now()-this.updated>(this.inRoom?10000:65000))this.total(null)
     if(this.panel.open)this.paint()
@@ -119,6 +123,13 @@ globalThis.mpInfo=(()=>{
    clearTimeout(this.timer);this.timer=null
    this.request?.abort();this.request=null
   },
+  clockChanged(revision){
+   if(this.inRoom||!Number.isSafeInteger(revision)||revision<=(globalThis.islandClock?.config?.revision??0))return
+   // Đợi phòng chơi đọc lại RPC, không dùng nội dung broadcast làm cấu hình.
+   if(performance.now()<(this.nextHint??0))return
+   this.nextHint=performance.now()+4000
+   this.poll(3200,true)
+  },
   poll(ms,force=false){
    if(this.inRoom||!this.cfg||this.request||document.hidden||!navigator.onLine)return
    // Recreating the character view must not reset the anonymous read interval.
@@ -127,12 +138,15 @@ globalThis.mpInfo=(()=>{
   },
   async readCount(){
    if(document.hidden||this.inRoom||this.request)return
-   this.notBefore=performance.now()+700
+   const started=performance.now()
+   this.notBefore=started+700
    const job=this.request=new AbortController(),timer=setTimeout(()=>job.abort(),8500)
    try{
     const r=await fetch(this.cfg.api+'/presence',{signal:job.signal,cache:'no-store',redirect:'error',credentials:'omit'})
     if(!r.ok)throw Error()
-    const n=aggregate((await r.json()).online)
+    const {online,clock}=await r.json()
+    const n=aggregate(online)
+    if(this.request===job&&clock)globalThis.islandClock?.sync(clock.serverTime,performance.now()-started,clock)
     if(n==null)throw Error()
     if(this.request===job){this.total(n);this.backoff=30000;this.apiOK=true}
    }catch{

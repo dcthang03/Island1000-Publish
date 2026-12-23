@@ -37,7 +37,7 @@ function reflections(ms) {
     const rim = i % 2 ? 15 : -37
     const a = rim + (i % 2 ? 1 : -1) * (1 + i % 7 * .86) + Math.sin(t + i * .5), b = 82 + (i * 53) % 177
     const q = (Math.cos(i * 9 + t * 2) + 1) / 2
-    c.globalAlpha = .09 + .26 * q
+    c.globalAlpha = (.09 + .26 * q) * (1 - .5 * (worldLight?.night ?? 0))
     c.fillRect(wharfU + a - b, wharfV + .53 * (a + b), 1 + q * 5, .86)
   }
   c.globalAlpha = 1
@@ -123,9 +123,10 @@ function drawShip(ms) {
     c.arc(x, y, radius, 0, 7);
     c.fill()
   }
-  if (phase === 2 || phase === 3) for (const k of [-1, 1]) {
+  const lantern = worldLight?.ship ?? Number(phase === 2 || phase === 3)
+  if (lantern) for (const k of [-1, 1]) {
     const [x, y] = loc(19 * k, 15, 43)
-    c.globalAlpha = opacity;
+    c.globalAlpha = opacity * lantern;
     c.fillStyle = '#ffdf78';
     c.shadowColor = '#ffe896';
     c.shadowBlur = 11
@@ -135,4 +136,3 @@ function drawShip(ms) {
   }
   c.restore()
 }
-

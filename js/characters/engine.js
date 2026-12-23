@@ -253,7 +253,7 @@ export class CharacterEngine{
     node.visible=true
     node.texture=texture
     node.position.set(x,y);node.width=w;node.height=h
-    node.tint=hours[time][1]
+    node.tint=worldTint()
     renderer.activeTextures.add(texture.source)
     index++
    }else{

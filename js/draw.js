@@ -1,3 +1,7 @@
+// Giữ hệ số đèn trên từng lớp, trộn màu và cường độ mà không nhân đôi texture.
+let worldLight=null
+const worldTint=()=>worldLight?.tint??hours[time][1]
+const worldPower=()=>worldLight?.power??hours[time][2]
 const cacheSource=new WeakMap(), frameCache=new Map()
 function tex(art){
  const {source,crop}=art
@@ -60,8 +64,8 @@ class VillageRenderer {
    if(item.flipX){node.scale.x*=-1;node.x+=item.w}
    if(item.flipY){node.scale.y*=-1;node.y+=item.h}
   }
-  node.tint=item.light?0xffffff:hours[time][1]
-  node.alpha=item.light||item.alpha||1
+  node.tint=item.light?0xffffff:worldTint()
+  node.alpha=item.light?item.light*worldPower():item.alpha||1
   if(item.house&&!item.light)item.node=node
   return node
  }
@@ -126,9 +130,16 @@ class VillageRenderer {
      this.slots[i].box=box
     }
     group.position.set(ox,oy);group.scale.set(scale)
+    const tint=worldTint(),power=worldPower(),slot=this.slots[i]
+    const adjust=slot.tint!==tint||slot.power!==power
+    slot.tint=tint;slot.power=power
     const nodes=group.children
     for(let j=0;j<items.length;j++){
      const item=items[j],node=nodes[j]
+     if(adjust){
+      if(item.light)node.alpha=item.light*power
+      else node.tint=tint
+     }
      node.visible=!!visible(item,bounds)
      if(item.flora)node.alpha=treeAlpha(item)
      if(node.visible)this.activeTextures.add(node.texture.source)
@@ -161,12 +172,12 @@ class VillageRenderer {
     }
     ctx.globalAlpha=1
     if(depth instanceof Map&&depth.has(items.length))npcSystem.draw(bounds,null,items.length)
-    if(time!=='sun'){
+    if(worldTint()!==0xffffff||worldPower()){
      ctx.globalCompositeOperation='multiply'
-     ctx.fillStyle='#'+hours[time][1].toString(16)
+     ctx.fillStyle='#'+worldTint().toString(16)
      ctx.fillRect(bounds.l,bounds.t,w/scale,h/scale)
      ctx.globalCompositeOperation='source-over'
-     for(const t of light){ctx.globalAlpha=t.light;ctx.drawImage(t.art.source,t.x,t.y,t.w,t.h)}
+     for(const t of light){ctx.globalAlpha=t.light*worldPower();ctx.drawImage(t.art.source,t.x,t.y,t.w,t.h)}
     }
     ctx.restore()
    }

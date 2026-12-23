@@ -187,6 +187,8 @@ const islandData=(()=>{
     if(current===channel&&p?.island_id===id)checkAccess()
    }).on('broadcast',{event:'wall_changed'},({payload:p})=>{
     if(!closed&&current===channel&&p?.island_id===id&&uuid.test(p.house_id))communityUI(p.house_id,!!p.preview)
+   }).on('broadcast',{event:'island_clock_changed'},({payload:p})=>{
+    if(!closed&&current===channel&&p?.island_id===id)globalThis.mpInfo?.clockChanged?.(p.revision)
    }).on('broadcast',{event:'house_changed'},receive).subscribe(state=>{
     if(closed||channel!==current)return
     online=state==='SUBSCRIBED'

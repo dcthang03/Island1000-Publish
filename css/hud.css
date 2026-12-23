@@ -118,3 +118,18 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  .hudPC{--hud-filter:none;--wheel-filter:none;--hud-fill:#fffdf3}
  .hudPC.night{--hud-fill:#152c42}
 }
+
+/* CLOCK-01B · Hai hàng có cùng chiều rộng, số ngày không làm dịch đồng hồ. */
+.hudPC #hudTime:has(#gameClock[data-ready]){gap:6px;pointer-events:auto}
+.hudPC #hudTime>#gameClock.glass{
+ height:34px;grid-template-columns:60px 12px 100px;justify-content:center;align-items:center;
+ text-align:center;gap:2px;font-variant-numeric:tabular-nums;cursor:help;user-select:none
+}
+.hudPC #gameClock strong{font-size:18px;letter-spacing:.02em;color:var(--hud-accent)}
+.hudPC #gameClock span{font-size:17px;opacity:.52}
+.hudPC #gameClock small{font-size:12px;white-space:nowrap;font-weight:600}
+.hudPC #hudTime #time button[aria-disabled=true]{cursor:help;scale:1}
+.hudPC #hudTime #time button[aria-disabled=true]:not([aria-pressed=true]){background:transparent}
+.hudPC #hudTime>#time:has(#clockAuto:not([hidden])){grid-template-columns:repeat(4,1fr) 61px}
+.hudPC #hudTime #clockAuto{font-size:11px;color:var(--hud-accent);background:var(--hud-hover)}
+.hudPC #hudTime #clockAuto[hidden],.hudPC #hudTime #gameClock[hidden]{display:none}

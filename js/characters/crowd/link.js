@@ -257,6 +257,7 @@ export class Link{
     if(f.type==='presence'){
      if(this.online&&f.epoch===this.epoch&&f.map===this.map&&f.seat===this.seat){
       this.diag.presence(f)
+      globalThis.islandClock?.sync(f.time,this.diag.ping)
       this.view.actions.calibrate(f.time,this.diag.ping)
      }
      return
@@ -320,6 +321,7 @@ export class Link{
     }
     if(f.full){this.hud=f.hud;this.pointNow=f.pointNow===true;this.facing=f.face===true}
     this.diag.frame(f,this.last)
+    globalThis.islandClock?.sync(f.time,this.diag.ping,f.clock)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
     this.online=true
     this.view.frame(f)

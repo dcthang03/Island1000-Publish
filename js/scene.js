@@ -44,7 +44,7 @@ function landscape(){
   const p=[o.x/4,o.y/4],item=packet(plant(o.type),p,o.k)
   item.flora=o.index
   const shadow=packet(plant('shade'),plus(p,[.48,-.18],o.k),o.k*item.art.w*.115)
-  shadow.flora=o.index
+  shadow.flora=o.index;shadow.treeShade=true
   return {p,item,shadow,id:o.index}
  })
  textures.bind('island',sharedArt.slice(0,2).concat(harborFiles))
@@ -52,7 +52,8 @@ function landscape(){
 function treeAlpha(item){
  if(previewTrees.has(item.flora))return .17
  const start=item.fall
- return start?Math.max(.001,1-(Date.now()-start)/2880):1
+ const alpha=start?Math.max(.001,1-(Date.now()-start)/2880):1
+ return item.treeShade&&worldLight?alpha*(1-.55*worldLight.power):alpha
 }
 function treesIn(e){
  const out=new Set(),p=e.parcel
@@ -94,7 +95,7 @@ function dropSite(site){
 }
 function compose(){
  const base=[...baseItems],ground=[],things=[],cleared=new Map()
- const power=hours[time][2]
+ const power=worldPower()>0?1:0
  for(const e of entries){
   const {parcel:p,residence:r}=e
   const site=sceneCache.get(e)
@@ -301,7 +302,7 @@ let detailVersion=0
 async function showDetail(e,hd){
  const v=++detailVersion
  if(rev!==committed)return update()
- const m=viewOf(e),lights=hours[time][2]
+ const m=viewOf(e),lights=worldPower()
  if(hd){
   const paths=lights?[m.hd,m.night]:[m.hd]
   await textures.reserve('detail',paths)
@@ -348,11 +349,11 @@ async function refresh(incremental=false){
   const m=viewOf(e)
   if(e.residence.constructionStatus==='removed')continue
   assets.push(m.sprite)
-  if(hours[time][2])assets.push(m.nightMap)
+  if(worldPower())assets.push(m.nightMap)
  }
  const scope='scene'+token
  const hd=visiting?viewOf(visiting):null
- const extra=hd?(hours[time][2]?[hd.hd,hd.night]:[hd.hd]):[]
+ const extra=hd?(worldPower()?[hd.hd,hd.night]:[hd.hd]):[]
  try{await Promise.all([textures.reserve(scope,assets),textures.reserve('detail',extra)])}catch(ex){textures.bind(scope,[]);throw ex}
  if(token!==rev){textures.bind(scope,[]);return}
  for(const e of entries)if(!sceneCache.has(e))sceneCache.set(e,createSite(e))
@@ -368,19 +369,19 @@ function update(){return refresh().catch(fail)}
 function water(ms){
  const {ox,oy,scale}=panels()[0]
  g.save();g.translate(ox,oy);g.scale(scale/4,scale/4)
- const t=ms*.001
+ const t=ms*.001,night=worldLight?.night??Number(time==='moon')
  for(let i=0;i<waterPoints.length;i+=2){
   const x=waterPoints[i],y=waterPoints[i+1]
   if(ox+x*scale/4<0||oy+y*scale/4<0||ox+x*scale/4>mapViewport.w||oy+y*scale/4>mapViewport.h)continue
   const ph=i*15.27+t*(.95+i%13*.047)+x*.018+y*.07
   const k=.5+.5*Math.sin(ph)
-  g.globalAlpha=k*k*k*(time==='moon'?.13:.45);g.fillStyle='#e4ffff'
+  g.globalAlpha=k*k*k*(.45-.32*night);g.fillStyle='#e4ffff'
   g.fillRect(x+Math.sin(ph*.76)*3,y+Math.cos(ph*.6)*1.45,2+i%9*.45+k*3,1)
  }
  g.globalAlpha=1
  phase=({sun:0,dusk:1,moon:2,dawn:3})[time];c=g
  reflections(ms)
- if(time==='moon')g.filter='brightness(.56)'
+ if(night)g.filter='brightness('+(1-.44*night)+')'
  drawShip(ms)
  g.restore()
 }

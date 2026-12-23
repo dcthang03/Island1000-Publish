@@ -1,4 +1,4 @@
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=e1ed677055a33fdc'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=a1b26ece7fd4ebda'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{
@@ -93,7 +93,7 @@ export class CrowdRenderer extends CharacterEngine{
      const t=art.texture||tex(art)
      const node=layer.children[j++]||layer.addChild(new PIXI.Sprite(t))
      node.alpha=alpha;node.visible=true;node.texture=t;node.position.set(x,y);node.width=w;node.height=h
-     node.tint=hours[time][1];renderer.activeTextures.add(t.source)
+     node.tint=worldTint();renderer.activeTextures.add(t.source)
     }else{
      const src=art.source
      const before=renderer.ctx.globalAlpha
