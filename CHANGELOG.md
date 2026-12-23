@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## ICC-NPC-03 · 24/12/2026
+
+Thêm quản lý ký ức riêng ở hồ sơ NPC và cửa sổ Talk. Cư dân có thể đồng ý, tắt ghi nhớ, đổi tên gọi, xưng hô, xem và xóa ký ức. RPC xác thực thành viên, không lưu dữ liệu riêng vào trình duyệt.
+
 ## ICC-NPC-04L · 23/12/2026
 
 Talk hiển thị tên, nghề và avatar, báo soạn tin bằng ba chấm. Hồ sơ nhận diện NPC. Mở lại cửa sổ và nhận lại phiên từ Multiplayer mà không gửi yêu cầu chào mới.

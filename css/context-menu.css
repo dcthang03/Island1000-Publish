@@ -141,3 +141,19 @@
 .nt-typing i:nth-child(3){animation-delay:.28s}
 @keyframes nt-write{0%,60%,100%{transform:translateY(0);opacity:.46}30%{transform:translateY(-4px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.nt-typing i{animation:none}}
+
+.di-memory{width:490px;max-height:75vh;padding:22px 24px;border-radius:20px;border:1px solid #abc5c549;background:#122930;color:#f5f4ed;box-shadow:0 16px 60px #00131977;font:14px/1.55 system-ui;user-select:text;overscroll-behavior:contain}
+.di-memory::backdrop{background:#00131a99}
+.di-memory header,.di-memory div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.di-memory header{font-size:18px;margin-bottom:10px}
+.di-memory small{display:block;color:#add4d4;font-size:12px}
+.di-memory button,#captainCard .di-memory-open{background:#26525b;color:#edfffa;padding:7px 12px;border:1px solid #ffffff2e;border-radius:9px;cursor:pointer;white-space:nowrap}
+.di-memory button:hover{background:#306970}
+.di-memory section{display:grid;gap:14px;margin:16px 0}
+.di-memory p,.di-memory h3{margin:0}
+.di-memory label,.di-memory span{flex:1;overflow-wrap:anywhere}
+.di-memory input{display:block;box-sizing:border-box;width:100%;border-radius:8px;background:#0d2126;color:#fff;padding:9px;border:1px solid #68b3ac;font:inherit;user-select:text}
+.di-memory article{border-top:1px solid #ffffff21;padding-top:12px}
+.di-memory .di-erase{color:#ffbdb5;background:#442f30}
+.npc-dialog .nt-memory{margin-bottom:10px;color:#b1e4d7;font-size:12px;width:100%}
+.npc-dialog:has(.nt-memory) [role=log]{height:min(325px,calc(100vh - 345px))}

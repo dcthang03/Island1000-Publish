@@ -1,3 +1,4 @@
+import {memoryPanel} from './memory.js?v=634ed9d92d1bffe7'
 // Tin nhắn riêng chỉ tồn tại trong cửa sổ đang tham gia.
 export class NpcDialog{
  constructor(view){this.view=view}
@@ -64,6 +65,11 @@ export class NpcDialog{
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
    box.addEventListener(event,e=>e.stopPropagation())
   document.body.append(box)
+  const memory=document.createElement('button')
+  memory.className='nt-memory';memory.type='button'
+  memory.textContent='Ký ức riêng · Chỉ lưu khi bạn đồng ý · Quản lý'
+  memory.onclick=()=>memoryPanel(a.npcId,a.displayName)
+  find('.nt-body').prepend(memory)
   this.typing()
   this.send.disabled=this.input.disabled=true
  }

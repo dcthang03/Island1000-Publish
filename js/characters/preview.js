@@ -1,3 +1,4 @@
+import {memoryPanel} from './crowd/memory.js?v=634ed9d92d1bffe7'
 import { CharacterEngine, loadAtlas } from './engine.js?v=a1b26ece7fd4ebda'
 import { CHARACTER_VISUAL_SCALE } from './character.js?v=013605594ba1a8c5'
 import { captain, makeCaptain, foreground, spawn } from './captain.js?v=ba08988dd895dc1e'
@@ -35,6 +36,13 @@ export function inspect(actor){
  const quote=dialog.querySelector('blockquote')
  quote.hidden=!profile.greeting
  quote.textContent=profile.greeting?'“'+profile.greeting+'”':''
+ dialog.querySelector('.di-memory-open')?.remove()
+ if(npc){
+  const control=document.createElement('button')
+  control.type='button';control.className='di-memory-open';control.textContent='Quản lý ký ức riêng'
+  control.onclick=()=>memoryPanel(npc,actor.displayName)
+  dialog.append(control)
+ }
  if(!dialog.open)dialog.showModal()
 }
 
