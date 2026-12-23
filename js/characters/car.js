@@ -1,0 +1,242 @@
+// Bộ tải chỉ giữ danh mục khi đăng nhập. Mỗi lượt sử dụng atlas phải trả lại bằng release().
+const endpoint='https://bgzvenfmrekzcovhkjjw.supabase.co/functions/v1/car-assets'
+const stamp=a=>a.animationId+'@'+a.assetVersion+'-'+a.checksum
+const supported=a=>a.enabled && a.status==='published' && a.metadata?.format==='car-atlas-v1' && a.directions===16
+const frameIndex=(clip,t,direction)=>{
+ const phase=clip.loop?t%clip.duration:Math.min(t,clip.duration)
+ const index=Math.max(0,Math.min(clip.frameCount-1,Math.floor(phase*clip.sourceFps)))
+ return ((Math.round(direction)%clip.directions+clip.directions)%clip.directions)*clip.frameCount+index
+}
+
+async function bytes(client,island,path,checksum,signal){
+ const {data:{session}}=await client.auth.getSession()
+ if(!session)throw Error('Cần đăng nhập')
+ const response=await fetch(endpoint+'?'+new URLSearchParams({island,path}),{
+  signal,headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'
+ })
+ if(!response.ok)throw Error('Không tải được gói CAR')
+ const raw=await response.arrayBuffer()
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',raw))
+ if(Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')!==checksum)throw Error('Sai checksum CAR')
+ return raw
+}
+
+async function readClip(client,island,a,signal){
+ const fetchBytes=(p,s)=>bytes(client,island,p,s,signal)
+ const atlas=JSON.parse(new TextDecoder().decode(await fetchBytes(a.spriteJsonUrl,a.checksum)))
+ if(atlas.format!=='car-atlas-v1'||atlas.characterId!==a.characterId||atlas.animation.animationKey!==a.animationKey||
+  atlas.frames.length!==a.frameCount*a.directions||atlas.pages.length!==a.pages.length)throw Error('Sai atlas CAR')
+ const pages=[],frames=[]
+ const dispose=()=>{
+  for(const art of frames)art.texture?.destroy()
+  for(const {image,texture} of pages){
+   if(typeof renderer!=='undefined'){
+    renderer.activeTextures.delete(image)
+    if(texture)renderer.activeTextures.delete(texture.source)
+   }
+   texture?.destroy(true)
+   image.close()
+  }
+  pages.length=frames.length=0
+ }
+ try{
+  for(const [i,p] of a.pages.entries()){
+   if(atlas.pages[i].checksum!==p.checksum)throw Error('Sai trang CAR')
+   const data=await fetchBytes(p.path,p.checksum)
+   const image=await createImageBitmap(new Blob([data],{type:'image/webp'}))
+   const page={image}
+   pages.push(page)
+   signal.throwIfAborted()
+   const [w,h]=atlas.pages[i].size
+   if(image.width!==w||image.height!==h)throw Error('Sai kích thước CAR')
+   if(typeof PIXI!=='undefined'&&typeof renderer!=='undefined'&&renderer.gpu)
+    page.texture=PIXI.Texture.from(image,true)
+  }
+  for(const [i,x,y,w,h,ax,ay] of atlas.frames){
+   const {image,texture}=pages[i]
+   const art={source:image,crop:[x,y,w,h],anchor:[ax,ay]}
+   if(texture)art.texture=new PIXI.Texture({source:texture.source,frame:new PIXI.Rectangle(x,y,w,h)})
+   frames.push(art)
+  }
+  return {frames,dispose}
+ }catch(error){dispose();throw error}
+}
+
+export class CharacterAssetLoader{
+ constructor(client,{island='diary-island',settings=()=>({}),changed=()=>{},reader=readClip}={}){
+  Object.assign(this,{client,island,settings,changed,reader})
+  this.catalog=new Map()
+  this.aliases=new Map()
+  this.cache=new Map()
+  this.actors=new Map()
+  this.retry=new Map()
+  this.refresh=()=>this.refreshCharacterAssets().catch(()=>{})
+  this.wake=()=>{if(!document.hidden)this.refresh()}
+ }
+ start(){
+  if(this.closed||this.timer)return this
+  this.channel=this.client.channel('car:'+this.island)
+   .on('postgres_changes',{event:'*',schema:'public',table:'car_revisions'},e=>{
+    if(!this.scope||this.scope===e.new?.island_id)this.refresh()
+   }).subscribe(status=>{if(status==='SUBSCRIBED')this.refresh()})
+  window.addEventListener('online',this.refresh)
+  document.addEventListener('visibilitychange',this.wake)
+  this.timer=setInterval(this.wake,90000)
+  this.refresh()
+  return this
+ }
+ async refreshCharacterAssets(characterId){
+  if(this.closed)return
+  // Xếp hàng để phản hồi chậm không thay thế một danh mục mới hơn.
+  if(this.refreshing){
+   this.again=true
+   return this.refreshing
+  }
+  this.refreshing=(async()=>{
+   do{
+    this.again=false
+    const {data,error}=await this.client.rpc('car_catalog',{p_island:this.island,p_character:characterId??null})
+    if(this.closed)return
+    if(error){
+     if(error.code==='42501'||error.code==='PGRST301')this.clear()
+     throw error
+    }
+    this.scope=data.islandId
+    if(characterId)this.catalog.delete(characterId)
+    else this.catalog.clear()
+    for(const c of data.characters){
+     this.catalog.set(c.characterId,{...c,animations:c.animations.filter(supported)})
+    }
+    this.aliases.clear()
+    for(const c of this.catalog.values()){
+     const alias=c.metadata?.appearanceId
+     if(alias&&!this.catalog.has(alias))this.aliases.set(alias,c.characterId)
+    }
+    for(const [actor,s] of this.actors)if(!this.hasAnimation(s.id,s.key))this.drop(actor)
+    this.changed(this)
+    characterId=null
+   }while(this.again&&!this.closed)
+  })().finally(()=>{this.refreshing=null})
+  return this.refreshing
+ }
+ getCharacters(){return [...this.catalog.values()]}
+ getCharacter(id){return this.catalog.get(id)??this.catalog.get(this.aliases.get(id))}
+ getAvailableAnimations(id){return this.getCharacter(id)?.animations??[]}
+ find(id,key){return this.getAvailableAnimations(id).find(a=>a.animationKey===key)}
+ hasAnimation(id,key){return !!this.find(id,key)}
+ async loadAnimation(id,key){
+  if(this.closed)throw Error('Phiên đã đóng')
+  const clip=this.find(id,key)??this.find(id,'idle')
+  if(!clip)return null
+  const k=stamp(clip)
+  let item=this.cache.get(k)
+  if(!item){
+   const task=new AbortController()
+   item={task,count:0,promise:this.reader(this.client,this.island,clip,task.signal)}
+   this.cache.set(k,item)
+  }
+  clearTimeout(item.timer)
+  item.count++
+  let data
+  try{
+   data=await item.promise
+   item.task.signal.throwIfAborted()
+   if(!this.hasAnimation(id,clip.animationKey))throw Error('Đã ngừng phát hành')
+  }catch(error){
+   if(!--item.count)this.evict(k,item)
+   if(clip.animationKey!=='idle'&&!this.closed)return this.loadAnimation(id,'idle')
+   throw error
+  }
+  let live=true
+  return {clip,frames:data.frames,release:()=>{
+   if(!live)return
+   live=false
+   if(!--item.count && !this.closed && this.cache.get(k)===item)
+    item.timer=setTimeout(()=>this.evict(k,item),12000)
+  }}
+ }
+ evict(k,item){
+  clearTimeout(item.timer)
+  if(this.cache.get(k)!==item)return
+  this.cache.delete(k)
+  item.task.abort()
+  item.promise.then(data=>data.dispose(),()=>{})
+ }
+ async playAnimation(id,key){
+  const handle=await this.loadAnimation(id,key)
+  if(!handle)return null
+  const {clip,frames,release}=handle
+  const settings=this.settings(clip.characterId,clip.animationId)??{}
+  const playback=settings.animationPlaybackSpeed??clip.defaultAnimationPlaybackSpeed
+  return {clip,release,movementSpeed:settings.movementSpeed??clip.defaultMovementSpeed,
+   characterScale:settings.characterScale??1,animationPlaybackSpeed:playback,
+   at:(seconds,direction=0)=>frames[frameIndex(clip,seconds*playback,direction)]}
+ }
+ // Với nhân vật mạng, pha và trạng thái luôn do mô phỏng hiện có quyết định.
+ frame(actor){
+  const id=actor.appearanceId
+  const requested=actor.state.toLowerCase()
+  const clip=this.find(id,requested)??this.find(id,'idle')
+  if(!clip){this.drop(actor);return}
+  const key=clip.animationKey
+  let state=this.actors.get(actor)
+  if(state?.id!==id||state?.key!==key){
+   this.drop(actor)
+   state={id,key,last:-1}
+   this.actors.set(actor,state)
+  }
+  const phase=actor.phase/actor.atlas.clips[actor.state]
+  const k=stamp(clip)
+  if(state.target!==k && (this.retry.get(k)??0)<Date.now()){
+   state.target=k
+   state.pending?.release()
+   state.pending=null
+   this.loadAnimation(id,key).then(handle=>{
+    if(!handle||this.actors.get(actor)!==state||state.target!==k){handle?.release();return}
+    if(stamp(handle.clip)!==k){
+     this.retry.set(k,Date.now()+10000)
+     state.target=null
+     if(state.current){handle.release();return}
+    }else this.retry.delete(k)
+    state.pending=handle
+    this.changed(this)
+   }).catch(()=>{this.retry.set(k,Date.now()+10000);if(state.target===k)state.target=null})
+  }
+  if(state.pending&&(!state.current||phase<state.last)){
+   state.current?.release()
+   state.current=state.pending
+   state.pending=null
+  }
+  state.last=phase
+  const active=state.current
+  if(!active)return
+  return active.frames[frameIndex(active.clip,phase*active.clip.duration,actor.direction)]
+ }
+ drop(actor){
+  const state=this.actors.get(actor)
+  state?.current?.release()
+  state?.pending?.release()
+  this.actors.delete(actor)
+ }
+ retain(actors){
+  for(const actor of this.actors.keys())if(!actors.has(actor))this.drop(actor)
+ }
+ clear(){
+  this.catalog.clear()
+  this.aliases.clear()
+  this.retry.clear()
+  this.retain(new Set())
+  for(const [k,item] of this.cache)this.evict(k,item)
+  this.changed(this)
+ }
+ dispose(){
+  this.closed=true
+  if(this.timer){
+   clearInterval(this.timer)
+   window.removeEventListener('online',this.refresh)
+   document.removeEventListener('visibilitychange',this.wake)
+   this.client.removeChannel(this.channel)
+  }
+  this.clear()
+ }
+}

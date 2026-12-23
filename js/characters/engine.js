@@ -200,10 +200,9 @@ export class CharacterEngine{
   for(const actor of this.entities)if(actor.appearanceId==='NPC_001')actor.setVisualScale(value)
   invalidate()
  }
- packet(actor){
+ packet(actor,art=(actor.bank||this.bank).frames[actor.frame]){
   const [kx,ky]=actor.scale
   const [x,y]=project(actor.renderPosition||actor.position)
-  const art=(actor.bank||this.bank).frames[actor.frame]
   return {actor,art,x:x-art.anchor[0]*kx,y:y-art.anchor[1]*ky,
    w:art.crop[2]*kx,h:art.crop[3]*ky,z:y}
  }

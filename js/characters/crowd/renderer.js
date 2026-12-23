@@ -40,9 +40,12 @@ export class CrowdRenderer extends CharacterEngine{
   }
   for(const a of this.entities){
    if(!a.visible)continue
-   const body=this.packet(a),s=a.visualScale
+   let body=this.packet(a)
+   const s=a.visualScale
    body.shadow=packet(plant('shade'),plus(a.renderPosition||a.position,[.1,-.06],s),.14*s)
    if(!visible(body,bounds)&&!visible(body.shadow,bounds))continue
+   const art=this.car?.frame(a)
+   if(art)body={...this.packet(a,art),shadow:body.shadow}
    this.displayed.add(a)
    body.masks=this.occluders.filter(o=>(visible(body,o.box)||visible(body.shadow,o.box))&&o.behind(a))
    body.cover=[]
@@ -64,6 +67,7 @@ export class CrowdRenderer extends CharacterEngine{
    }
    this.order.push(body)
   }
+  this.car?.retain(this.displayed)
   this.order.sort((a,b)=>a.z-b.z||a.actor.rank-b.actor.rank)
   for(const body of this.order){
    if(!this.slots.has(body.depth))this.slots.set(body.depth,[])

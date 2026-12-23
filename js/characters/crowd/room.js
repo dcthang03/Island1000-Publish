@@ -1,3 +1,4 @@
+import {CharacterAssetLoader} from '../car.js'
 import {loadAtlas,FrameBank} from '../engine.js?v=072394bd5773ae48'
 import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
@@ -41,6 +42,8 @@ class RoomView{
  hasControl(){return !!this.player}
  loginTime(start){this.diag.duration('loginMs',start)}
  reset(){
+  this.engine.car?.dispose()
+  this.engine.car=null
   this.link?.dispose()
   this.link=null
   this.empty()
@@ -72,6 +75,9 @@ class RoomView{
     invalidate()
    }
    return
+  }
+  if(islandData.client?.channel){
+   this.engine.car=new CharacterAssetLoader(islandData.client,{changed:()=>invalidate()}).start()
   }
   const owner=r.role==='owner'
   this.diag.joining()
@@ -222,6 +228,7 @@ class RoomView{
   this.ready=false
   this.actor=this.world=this.hover=this.watch=null
   this.roster.clear()
+  this.engine.car?.retain(new Set())
   this.engine.entities=[]
   this.engine.resetViews()
   this.renderControls()
