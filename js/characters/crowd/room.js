@@ -11,7 +11,7 @@ import {CrowdRenderer} from './renderer.js?v=78298738f8f44582'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=e920806f96612bca'
 import {CharacterSwitch,ownerPortrait} from './switch.js?v=f377dd0d6ba89dec'
-import {inspect as inspectCaptain} from '../preview.js?v=8dddca599bfc1031'
+import {inspect as inspectCaptain} from '../preview.js?v=94b2edb16acdd407'
 import {Encounters} from './meet.js?v=e9a3447903c15b9d'
 import {Link} from './link.js?v=7aa1bebca95914b7'
 
