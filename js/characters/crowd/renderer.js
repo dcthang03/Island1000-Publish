@@ -1,4 +1,4 @@
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=992dc11dc7d64efc'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=f3cba957eb5e0c1c'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{

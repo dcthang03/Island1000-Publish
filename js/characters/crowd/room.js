@@ -1,17 +1,17 @@
-import {CharacterAssetLoader} from '../car.js?v=c4f94eb9d491bf3c'
-import {loadAtlas,FrameBank} from '../engine.js?v=992dc11dc7d64efc'
+import {CharacterAssetLoader} from '../car.js?v=52b375dccc0e9005'
+import {loadAtlas,FrameBank} from '../engine.js?v=f3cba957eb5e0c1c'
 import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
 import {NavigationController} from '../owner/navigation.js?v=a3a85b3e990ad482'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
 import {createPortrait,appearances} from '../owner/portrait.js?v=1db774875349e898'
 import {paintRoutes,trail} from '../owner/route-preview.js?v=bdeab4053d6632be'
-import {CrowdRenderer} from './renderer.js?v=0a186c4c83fad72e'
+import {CrowdRenderer} from './renderer.js?v=5755260f9fa8f14b'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {ResidentSession} from '../resident-session.js?v=41c90e7a7d0909ec'
-import {CharacterSwitch,ownerPortrait} from './switch.js?v=60106ce151615584'
-import {inspect as inspectCaptain} from '../preview.js?v=86099dff90476e0c'
-import {Encounters} from './meet.js?v=54c21ca6adc8e484'
+import {ResidentSession} from '../resident-session.js?v=e920806f96612bca'
+import {CharacterSwitch,ownerPortrait} from './switch.js?v=f377dd0d6ba89dec'
+import {inspect as inspectCaptain} from '../preview.js?v=075030a76edc3ad3'
+import {Encounters} from './meet.js?v=6f6b29c16d78f10c'
 import {Link} from './link.js?v=6be83bc744dde311'
 
 class RoomView{
@@ -68,7 +68,7 @@ class RoomView{
   this.key=key
   if(!eligible){
    this.diag.values.loginMs=null
-   // The original, non-controllable harbour NPC is visible only to visitors.
+   // Khách chưa đăng nhập chỉ xem hình ảnh công khai tại cảng.
    if(phase==='visitor'){
     this.guest=true
     this.engine.entities=[this.captain]
@@ -77,7 +77,7 @@ class RoomView{
    return
   }
   if(islandData.client?.channel){
-   this.engine.car=new CharacterAssetLoader(islandData.client,{changed:()=>{this.switcher?.refresh();invalidate()}}).start()
+   this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();invalidate()}}).start()
   }
   const owner=r.role==='owner'
   if(this.engine.car)this.switcher=new CharacterSwitch(this,this.engine.car,owner)
@@ -142,10 +142,15 @@ class RoomView{
   for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed,carId,version,scale] of f.people){
    let a=this.roster.get(id)
    if(!a||first){
-    a=new CharacterEntity({id,displayName:name,type:model==='NPC_001'?'npc':'resident',height:1.75,position:[x,y],direction:dir},new IdleController(),this.engine.banks.get(model).atlas)
+    a=new CharacterEntity({id,displayName:name,type:'character',height:1.75,position:[x,y],direction:dir},new IdleController(),this.engine.banks.get(model).atlas)
     a.rank=rank
    }
    if(!a.bank||model!==a.appearanceId)this.model(a,model)
+   // Giao thức cũ chỉ có mã phòng. ID cá thể mới do máy chủ cấp và không phải ID tài khoản.
+   const instance=f.instances?.[id]
+   a.instanceId=instance?.instanceId??id
+   a.controllerMode=instance?.controller??(id===f.own&&f.active?'Human':'None')
+   a.assetId=instance?.characterId??carId??model
    if(this.switcher)this.switcher.sync(a,carId,version,name,scale,id===f.own)
    else a.displayName=name
    const position=[x,y]
@@ -194,7 +199,7 @@ class RoomView{
  renderControls(){
   const online=this.ready&&this.link?.online
   if(this.portrait)this.portrait.group.hidden=!online||!this.link.active
-  $('#mpTake').hidden=!online||this.link.active
+  $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
   this.encounters.controls()
  }
@@ -316,7 +321,7 @@ export async function start(){
  const home=await loadAtlas(captain.atlas,AbortSignal.timeout(30000),true)
  const engine=new CrowdRenderer(home,[],foreground,actor=>{
   if(engine.control.encounters.inspect(actor))return
-  if(actor?.appearanceId==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
+  if(actor?.id==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
   else engine.control.inspect(actor)
  })
  const view=engine.control=new RoomView(engine,home)

@@ -1,7 +1,7 @@
 // Bộ tải chỉ giữ danh mục khi đăng nhập. Mỗi lượt sử dụng atlas phải trả lại bằng release().
 const endpoint='https://bgzvenfmrekzcovhkjjw.supabase.co/functions/v1/car-assets'
 const stamp=a=>a.animationId+'@'+a.assetVersion+'-'+a.checksum
-const supported=a=>a.enabled && a.status==='published' && a.metadata?.format==='car-atlas-v1' && a.directions===16
+const supported=a=>a.enabled && a.status==='published' && ['car-atlas-v1','diary-atlas-v1'].includes(a.metadata?.format) && a.directions===16
 const frameIndex=(clip,t,direction)=>{
  const phase=clip.loop?t%clip.duration:Math.min(t,clip.duration)
  const index=Math.max(0,Math.min(clip.frameCount-1,Math.floor(phase*clip.sourceFps)))
@@ -63,8 +63,8 @@ async function readClip(client,island,a,signal){
 }
 
 export class CharacterAssetLoader{
- constructor(client,{island='diary-island',settings=()=>({}),changed=()=>{},reader=readClip}={}){
-  Object.assign(this,{client,island,settings,changed,reader})
+ constructor(client,{island='diary-island',settings=()=>({}),changed=()=>{},reader=readClip,banks=new Map()}={}){
+  Object.assign(this,{client,island,settings,changed,reader,banks})
   this.catalog=new Map()
   this.aliases=new Map()
   this.cache=new Map()
@@ -121,6 +121,21 @@ export class CharacterAssetLoader{
   })().finally(()=>{this.refreshing=null})
   return this.refreshing
  }
+ renderable(c){
+  return c?.status==='published'&&['idle','walk','run'].every(key=>this.find(c.characterId,key)?.pages?.length)
+ }
+ // Bộ chuyển đổi dùng lại vùng ảnh cũ đã nạp. Vòng đời texture vẫn thuộc FrameBank.
+ async read(clip,signal){
+  if(clip.metadata?.format!=='diary-atlas-v1')return this.reader(this.client,this.island,clip,signal)
+  const bank=this.banks.get(clip.characterId)
+  const name=clip.animationName,atlas=bank?.atlas
+  if(!bank?.ready||atlas.appearanceId!==clip.characterId||atlas.clips[name]!==clip.frameCount||
+    atlas.fps!==clip.sourceFps||atlas.directions.length!==clip.directions)throw Error('Atlas chưa sẵn sàng')
+  const start=atlas.offsets[name],n=clip.frameCount*clip.directions
+  const frames=bank.frames.slice(start,start+n)
+  if(!Number.isInteger(start)||frames.length!==n||frames.includes(undefined))throw Error('Thiếu khung hình')
+  return {frames,dispose(){}}
+ }
  choices(){
   return this.getCharacters().filter(c=>c.status==='published'&&c.visibility==='members'&&
    (c.metadata?.ownerSelectable??true)===true&&c.avatarUrl&&c.avatarChecksum&&
@@ -169,7 +184,7 @@ export class CharacterAssetLoader{
   let item=this.cache.get(k)
   if(!item){
    const task=new AbortController()
-   item={task,count:0,promise:this.reader(this.client,this.island,clip,task.signal)}
+   item={task,count:0,promise:this.read(clip,task.signal)}
    this.cache.set(k,item)
   }
   clearTimeout(item.timer)
@@ -211,7 +226,7 @@ export class CharacterAssetLoader{
  }
  // Với nhân vật mạng, pha và trạng thái luôn do mô phỏng hiện có quyết định.
  frame(actor){
-  const id=actor.characterId??actor.appearanceId
+  const id=actor.assetId??actor.characterId??actor.appearanceId
   const requested=actor.state.toLowerCase()
   if(actor.carPack){
    const handle=actor.carPack.clips.get(requested)??actor.carPack.clips.get('idle')

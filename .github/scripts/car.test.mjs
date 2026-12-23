@@ -94,3 +94,34 @@ test('CF-04I · không gửi lệnh nếu Walk lỗi, giữ tọa độ và hư�
  assert.equal(control.busy,false)
  control.reset()
 })
+
+test('CF-04J · dùng chung atlas sẵn có, giữ tên riêng và không cấp quyền chọn',async t=>{
+ const id='static',clips={Idle:2,Walk:2,Run:2}
+ const bank={ready:true,frames:Array.from({length:96},(_,i)=>({index:i})),
+  atlas:{clips,appearanceId:id,offsets:{Idle:0,Walk:32,Run:64},directions:Array(16),fps:12}}
+ const profile={characterId:id,characterName:'Mẫu',assetVersion:3,status:'published',visibility:'members',
+  metadata:{ownerSelectable:false},avatarUrl:'x',avatarChecksum:'h',
+  animations:Object.keys(clips).map(name=>({characterId:id,animationName:name,animationKey:name.toLowerCase(),
+   animationId:id+':'+name,assetVersion:1,enabled:true,status:'published',directions:16,sourceFps:12,
+   frameCount:2,duration:2/12,loop:true,metadata:{format:'diary-atlas-v1'},pages:[{}]}))}
+ const car=new CharacterAssetLoader({rpc:async()=>({data:{characters:[profile]}})},{banks:new Map([[id,bank]])})
+ t.after(()=>{car.dispose();delete globalThis.invalidate})
+ await car.refreshCharacterAssets()
+ assert.deepEqual(car.choices(),[])
+ const switcher=new CharacterSwitch({},car,false)
+ globalThis.invalidate=()=>{}
+ const make=instanceId=>({instanceId,assetId:id,phase:0,state:'Run',direction:0,atlas:bank.atlas,
+   motion:{visualScale:1},setVisualScale(n){this.visualScale=n}})
+ const a=make('one'),b=make('two')
+ switcher.sync(a,id,3,'Một',2,false)
+ switcher.sync(b,id,3,'Hai',3,false)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(a.displayName,'Một')
+ assert.equal(b.displayName,'Hai')
+ assert.equal(car.frame(a),bank.frames[64])
+ assert.equal(car.frame(a),car.frame(b))
+ assert.notEqual(a.visualScale,b.visualScale)
+ switcher.drop(a)
+ assert.equal(car.frame(b),bank.frames[64])
+ switcher.reset()
+})

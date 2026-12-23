@@ -1,5 +1,5 @@
 import {anchor,button,disclosure,node,outdoors,portrait} from './social-ui.js?v=a40164323c022ab4'
-import {inspect as inspectCaptain} from '../preview.js?v=86099dff90476e0c'
+import {inspect as inspectCaptain} from '../preview.js?v=075030a76edc3ad3'
 
 import {Conversation} from './conversation.js?v=e448c987869d0c49'
 import {SpeechClouds} from './speech.js?v=d5c8a53512fc54ae'
@@ -60,9 +60,9 @@ export class Encounters{
  }
  inspect(actor){
   if(!this.enabled||actor===this.view.actor)return false
-  if(this.chatting&&actor.appearanceId!=='NPC_001')return true
+  if(this.chatting&&actor.id!=='NPC_001')return true
   const contact=this.contacts.get(actor.id)
-  if(!contact&&actor.appearanceId==='NPC_001')return false
+  if(!contact&&actor.id==='NPC_001')return false
   if(this.menu&&this.target===actor){this.hideMenu();return true}
   this.hideMenu()
   this.view.watch=this.target=actor
@@ -77,7 +77,7 @@ export class Encounters{
   button(top,'×',()=>this.hideMenu(),'ghClose').setAttribute('aria-label','Đóng')
   node(panel,'small','ghDisclosure',disclosure)
   this.action=button(panel,'',()=>this.invite(),'ghPrimary')
-  if(actor.appearanceId==='NPC_001')button(panel,'Thông tin Captain',()=>{this.hideMenu();inspectCaptain(actor)})
+  if((actor.assetId??actor.appearanceId)==='npc_001')button(panel,'Thông tin Captain',()=>{this.hideMenu();inspectCaptain(actor)})
   this.refresh();this.place();invalidate()
   return true
  }

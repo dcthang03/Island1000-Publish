@@ -125,7 +125,11 @@ export class ResidentSession{
    if(data.appearance_id){await this.mount(data);return}
    this.adopt(data)
    if(this.draft==null)this.draft=suggestion(this.base,identity.current().record)
-   this.first()
+   const {data:instance,error}=await islandData.client.rpc('car_my_instance',{p_member:this.member})
+     .abortSignal(AbortSignal.any([this.life.signal,AbortSignal.timeout(11000)]))
+   if(error||!this.live()||!find(instance?.initialModel))throw error??Error('Chưa nhận được mẫu')
+   this.pick=instance.initialModel
+   this.second()
   }catch(e){this.retry(e)}
   finally{this.busy=false}
  }
@@ -143,38 +147,14 @@ export class ResidentSession{
   help.type='button';help.className='mpAccess';help.onclick=()=>mpInfo.show()
   b.className='claimPrimary';b.id='claimRetry';b.onclick=()=>this.read()
  }
- first(){
-  const box=this.screen('1','Chọn nhân vật của bạn','Bước 1 / 2 · Bạn có thể đổi ngoại hình sau.')
-  const group=element(box,'div');group.className='claimOptions'
-  group.setAttribute('role','group');group.setAttribute('aria-labelledby','claimTitle')
-  const next=element(box,'button','Tiếp tục')
-  next.id='claimNext';next.className='claimPrimary';next.disabled=!this.pick
-  next.onclick=()=>{if(this.pick)this.second()}
-  for(const opt of options){
-   const b=element(group,'button')
-   b.type='button';b.dataset.pick=opt.id
-   b.setAttribute('aria-pressed',String(this.pick===opt.id))
-   const frame=element(b,'span'),im=element(frame,'img')
-   im.alt='';im.src=assetUrl(opt.portrait);im.draggable=false
-   im.onerror=()=>{this.message('Không tải được chân dung. Bấm vào mẫu để thử lại.')}
-   element(b,'strong',opt.name)
-   b.onclick=()=>{
-    if(!im.naturalWidth){im.src=assetUrl(opt.portrait);return}
-    this.message('');this.pick=opt.id
-    for(const row of group.children)row.setAttribute('aria-pressed',String(row===b))
-    next.disabled=false
-   }
-  }
-  group.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
- }
  second(){
   const opt=find(this.pick)
-  const box=this.screen('2','Bạn muốn mọi người gọi mình là gì?','Bước 2 / 2 · Đặt tên nhân vật')
+  const box=this.screen('2','Bạn muốn mọi người gọi mình là gì?','Mẫu do đảo cấp · Đặt tên cá thể')
   box.innerHTML='<form novalidate><div class="claimIdentity"><img alt=""><strong></strong></div>'+
    '<div class="claimLabel"><label for="claimName">Tên nhân vật</label><span id="claimCount"></span></div>'+
    '<input id="claimName" type="text" autocomplete="off" dir="auto" enterkeyhint="done" aria-describedby="claimHelp claimCount claimMsg" placeholder="Nhập 2–24 ký tự">'+
    '<small id="claimHelp">'+fieldName+' Hồ sơ được dùng chung trên các đảo.</small>'+
-   '<div class="claimActions"><button type="button" id="claimBack">Quay lại</button>'+
+   '<div class="claimActions">'+
    '<button type="submit" class="claimPrimary" id="claimSubmit">Xác nhận</button></div></form>'
   box.querySelector('img').src=assetUrl(opt.portrait)
   box.querySelector('strong').textContent=opt.name
@@ -200,7 +180,7 @@ export class ResidentSession{
   }
   refresh()
   if(checkCharacterName(this.draft).count>24)this.message('Tên cũ dài hơn 24 ký tự. Bạn có thể sửa trước khi xác nhận.')
-  $('#claimBack').onclick=()=>{if(!this.busy){this.draft=field.value;this.first()}}
+
   box.querySelector('form').onsubmit=e=>{
    e.preventDefault()
    if(this.busy||composing||!this.live())return
@@ -216,8 +196,8 @@ export class ResidentSession{
  }
  async claim(name){
   this.busy=true
-  const btn=$('#claimSubmit'),back=$('#claimBack'),field=this.input
-  btn.disabled=back.disabled=field.readOnly=true
+  const btn=$('#claimSubmit'),field=this.input
+  btn.disabled=field.readOnly=true
   btn.textContent='Đang lưu…';this.message('')
   try{
    let data
@@ -256,7 +236,7 @@ export class ResidentSession{
    else this.message(problem(e))
   }finally{
    this.busy=false
-   btn.disabled=back.disabled=field.readOnly=false;btn.textContent='Xác nhận'
+   btn.disabled=field.readOnly=false;btn.textContent='Xác nhận'
   }
  }
  async prepare(id){
@@ -276,39 +256,5 @@ export class ResidentSession{
   this.input=this.draft=null
   this.control.connectResident()
   identity.refreshProfile()
- }
- async change(option){
-  const c=this.control
-  if(!this.confirmed||!this.live()||this.busy||!c.canCommand()||!find(option.id))return
-  if(option.id===this.appearance&&!this.checkFirst)return c.portrait.close()
-  this.busy=true;c.portrait.busy(option.id)
-  try{
-   let data,actor
-   if(this.checkFirst){
-    data=await this.rpc('get_character')
-   }else{
-    actor=await this.prepare(option.id)
-    if(!this.live()||!c.canCommand())return
-    this.checkFirst=true
-    try{
-     data=await trackWrite(()=>this.rpc('change_appearance',{p_appearance:option.id,p_expected_appearance:this.appearance}))
-    }catch{
-     data=await this.rpc('get_character')
-    }
-   }
-   if(!this.live()||!data.appearance_id)throw Error()
-   if(data.appearance_id!==this.appearance){
-    if(actor?.appearanceId!==data.appearance_id)actor=await this.prepare(data.appearance_id)
-    if(!this.live())return
-    actor.displayName=identity.current().record.display_name
-    c.activate(actor)
-    this.appearance=data.appearance_id
-   }
-   this.checkFirst=false
-   if(this.appearance===option.id)c.portrait.close()
-   else notice('Đã tải lựa chọn trên máy chủ. Chọn lại để thay đổi.')
-   identity.refreshProfile()
-  }catch(e){if(this.live())notice(problem(e))}
-  finally{this.busy=false;if(this.live())c.portrait.busy(null)}
  }
 }

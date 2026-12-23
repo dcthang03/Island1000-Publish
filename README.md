@@ -1,5 +1,9 @@
 # Diary Island · Island Engine
 
+## [CF-04J · Kiến trúc nhân vật hợp nhất](docs/CF-04J.md)
+
+Dùng chung bộ tải CAR cho các cá thể, giữ tên riêng và đọc phần mở rộng của khung Multiplayer.
+
 ## CF-04 · Đồng bộ tài nguyên nhân vật
 
 [CharacterAssetLoader](js/characters/car.js) được RoomView khởi tạo khi có phiên thành viên hợp lệ. Thuộc tính engine.car cung cấp getCharacters, getCharacter, getAvailableAnimations, hasAnimation, loadAnimation, playAnimation và refreshCharacterAssets. Đọc danh mục qua RPC car_catalog của Supabase Tokyo. Thay đổi từ car_revisions được đồng bộ khi có kết nối. Ảnh chỉ nạp cho nhân vật cần vẽ hoặc khi có yêu cầu cụ thể.

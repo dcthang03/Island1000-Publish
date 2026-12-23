@@ -154,6 +154,7 @@ export class CharacterSwitch{
   const target=id+'@'+Math.max(version,current?.assetVersion??0)
   if(state?.target===target){
    state.scale=scale;state.name=name
+   if(state.done)actor.displayName=name
    if(state.done&&scale>0&&actor.visualScale!==scale)actor.setVisualScale(scale)
    if(!state.retry||Date.now()<state.retry)return
   }
@@ -171,7 +172,7 @@ export class CharacterSwitch{
    if((this.car.getCharacter(id)?.assetVersion??0)<version)await this.car.refreshCharacterAssets()
    if(!valid())return
    const c=this.car.getCharacter(id)
-   if(!c||c.assetVersion<version||!this.car.choices().includes(c))throw Error('Chưa đồng bộ')
+   if(!c||c.assetVersion<version||!this.car.renderable(c))throw Error('Chưa đồng bộ')
    const r=this.pending
    if(own&&r?.id===id&&r.pack?.version===c.assetVersion){pack=r.pack;r.pack=null}
    else pack=await this.prepare(c,own)
@@ -183,7 +184,7 @@ export class CharacterSwitch{
    actor.characterId=id
    actor.carPack=pack
    pack=null
-   actor.displayName=c.characterName
+   actor.displayName=state.name
    if(state.scale>0)actor.setVisualScale(state.scale)
    if(own&&this.owner)this.view.portrait.sync(actor)
    state.done=true
@@ -205,9 +206,9 @@ export class CharacterSwitch{
   this.view.portrait?.refresh?.()
   for(const [a,s] of this.states){
    const c=this.car.getCharacter(s.id)
-   if(s.done&&(!c||!this.car.choices().includes(c))){
+   if(s.done&&(!c||!this.car.renderable(c))){
     this.drop(a)
-    a.displayName=this.view.captain.displayName
+    a.displayName=s.name
    }else if(c?.assetVersion>s.version)this.sync(a,s.id,s.version,s.name,s.scale,s.own)
   }
  }
