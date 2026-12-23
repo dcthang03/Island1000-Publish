@@ -89,9 +89,9 @@ function houseFilter(){
   resources:{effect:{uOutline:{value:0,type:'f32'},uGlow:{value:0,type:'f32'}}}
  })
 }
-function hoverHouse(e){
+function hoverHouse(e,cursor){
  const h=houseFX.hover
- if(!draft)view.style.cursor=e?'pointer':''
+ if(!draft)gameCursor(cursor??(e?completed(e)?'interact':'unavailable':'default'))
  if(e===houseFX.focus.e||e&&!completed(e))e=null
  if(e===h.e&&!h.fade||!e&&(h.fade||!h.e))return
  h.fade=!e
@@ -102,7 +102,7 @@ function hoverHouse(e){
 function highlightHouse(e){
  const {focus,hover}=houseFX
  hover.e=null;hover.fade=false
- view.style.cursor=''
+ gameCursor()
  focus.e=e
  focus.start=performance.now()
  invalidate()

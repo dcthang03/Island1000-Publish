@@ -34,7 +34,7 @@ const harbour=(()=>{
  function hover(active){
   if(!pin)return
   if(hovered!==active){hovered=active;tip.hidden=!active;invalidate()}
-  if(active)view.style.cursor='pointer'
+  if(active)gameCursor('interact')
  }
  function paint(){
   if(!pin)return

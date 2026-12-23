@@ -69,69 +69,80 @@ const mapMenu=(()=>{
  function wheel(v,a){
   panel.classList.add('miWheel')
   const catalog=v.actions.catalog,model=v.engine.car?.getCharacter(a.assetId)
-  const options=v.actions.list(v.engine.car,a),pages=Math.ceil(options.length/8)
+  // Dây cung giữa hai tâm kề nhau bằng đường kính nút cộng với khe hở.
+  const slots=8,diameter=36,gap=6
+  const radius=(diameter+gap)/(2*Math.sin(Math.PI/slots))
+  const size=Math.ceil(2*radius+diameter)
+  panel.style.setProperty('--wheel-size',size+'px')
+  panel.style.setProperty('--wheel-button',diameter+'px')
+  const options=v.actions.list(v.engine.car,a),pages=Math.ceil(options.length/slots)
   let page=0,buttons=[]
   const ring=make(panel,'div','miRing')
   const core=make(ring,'div','miCore')
   avatar(core,a)
-  make(core,'strong','',a.displayName)
-  const status=make(core,'small','miStatus')
+  const tip=make(ring,'span','miTip')
+  const describe=item=>{tip.textContent=item?.displayName||''}
+  const status=make(core,'span','miStatus')
+  status.setAttribute('role','status')
   function update(){
    if(catalog!==v.actions.catalog||v.engine.car?.getCharacter(a.assetId)!==model)return close(true)
    const active=options.find(item=>item.actionKey===a.action?.actionKey)
    status.hidden=!active
-   if(active)status.textContent='Đang thực hiện · '+active.displayName
+   const label=active?'Đang thực hiện · '+active.displayName:''
+   if(status.textContent!==label)status.textContent=status.title=label
    for(const {b,item} of buttons){
     b.disabled=!v.actions.available(v,item)
     b.classList.toggle('miPlaying',active===item)
     b.setAttribute('aria-current',String(active===item))
-    b.title=item.displayName+' · '+(active===item?'Đang thực hiện':b.disabled?'Chưa thể thực hiện':item.loop?'Lặp lại':'Một lần')
+    b.setAttribute('aria-description',active===item?'Đang thực hiện':b.disabled?'Chưa thể thực hiện':item.loop?'Lặp lại':'Một lần')
    }
   }
   function draw(){
    buttons=[]
+   describe(null)
    for(const slot of ring.querySelectorAll('.miAction,.miVacant'))slot.remove()
-   for(let i=0;i<8;i++){
-    const item=options[page*8+i]
+   for(let i=0;i<slots;i++){
+    const item=options[page*slots+i]
     let b
     if(item){
      const cell=action(item.displayName,item.icon,()=>v.actions.invoke(v,item.actionKey,catalog),ring)
      b=cell.b
-     if(!Object.hasOwn(paths,item.icon)&&item.icon&&[...item.icon].length<=4){
-      const icon=make(b,'i','miSymbol',item.icon)
-      icon.setAttribute('aria-hidden','true')
-      cell.path.parentNode.replaceWith(icon)
-     }
+     b.setAttribute('aria-label',item.displayName)
+     cell.caption.remove()
+     b.onpointerenter=b.onfocus=()=>describe(item)
+     b.onpointerleave=b.onblur=()=>describe(null)
      buttons.push({b,item})
     }else{
      b=make(ring,'span','miVacant')
      b.setAttribute('aria-hidden','true')
     }
-    const t=i*Math.PI/4
-    b.style.left=50+38*Math.sin(t)+'%'
-    b.style.top=50-38*Math.cos(t)+'%'
+    const t=i*2*Math.PI/slots
+    b.style.left=50+100*radius/size*Math.sin(t)+'%'
+    b.style.top=50-100*radius/size*Math.cos(t)+'%'
    }
    update()
   }
-  if(!options.length)message('Chưa có hành động khả dụng')
-  else{
-   core.classList.add('miWithActions')
-   if(pages>1){
-    const nav=make(core,'div','miPages')
-    const turn=(delta,title,symbol)=>{
-     const b=make(nav,'button','',symbol)
-     b.type='button';b.setAttribute('aria-label',title)
-     b.onclick=()=>{
-      if(!valid())return close()
-      page=(page+delta+pages)%pages
-      count.textContent=(page+1)+' / '+pages
-      draw()
-     }
+  if(pages>1){
+   const nav=make(core,'div','miPages')
+   const turn=(delta,title,symbol)=>{
+    const b=make(nav,'button','',symbol)
+    b.type='button';b.setAttribute('aria-label',title)
+    b.onclick=()=>{
+     if(!valid())return close()
+     page=(page+delta+pages)%pages
+     paginate()
+     draw()
     }
-    turn(-1,'Trang trước','‹')
-    const count=make(nav,'span','','1 / '+pages)
-    turn(1,'Trang sau','›')
    }
+   turn(-1,'Trang trước','‹')
+   const count=make(nav,'span')
+   const paginate=()=>{
+    count.textContent=pages<10?(page+1)+'/'+pages:String(page+1)
+    count.title='Trang '+(page+1)+' / '+pages
+    count.setAttribute('aria-label',count.title)
+   }
+   paginate()
+   turn(1,'Trang sau','›')
   }
   current.update=update
   draw()
@@ -239,7 +250,9 @@ const mapMenu=(()=>{
   const left=wheel?x-w/2:x+w+22<=innerWidth?x+13:x-w-13
   const top=wheel?y-h/2:y+h+20<=innerHeight?y+8:y-h-8
   panel.style.left=clamp(left,10,innerWidth-10-w)+'px'
-  panel.style.top=clamp(top,10,innerHeight-10-h)+'px'
+  const fittedTop=clamp(top,10,innerHeight-10-h)
+  panel.style.top=fittedTop+'px'
+  panel.classList.toggle('miTipBelow',wheel&&fittedTop<76)
  }
  function close(immediate=false){
   if(!current)return false

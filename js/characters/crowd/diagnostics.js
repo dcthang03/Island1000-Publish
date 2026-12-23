@@ -62,7 +62,7 @@ globalThis.mpInfo=(()=>{
   island(key){
    this.islandKey=key
    el('connection').dataset.state=key
-   put('islandStatus','Đảo chung · '+islandNames[key])
+   put('islandStatus',islandNames[key])
    if(['error','setup','stale'].includes(key))this.problem('MP-ISLAND')
    this.buttons()
   },
@@ -77,7 +77,7 @@ globalThis.mpInfo=(()=>{
   problem(code){
    this.last=/^MP-(LOGIN|ISLAND|DENIED|PROFILE|START|SESSION|ART|GRID|OFFLINE|SERVER|MAP|STALE|VERIFY|WS|AUTH|FRAME|DATA|SYNC|LOST|COMMAND)$/.test(code)?code:'MP-DATA'
    if(['MP-START','MP-PROFILE'].includes(code)){
-    this.character='Ngoại tuyến';put('mpStatus','Nhân vật · Ngoại tuyến');el('mpBar').dataset.state='offline'
+    this.character='Ngoại tuyến';put('mpCharacter','Ngoại tuyến');el('mpBar').dataset.state='offline'
     el('mpRetry').hidden=false
    }
    if(this.panel?.open)this.paint()
@@ -88,6 +88,7 @@ globalThis.mpInfo=(()=>{
   set(text,fields){Object.assign(this.values,fields);this.status=text},
   state(link,text,note){
    this.link=link;this.character=text;this.note=note
+   put('mpCharacter',text)
    if(!link.online&&this.inRoom)this.reset(true)
    this.buttons()
   },
@@ -95,10 +96,10 @@ globalThis.mpInfo=(()=>{
   guest(){
    this.link=null;this.note=''
    this.character=['left','suspended','pending'].includes(this.phase)?'Chưa có quyền':this.phase==='unavailable'?'Ngoại tuyến':this.phase==='loading'?'Đang kết nối':'Chưa đăng nhập'
-   el('mpBar').dataset.state='guest'
-   put('mpStatus','Nhân vật · '+this.character);this.buttons()
+   el('mpBar').dataset.state=this.phase==='loading'?'connecting':this.phase==='unavailable'?'offline':'guest'
+   put('mpCharacter',this.character);this.buttons()
   },
-  joining(){this.character='Đang kết nối';put('mpStatus','Nhân vật · Đang kết nối');el('mpBar').dataset.state='connecting'},
+  joining(){this.character='Đang kết nối';put('mpCharacter','Đang kết nối');el('mpBar').dataset.state='connecting'},
   reset(sameMap=false){
    if(this.inRoom){this.inRoom=false;this.total(null)}
    this.roster=null;this.clearPing()
@@ -111,7 +112,8 @@ globalThis.mpInfo=(()=>{
   total(value){
    this.count=aggregate(value);this.updated=performance.now()
    if(this.count==null)this.roster=null
-   put('mpCount',(this.count??'—')+' người online')
+   put('mpTotal',String(this.count??'—'))
+   el('mpCount').setAttribute('aria-label',(this.count??'—')+' người trực tuyến, mở danh sách')
   },
   stopPoll(){
    clearTimeout(this.timer);this.timer=null
@@ -140,7 +142,11 @@ globalThis.mpInfo=(()=>{
     if(this.request===job){this.request=null;this.notBefore=performance.now()+this.backoff;this.poll(this.backoff)}
    }
   },
-  clearPing(){this.ping=null;this.measured=0;put('mpPing','Ping —')},
+  displayPing(){
+   put('mpLatency',ping(this.ping))
+   el('mpPing').setAttribute('aria-label','Ping '+ping(this.ping)+', mở chẩn đoán Internet')
+  },
+  clearPing(){this.ping=null;this.measured=0;this.displayPing()},
   frame(f,last){
    if(!this.inRoom){this.stopPoll();this.inRoom=true;this.notBefore=0;this.backoff=0}
    if(last&&f.no>last+1)this.values.gaps+=f.no-last-1
@@ -154,7 +160,7 @@ globalThis.mpInfo=(()=>{
    if(!Array.isArray(f.roster)||f.roster.length!==this.count)return
    this.measured=performance.now();this.ping=latency(f.ping)
    this.roster=f.roster
-   put('mpPing','Ping '+ping(this.ping))
+   this.displayPing()
    if(this.panel.open)this.paint()
   },
   show(list=false){

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="7ad0c8379868" data-release-run="0" data-phase="NPC-4J" lang="vi"><head>
+<html data-build="536083024277" data-release-run="0" data-phase="NPC-4J" lang="vi"><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://assets.rivebase.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https://assets.rivebase.com https://bgzvenfmrekzcovhkjjw.supabase.co wss://bgzvenfmrekzcovhkjjw.supabase.co https://diary-island-server.onrender.com wss://diary-island-server.onrender.com/mp">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -47,29 +47,29 @@
 <script defer src="js/draw.js?v=ca8e66f5f85a9870"></script>
 <script defer src="js/port.js?v=56f4738840643016"></script>
 <script defer src="js/terrain.js?v=63c1497e9293045f"></script>
-<script defer src="js/scene.js?v=8a9ce957e61c12e2"></script>
-<script defer src="js/audio.js?v=acf38b60cd8afce0" data-audio-revision="local"></script>
+<script defer src="js/scene.js?v=c18292ddc91b6385"></script>
+<script defer src="js/audio.js?v=76c0c0c31290edac" data-audio-revision="local"></script>
 <script defer src="js/construction.js?v=f0963b04761b2468"></script>
-<script defer src="js/placement.js?v=5e986d65cd1075f0"></script>
+<script defer src="js/placement.js?v=f8e8af4f6cfef96d"></script>
 <script defer src="js/interior.js?v=899594a809a94b09"></script>
 <script defer src="js/archive.js?v=1bc5ceedc3372da2"></script>
-<script defer src="js/selection.js?v=eca200bc8c6b1c0d"></script>
+<script defer src="js/selection.js?v=024b80ef5476eda5"></script>
 <script defer src="js/sheet.js?v=8b4091a5960d5115"></script>
 <script defer src="js/resident.js?v=08c2e2086b9af487"></script>
 <script defer src="js/journal.js?v=59b3b63226068396"></script>
 <script defer src="js/building-interactions.js?v=15f795178f4dee32"></script>
-<script defer src="js/context-menu.js?v=d3ccf0c976448a84"></script>
-<script defer src="js/controls.js?v=ffc612c01102a02f"></script>
+<script defer src="js/context-menu.js?v=7f43d7d62709beec"></script>
+<script defer src="js/controls.js?v=f33075a0d1c64924"></script>
 <script defer src="js/shared-map.js?v=6fef49834b204209"></script>
 <script defer src="js/identity.js?v=d10a03d51498c9aa"></script>
 <script defer src="js/office.js?v=8cc951f8d926b0f6"></script>
 <script defer src="js/management.js?v=de29344c0b9aef27"></script>
-<script defer src="js/harbour.js?v=08d23353aa610350"></script>
+<script defer src="js/harbour.js?v=5679ccf4891783a3"></script>
 <script defer src="js/community.js?v=ad74989f72d49e90"></script>
 <script defer src="js/homes.js?v=c7619f8954f97870"></script>
 <script defer src="js/thoughts.js?v=4ec2e2ec9d144223"></script>
-<script defer src="js/characters/crowd/diagnostics.js?v=8d591299f07334a2"></script>
-<script defer src="js/app.js?v=ccdb69d61dc6020d"></script>
+<script defer src="js/characters/crowd/diagnostics.js?v=47251b139fc4ea18"></script>
+<script defer src="js/app.js?v=e65c9eaf2eb4d1dc"></script>
 <link rel="stylesheet" href="css/home.css?v=186e70a45c15ecc9">
 <link rel="stylesheet" href="css/audio.css?v=d5e8f5102512ffde">
 <link rel="stylesheet" href="css/resident.css?v=2e7ae22f26259d85">
@@ -78,8 +78,9 @@
 <link rel="stylesheet" href="css/community.css?v=07894461b70cd986">
 <link rel="stylesheet" href="css/captain.css?v=8f3fb4eac8290ae9">
 <link rel="stylesheet" href="css/encounters.css?v=8bc181e3552e4b9c">
-<link rel="stylesheet" href="css/context-menu.css?v=d05b035c32c8aad0">
+<link rel="stylesheet" href="css/context-menu.css?v=ccf78352c7fb335f">
 <link rel="stylesheet" href="css/multiplayer.css?v=5803175126a16fe4">
+<link rel="stylesheet" href="css/hud.css?v=b42e569bcf12c700">
 </head>
 <body class="index">
 <main id="stage"><canvas id="view" aria-label="Đảo của tôi"></canvas><canvas id="guide"></canvas></main>
@@ -88,11 +89,15 @@
 <div id="busy" role="status">Đang mở Diary Island…</div><div id="toast" hidden role="status"></div>
 <noscript>Hãy bật JavaScript để xem ngôi làng.</noscript>
 <aside id="mpBar" class="glass" aria-label="Kết nối đảo" hidden>
- <button type="button" id="connection" aria-haspopup="dialog"><span id="islandStatus">Đảo chung · Đang kết nối</span></button>
- <button type="button" id="mpStatus" aria-haspopup="dialog">Nhân vật · Chưa đăng nhập</button>
+ <button type="button" id="connection" aria-haspopup="dialog"><span>Đảo chung</span><span id="islandStatus">Đang kết nối</span></button>
+ <button type="button" id="mpStatus" aria-haspopup="dialog"><span>Nhân vật</span><span id="mpCharacter">Chưa đăng nhập</span></button>
  <div class="mpStats">
-  <button type="button" id="mpCount" aria-haspopup="dialog">— người online</button>
-  <button type="button" id="mpPing" aria-haspopup="dialog">Ping —</button>
+  <button type="button" id="mpCount" title="Danh sách người trực tuyến" aria-haspopup="dialog">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-1a6.5 5 0 0 1 13 0v1M15 5a3.2 3.2 0 0 1 0 6m2 3a5 5 0 0 1 4.5 5v1"/></svg><span id="mpTotal">—</span>
+  </button>
+  <button type="button" id="mpPing" title="Ping và chẩn đoán Internet" aria-haspopup="dialog">
+   <svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="2.7"><path d="M4 19v-2m5 2v-6m5 6V9m5 10V5"/></svg><span id="mpLatency">—</span>
+  </button>
  </div>
  <button type="button" id="mpTake" hidden>Tiếp quản</button>
  <button type="button" id="mpRetry" hidden>Thử lại</button>

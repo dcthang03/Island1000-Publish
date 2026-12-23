@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<defs><filter id="shade" x="-30%" y="-30%" width="170%" height="170%" color-interpolation-filters="sRGB">
+<feDropShadow dx=".45" dy="1" stdDeviation=".65" flood-color="#021724" flood-opacity=".48"/>
+</filter></defs>
+<g filter="url(#shade)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<path d="M3 2 21.1 15.6 13.7 16.1 17.4 24.3 13.2 26.2 9.6 17.9 4.4 23.4Z" fill="#fff9e8" stroke="#0d2c43" stroke-width="1.65" stroke-linejoin="round"/>
+<path d="m5.1 6.1 11.1 8-6 .3L6 19Z" fill="#f1e4c6"/>
+<path d="m5.1 6.1 5.1 8.3L6 19Z" fill="#ddb567"/>
+<path d="M5.1 6.1 10.3 14.3 15 24" stroke="#365368" stroke-width=".82" stroke-linejoin="round" fill="none"/>
+<circle cx="10.3" cy="14.3" r="1.35" fill="#f8d183" stroke="#193c53" stroke-width=".85"/>
+<circle cx="24.2" cy="22.7" r="6.1" fill="#af4f42" stroke="#0d2c43" stroke-width="1.4"/><path d="M21.2 22.7h6" stroke="#fff9e8" stroke-width="2"/>
+</g>
+</svg>

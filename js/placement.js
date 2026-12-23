@@ -38,7 +38,7 @@ function draftLabel(){
    (snapped.type||'Đất hợp lệ')+' · '+num(draft.road.segments.reduce((a,s)=>a+length2D(s.path),0))+' m đường'
  $('#accept').disabled=!!(pending||hits.length)
  $('#accept').textContent=locked?'Xác nhận xây':'Chọn vị trí'
- $('#view').style.cursor=locked?'grab':'crosshair'
+ gameCursor(locked?'grab':hits.length?'unavailable':'move')
 }
 function changeModel(size){
  const d=draft
@@ -74,7 +74,7 @@ function cancelDraft(){
  draft=null;previewTrees.clear();magnet.clear();textures.stop()
  $('#blueprint').hidden=true
  document.body.classList.remove('placing')
- view.style.cursor=''
+ gameCursor()
  invalidate()
 }
 function rotateDraft(i){

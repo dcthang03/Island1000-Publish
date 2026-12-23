@@ -6,14 +6,14 @@ import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
 import {NavigationController} from '../owner/navigation.js?v=a3a85b3e990ad482'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
 import {createPortrait,appearances} from '../owner/portrait.js?v=1db774875349e898'
-import {paintRoutes,trail} from '../owner/route-preview.js?v=bdeab4053d6632be'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=ef2de09aad04507a'
 import {CrowdRenderer} from './renderer.js?v=78298738f8f44582'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=e920806f96612bca'
 import {CharacterSwitch,ownerPortrait} from './switch.js?v=f377dd0d6ba89dec'
-import {inspect as inspectCaptain} from '../preview.js?v=57bcf9e228c40a74'
-import {Encounters} from './meet.js?v=1ca4e482006db0ef'
-import {Link} from './link.js?v=698afbf702cdad95'
+import {inspect as inspectCaptain} from '../preview.js?v=8dddca599bfc1031'
+import {Encounters} from './meet.js?v=e9a3447903c15b9d'
+import {Link} from './link.js?v=7aa1bebca95914b7'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -247,7 +247,13 @@ class RoomView{
  }
  canCommand(){return !this.switcher?.busy&&!!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  groundZone(pt){return this.actor?zone(dist(worldAt(pt),this.actor.position)):''}
- cursor(pt){return this.canCommand()?this.groundZone(pt)==='turn'?'alias':'crosshair':''}
+ cursor(pt){
+  if(!this.canCommand()||this.player.action?.interruptible===false)return 'unavailable'
+  if(this.groundZone(pt)==='turn')return 'default'
+  const p=worldAt(pt)
+  if(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))return 'unavailable'
+  return !this.navigation.stale()&&this.navigation.walkable(p)?'move':'unavailable'
+ }
  release(){
   this.link?.unfollow();this.camera?.free();this.approach=null;this.watch=null
  }

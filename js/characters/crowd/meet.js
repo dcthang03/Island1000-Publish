@@ -1,7 +1,7 @@
 import {button,disclosure,node,outdoors,portrait} from './social-ui.js?v=a40164323c022ab4'
 
 import {Conversation} from './conversation.js?v=e448c987869d0c49'
-import {SpeechClouds} from './speech.js?v=d5c8a53512fc54ae'
+import {SpeechClouds} from './speech.js?v=b460757190130398'
 
 export class Encounters{
  clouds=new SpeechClouds(this)

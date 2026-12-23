@@ -38,34 +38,63 @@
 }
 #mapContextMenu .miAction:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
 #mapContextMenu .miPrimary{background:#5be7c022;color:#b0f7d9}
+/* Chỉ các ô và nhãn có nền. Khoảng trống vẫn nhận sự kiện để tránh bấm xuyên xuống bản đồ. */
 #mapContextMenu.miWheel{
- width:min(21em,calc(100vw - 20px),calc(100dvh - 20px));aspect-ratio:1;
- padding:0;border-radius:50%;background:radial-gradient(circle,#122e37f7 36%,#102833e5 37%,#1f4348ec 93%);overflow:hidden
+ width:min(var(--wheel-size),calc(100vw - 20px),calc(100dvh - 20px));aspect-ratio:1;
+ padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;overflow:visible;animation-fill-mode:backwards
 }
 .miRing{position:absolute;inset:0}
-.miRing::before,.miRing::after{content:'';position:absolute;inset:9%;border-radius:50%;border:1px solid var(--line);pointer-events:none}
-.miRing::after{inset:22%;border-color:#bbe2d928}
-.miCore{position:absolute;inset:25% 26% 37%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.6em;text-align:center}
-.miCore strong{font-size:1em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.miCore .miAvatar{width:3.65em;height:3.65em;box-shadow:0 0 0 4px #8adbc618}
-.miWheel .miNote{position:absolute;text-align:center;text-wrap:balance;top:60%;left:24%;width:52%;font-size:.8em;color:#c4dad4;padding:0}
-#mapContextMenu .miRing .miAction,.miVacant{
- position:absolute;transform:translate(-50%,-50%);width:17%;height:17%;min-height:0;min-width:0;
- display:grid;place-content:center;justify-items:center;padding:0;gap:.06em;border-radius:50%;
- background:#19383e;border:1px solid #83d3c43d;z-index:1
+.miCore{
+ position:absolute;inset:0;margin:auto;width:54px;height:max-content;
+ display:flex;flex-direction:column;align-items:center;color:#fffdf2
 }
-.miRing .miAction span{max-width:6.3em;font-size:.65em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.miVacant::before{content:'';display:block;border-radius:50%;width:.4em;height:.4em;background:#a9d5c967;box-shadow:0 0 0 4px #abded010}
+.miCore .miAvatar{
+ box-sizing:border-box;width:36px;height:36px;border:1px solid #fffce6cc;box-shadow:0 1px 5px #081e3059
+}
+/* Chỉ hiện chấm trạng thái trong vòng, tên hành động đang chạy đọc được khi rê chuột. */
+.miStatus{
+ position:absolute;top:23px;right:9px;width:9px;height:9px;border-radius:50%;overflow:hidden;
+ background:#ffda90;border:1px solid #5d451d;font-size:0
+}
+.miTip{
+ position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);width:max-content;
+ max-width:100%;box-sizing:border-box;padding:5px 9px;border-radius:12px;pointer-events:none;
+ color:#fffdf2;background:#0c273fe6;box-shadow:0 1px 5px #10243726;font:600 12px/16px var(--sans);
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;text-align:center;
+ text-wrap:balance;overflow-wrap:anywhere;overflow:hidden;animation:miEnter 140ms ease-out
+}
+.miTipBelow .miTip{top:calc(100% + 7px);bottom:auto}
+.miTip:empty,.miStatus[hidden]{display:none}
+.miPages{
+ display:grid;grid-template-columns:20px 14px 20px;align-items:center;text-align:center;
+ font:600 9px/1 var(--sans);font-variant-numeric:tabular-nums;
+ background:#0b243bc9;border-radius:12px;box-shadow:0 1px 4px #10243726
+}
+#mapContextMenu .miPages button{
+ width:20px;height:20px;min-width:0;min-height:0;padding:0;border:1px solid #ffffff59;
+ border-radius:50%;font:500 16px/1 var(--sans);color:#fff
+}
+#mapContextMenu .miRing .miAction,.miVacant{
+ position:absolute;transform:translate(-50%,-50%);
+ width:var(--wheel-button);height:var(--wheel-button);min-height:0;min-width:0;
+ display:grid;place-content:center;box-sizing:border-box;padding:0;gap:0;border-radius:50%;
+ background:rgba(9,32,51,.34);border:1px solid rgba(255,255,255,.34);color:#fffbed;
+ box-shadow:0 1px 4px #02172c27,inset 0 1px #ffffff14;
+ -webkit-backdrop-filter:var(--wheel-filter,blur(8px));backdrop-filter:var(--wheel-filter,blur(8px));
+ transition:background .14s,border-color .14s,transform .14s
+}
+#mapContextMenu .miRing .miAction svg{width:18px;height:18px;color:inherit;filter:drop-shadow(0 1px 2px #05233899)}
+.miRing .miVacant{background:rgba(9,32,51,.22);border-color:#ffffff4a;cursor:default}
+.miVacant::before{content:'';border-radius:50%;width:4px;height:4px;background:#fffcf09c}
+#mapContextMenu .miRing .miAction:is(:hover,:focus-visible):enabled{
+ transform:translate(-50%,-50%) scale(1.055);background:#25587799;border-color:#fff8dcbf;color:white
+}
+#mapContextMenu .miRing .miPlaying,#mapContextMenu .miRing .miPlaying:disabled{
+ color:#fff0ba;border-color:#ffdc94;box-shadow:0 0 0 2px #ffdf942e,inset 0 0 12px #ffd48338;opacity:1
+}
 @keyframes miEnter{from{opacity:0;scale:.965}to{opacity:1;scale:1}}
 @keyframes miLeave{from{opacity:1;scale:1}to{opacity:0;scale:.97}}
-
-.miRing .miWithActions{inset:25% 27%;gap:.3em}
-.miWithActions .miAvatar{width:2.65em;height:2.65em}
-.miWithActions strong{max-width:100%;font-size:.9em;-webkit-line-clamp:1}
-.miStatus{color:var(--mint);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.73em}
-.miPages{display:flex;align-items:center;gap:.5em;font-size:.85em}
-#mapContextMenu .miPages button{
- min-width:1.6em;min-height:1.6em;padding:0;border:1px solid var(--line);border-radius:50%;color:var(--mint);font-size:1.25em
+@media(prefers-reduced-motion:reduce){
+ #mapContextMenu.miWheel,.miTip{animation:none}
+ #mapContextMenu .miRing .miAction{transition:none}
 }
-.miSymbol{font:normal 1.25em/1.1 system-ui}
-#mapContextMenu .miRing .miPlaying:disabled{background:#22534c;border-color:var(--mint);color:#c4ffdf;opacity:1}

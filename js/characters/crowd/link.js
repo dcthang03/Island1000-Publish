@@ -83,8 +83,6 @@ export class Link{
    text==='Đang chờ máy chủ khởi động'?'Đang chờ máy chủ':'Đang kết nối'
   bar.hidden=false
   if(bar.dataset.state!==state)bar.dataset.state=state
-  const label='Nhân vật · '+description
-  if($('#mpStatus').textContent!==label)$('#mpStatus').textContent=label
   this.diag.state(this,description,this.online?'':this.problem||text)
  }
  disconnect(logout=false){

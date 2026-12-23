@@ -1,13 +1,24 @@
 function mapControls(){
  const releaseFollow=()=>{npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
- for(const el of $$('#places button,#zoom button:not(#audio)'))el.addEventListener('click',releaseFollow)
+ for(const el of $$('#places button')){
+  el.addEventListener('click',releaseFollow)
+  el.addEventListener('click',stopCameraSlide)
+ }
  $('#visit').onclick=()=>visit();$('#return').onclick=leave
  $('#hideLibrary').onclick=()=>$('#library').hidden=true
  $('#close').onclick=()=>select(null)
- for(const b of $$('#places button,#zoom button:not(#audio)'))b.addEventListener('click',stopCameraSlide)
  $('#fit').onclick=fullView;$('#village').onclick=villageView
  $('#port').onclick=()=>setCamera([-370,55],cameraZoom.publicBuilding())
- $('#plus').onclick=()=>zoomBy(1.38);$('#minus').onclick=()=>zoomBy(1/1.38)
+ // Hai nút âm lượng chỉ do hệ thống âm thanh quản lý.
+ const zoomStep=desktopHUD?1.18:1.38
+ const stepZoom=factor=>{
+  releaseFollow()
+  if(!desktopHUD)return zoomBy(factor)
+  const base=cameraSlide?.manualZoom?cameraSlide.to.scale:camera.scale
+  zoomBy(factor*base/camera.scale,undefined,undefined,185)
+ }
+ $('#zoomIn').onclick=()=>stepZoom(zoomStep)
+ $('#zoomOut').onclick=()=>stepZoom(1/zoomStep)
  // Limit native gesture suppression to the map. Forms and sheets keep native scrolling.
  for(const type of ['touchmove','gesturestart','gesturechange']){
   view.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})
@@ -80,18 +91,21 @@ function mapControls(){
   }else{moving=false;drag=true}
   fingers.set(e.pointerId,xy(e))
  }
+ const pointAt=pt=>{
+  const target=mapTarget(pt,shared)
+  npcSystem?.control?.highlight?.(target.actor)
+  const cursor=target.kind==='ground'?(activePlayer()?npcSystem.control.cursor(pt):'grab'):
+   target.house?undefined:'interact'
+  hoverHouse(target.house||null,cursor)
+  if(shared)harbour.hover(target.kind==='harbour')
+ }
  view.onpointermove=e=>{
   const now=xy(e)
   if(right?.id===e.pointerId){if(dist(now,right.start)>4||e.buttons&1)right.drag=true;return}
   if(!fingers.has(e.pointerId)){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
    else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
-    const target=mapTarget(now,shared)
-    npcSystem?.control?.highlight?.(target.actor)
-    hoverHouse(target.house||null)
-    if(shared)harbour.hover(target.kind==='harbour')
-    if(target.kind==='character')view.style.cursor='pointer'
-    if(target.kind==='ground'&&activePlayer())view.style.cursor=npcSystem.control.cursor(now)
+    pointAt(now)
    }
    return
   }
@@ -99,7 +113,7 @@ function mapControls(){
   if(dist(now,start)>4)drag=true
   if(drag){if(shared)mapMenu.close();releaseFollow()}
   if(drag&&shared)thoughts.moving()
-  view.classList.toggle('drag',drag&&!moving)
+  view.classList.toggle('drag',drag)
   if(fingers.size===2){
    const peer=[...fingers].find(([k])=>k!==e.pointerId)[1]
    zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer),mid(prev,peer))
@@ -122,7 +136,13 @@ function mapControls(){
    return
   }
   if(!fingers.delete(e.pointerId))return
-  if(!fingers.size)view.classList.remove('drag')
+  if(!fingers.size){
+   view.classList.remove('drag')
+   if(!draft){
+    if(e.type==='pointerup'&&e.pointerType==='mouse'&&!visiting&&$('#library').hidden&&document.elementFromPoint(...xy(e))===view)pointAt(xy(e))
+    else gameCursor()
+   }
+  }
   if(dismiss){dismiss=false;return}
   // Discard a gesture spanning a change of owner, editor, dialog or sheet.
   if(tapRevision===revision&&!drag&&e.button===0&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
@@ -132,14 +152,8 @@ function mapControls(){
   }
  }
  view.addEventListener('wheel',e=>{
+  // Chỉ chặn hành vi mặc định trên canvas. Không tác động tới trạng thái camera hay lệnh.
   e.preventDefault()
-  if(fingers.size)drag=true
-  if(right)right.drag=true
-  if(shared)mapMenu.close()
-  hoverHouse(null)
-  if(shared)harbour.hover(false)
-  releaseFollow()
-  zoomBy(Math.exp(-clamp(e.deltaY,-150,150)*.0019),xy(e))
  },{passive:false})
  window.addEventListener('keydown',e=>{
   if($('dialog[open]'))return

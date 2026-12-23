@@ -320,7 +320,17 @@ const islandAudio=(()=>{
      field.parentNode.querySelector('output').textContent=percent+'%'
     }else field.checked=prefs[field.name]
    }
-   $('#audio').innerHTML=icon(prefs.mute||!prefs.master?'quiet':'sound')
+   const level=prefs.mute?0:Math.round(prefs.master*100)
+   const trigger=$('#audio')
+   const glyph=level===0?'quiet':level<50?'softSound':'sound'
+   if(desktopHUD){
+    trigger.querySelector('path').setAttribute('d',icons[glyph])
+    $('#masterLevel').textContent=level+'%'
+    trigger.title='Cài đặt âm thanh · '+(prefs.mute?'Đã tắt tiếng':level+'%')
+    trigger.setAttribute('aria-label',trigger.title)
+    $('#minus').disabled=level===0
+    $('#plus').disabled=level===100
+   }else trigger.innerHTML=icon(level?'sound':'quiet')
   }
   if(prefs.mute||!prefs.master||document.hidden){if(ctx&&!paused)suspend()}
   else if(requested)resume()
@@ -336,6 +346,22 @@ const islandAudio=(()=>{
     '<div class="soundSwitches"><label>Nhạc chào<input type="checkbox" role="switch" name="welcome"></label>'+
     '<label>Tắt mọi âm thanh<input type="checkbox" role="switch" name="mute"></label></div>'
   document.body.append(dialog)
+  function saveMix(){
+   try{localStorage.setItem(prefsKey,JSON.stringify(prefs))}catch{}
+   refresh()
+  }
+  if(desktopHUD){
+   icons.softSound='M11 4 6 9H3v6h3l5 5zM15 8q4 4 0 8'
+   const adjust=delta=>{
+    if(prefs.mute&&delta>0){
+     prefs.mute=false
+     if(!prefs.master)prefs.master=.05
+    }else prefs.master=clamp(Math.round(prefs.master*100)+delta,0,100)/100
+    saveMix()
+   }
+   $('#minus').onclick=()=>adjust(-5)
+   $('#plus').onclick=()=>adjust(5)
+  }
   trigger.onclick=()=>dialog.showModal()
   $('#soundClose').onclick=()=>dialog.close()
   dialog.onclick=e=>{
@@ -347,8 +373,7 @@ const islandAudio=(()=>{
    const field=e.target
    if(!Object.hasOwn(prefs,field.name))return
    prefs[field.name]=field.type==='range'?field.valueAsNumber/100:field.checked
-   try{localStorage.setItem(prefsKey,JSON.stringify(prefs))}catch{}
-   refresh()
+   saveMix()
   }
   refresh()
   for(const type of ['pointerdown','pointerup','touchend','click','keydown']){

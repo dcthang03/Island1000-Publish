@@ -42,15 +42,35 @@ function save(){
  try{localStorage.setItem(storageKey,snapshot());return true}
  catch{notice('Bộ nhớ đã đầy hoặc bị khóa. Hãy tải bản lưu.');return false}
 }
+const soundTools=desktopHUD
+ ?button('minus','Giảm âm lượng 5%')+button('audio','Cài đặt âm thanh','<span id="masterLevel"></span>','sound')+button('plus','Tăng âm lượng 5%')
+ :button('audio','Cài đặt âm thanh','','sound')+button('zoomOut','Thu nhỏ','','minus')+button('zoomIn','Phóng to','','plus')
 const toolbar='<div id="places" class="glass bar">'+button('fit','Toàn đảo','<span>Toàn đảo</span>')+button('village','Về làng','<span>Về làng</span>','home')+button('port','Thương cảng','<span>Thương cảng</span>','anchor')+'</div>'+
  '<div class="glass bar build">'+button('build','Chọn mẫu và đặt nhà','Xây nhà','plus')+'</div>'+
- '<div id="zoom" class="glass bar">'+button('archive','Dữ liệu đảo','','layers')+button('audio','Cài đặt âm thanh','','sound')+button('minus','Thu nhỏ')+button('plus','Phóng to')+'</div>'
+ '<div id="zoom" class="glass bar">'+button('archive','Dữ liệu đảo','','layers')+soundTools+'</div>'
 $('#tools').innerHTML=toolbar+
  '<aside id="library" class="card glass" hidden><div class="title"><h2>Chọn kiểu nhà</h2>'+button('hideLibrary','Đóng','','close')+'</div><div class="filters"></div><div class="models"></div></aside>'+
  '<div class="glass card" id="detail" hidden><div class="title"><small></small>'+button('close','Bỏ chọn')+'</div><h2>Đất đã sở hữu</h2><p></p><div class="row">'+button('rebuild','Dựng lại căn nhà đã dỡ','Dựng lại','home')+'</div></div>'+
  '<div class="glass" id="back" hidden>'+button('return','Quay lại','Về đảo','left')+'<strong></strong>'+button('interior','Xem nội thất','Nội thất','layers')+button('posts','Bài đăng','Wall','wall')+button('mail','Hộp thư','Mailbox','mail')+'</div>'+
  '<section id="work" class="glass" hidden><span></span><progress id="progress" value="0"></progress></section>'+
  '<dialog id="confirm"><h2></h2><p></p><div class="row">'+button('dismiss','Hủy','Hủy',null)+button('proceed','Xác nhận','Xác nhận','check')+'</div></dialog>'+blueprintUI()+journalUI()+archiveUI()+roomUI()
+if(desktopHUD){
+ document.body.classList.add('hudPC')
+ // Hàng đồng hồ chỉ tham gia bố cục khi được bật ở giai đoạn sau.
+ $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
+ $('#hudTime').prepend($('#time'))
+ const column=document.createElement('div')
+ column.id='hudTop'
+ column.append($('#mpBar'))
+ icons.magnifier='M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15.2 15.2 21 21'
+ column.insertAdjacentHTML('beforeend','<div id="mapZoom" class="glass" role="group" aria-label="Thu phóng bản đồ">'+
+  button('zoomOut','Thu nhỏ bản đồ','','minus')+'<div class="hudReading">'+icon('magnifier')+
+  '<output id="zoomLevel" aria-label="Tỷ lệ bản đồ"></output></div>'+button('zoomIn','Phóng to bản đồ','','plus')+'</div>')
+ document.body.append(column)
+ $('#zoom').setAttribute('role','group')
+ $('#zoom').setAttribute('aria-label','Âm lượng tổng')
+ syncCameraHUD()
+}
 let shelf='S'
 function openLibrary(){
  if(shared)return onlineHome.openCollection()
@@ -227,7 +247,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=2c9b7f94e036e44d'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=47813feedc2f9a40'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

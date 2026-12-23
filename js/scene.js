@@ -2,6 +2,16 @@
 const renderer=new VillageRenderer()
 let npcSystem=null
 const guide=$('#guide'),g=guide.getContext('2d')
+const desktopHUD=page==='index'&&matchMedia('(any-pointer: fine)').matches
+const maxCameraZoom=44
+function gameCursor(kind='default'){
+ if(!desktopHUD){
+  // Trang đảo mẫu không nạp CSS dành cho HUD máy tính.
+  view.style.cursor=({interact:'pointer',move:'crosshair',unavailable:'not-allowed',default:''})[kind]??kind
+  return
+ }
+ if(view.dataset.cursor!==kind)view.dataset.cursor=kind
+}
 const camera={pos:[-321,-21],scale:4}
 // Projected rectangle of the opaque terrain sprite, including the surrounding sea.
 const terrainRect={x:-700,y:-412.5,w:1400,h:775}
@@ -137,7 +147,7 @@ function minZoom(){
  return Math.max((w+2)/terrainRect.w,(h+2)/terrainRect.h)
 }
 function boundedCamera(pos,zoom){
- const scale=clamp(zoom,minZoom(),44)
+ const scale=clamp(zoom,minZoom(),maxCameraZoom)
  const {x,y,w,h}=terrainRect
  const dx=Math.max(0,(w-(mapViewport.w+2)/scale)/2)
  const dy=Math.max(0,(h-(mapViewport.h+2)/scale)/2)
@@ -150,11 +160,29 @@ function setCamera(pos,scale=camera.scale){
  Object.assign(camera,boundedCamera(pos,scale))
  invalidate()
 }
-function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt){
- const scale=clamp(camera.scale*f,minZoom(),44)
+function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt,duration=0){
+ const scale=clamp(camera.scale*f,minZoom(),maxCameraZoom)
+ if(duration){
+  // Giữ tâm nhìn. Khi bấm liên tiếp, tính nấc kế từ đích đang chạy.
+  const pos=camera.pos.slice()
+  slideCamera(()=>({pos,scale}),null,duration)
+  cameraSlide.manualZoom=true
+  return
+ }
  // Keep the projected point under the moving midpoint of a pinch.
  const anchor=project(worldAt(previousPt))
  setCamera(plus(anchor,[mapViewport.w/2-pt[0],mapViewport.h/2-pt[1]],1/scale),scale)
+}
+function syncCameraHUD(){
+ if(!desktopHUD)return
+ const percent=Math.round(camera.scale/cameraZoom.overview()*100)+'%'
+ const level=$('#zoomLevel')
+ if(level.textContent!==percent)level.textContent=percent
+ const goal=cameraSlide?.manualZoom?cameraSlide.to.scale:camera.scale
+ const out=$('#zoomOut'),inside=$('#zoomIn')
+ const low=goal<=minZoom()+1e-8,high=goal>=maxCameraZoom-1e-8
+ if(out.disabled!==low)out.disabled=low
+ if(inside.disabled!==high)inside.disabled=high
 }
 function slideCamera(destination,done,duration=740){
  const {pos,scale}=destination()
@@ -223,7 +251,7 @@ function homeView(e,fallback){
  let upper=$('header').getBoundingClientRect().bottom
  let lower=$('#places').getBoundingClientRect().top||h
  const overlaps=box=>box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth
- for(const bar of $$('#mpBar,#captainTools')){
+ for(const bar of $$('#hudTime,#hudTop,#mpBar,#captainTools')){
   const box=bar.getBoundingClientRect()
   if(overlaps(box))upper=Math.max(upper,box.bottom)
  }
@@ -264,6 +292,7 @@ function draw(){
  if(!rendered)return
  if(cameraSlide)stepCamera()
  Object.assign(camera,boundedCamera(camera.pos,camera.scale))
+ syncCameraHUD()
  renderer.draw(panels())
  buildingInteractions.layout()
  overlay(performance.now());drawn++
