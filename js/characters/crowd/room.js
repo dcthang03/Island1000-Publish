@@ -1,3 +1,4 @@
+import {ActionRegistry} from '../action-registry.js?v=beb660d856ddd0aa'
 import {CharacterAssetLoader} from '../car.js?v=52b375dccc0e9005'
 import {loadAtlas,FrameBank} from '../engine.js?v=f3cba957eb5e0c1c'
 import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
@@ -11,10 +12,11 @@ import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5
 import {ResidentSession} from '../resident-session.js?v=e920806f96612bca'
 import {CharacterSwitch,ownerPortrait} from './switch.js?v=f377dd0d6ba89dec'
 import {inspect as inspectCaptain} from '../preview.js?v=075030a76edc3ad3'
-import {Encounters} from './meet.js?v=6f6b29c16d78f10c'
-import {Link} from './link.js?v=6be83bc744dde311'
+import {Encounters} from './meet.js?v=cf03fc0fdd680016'
+import {Link} from './link.js?v=2751855b689dc94e'
 
 class RoomView{
+ actions=new ActionRegistry()
  navigation=new NavigationController()
  filter='all'
  roster=new Map()
@@ -77,7 +79,7 @@ class RoomView{
    return
   }
   if(islandData.client?.channel){
-   this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();invalidate()}}).start()
+   this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();mapMenu.refresh();invalidate()}}).start()
   }
   const owner=r.role==='owner'
   if(this.engine.car)this.switcher=new CharacterSwitch(this,this.engine.car,owner)
@@ -138,6 +140,7 @@ class RoomView{
  frame(f){
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
+  this.actions.update(f)
   this.switcher?.control(f)
   for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed,carId,version,scale] of f.people){
    let a=this.roster.get(id)
@@ -194,6 +197,7 @@ class RoomView{
   if(!f.active)this.camera.free()
   this.ready=true
   this.encounters.frame(f)
+  mapMenu.refresh()
   this.renderControls();invalidate()
  }
  renderControls(){
@@ -202,8 +206,10 @@ class RoomView{
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
   this.encounters.controls()
+  if(!this.player&&!this.guest)mapMenu.close(true)
  }
  empty(){
+  mapMenu.close(true)
   this.switcher?.reset()
   this.encounters.reset()
   this.release()
@@ -215,6 +221,17 @@ class RoomView{
   this.engine.resetViews()
   this.renderControls()
   invalidate()
+ }
+ portraitURL(a){
+  const model=this.engine.car?.getCharacter(a.assetId)
+  if(model&&model.metadata?.format!=='diary-atlas-v1'&&!model.metadata?.appearanceId)return
+  const asset=appearances.find(o=>o.id===a.appearanceId)
+  return asset&&assetUrl(asset.portrait)
+ }
+ showCaptain(a){inspectCaptain(a)}
+ openSwitch(){
+  if(!this.canCommand()||!this.switcher?.owner||!this.switcher.enabled||this.encounters.current)return
+  this.portrait.group.querySelector('#characterSwitch')?.click()
  }
  inspect(a){
   this.watch=this.watch===a?null:a
@@ -255,7 +272,8 @@ class RoomView{
  visitSite(site){
   if(!this.canCommand()||(site!=='port'&&!site?.parcel))return
   this.release()
-  if(site==='port')this.link.intent.push('point',{goal:this.navigation.door('port')})
+  if(site==='port'&&this.link.pointer)this.link.intent.push('door',{house:'port'})
+  else if(site==='port')this.link.intent.push('point',{goal:this.navigation.door('port')})
   else this.link.intent.push('door',{house:site.parcel.parcelId})
  }
 
@@ -320,7 +338,7 @@ class RoomView{
 export async function start(){
  const home=await loadAtlas(captain.atlas,AbortSignal.timeout(30000),true)
  const engine=new CrowdRenderer(home,[],foreground,actor=>{
-  if(engine.control.encounters.inspect(actor))return
+  if(engine.control.encounters.enabled&&engine.control.actor!==actor)return mapMenu.open(screen(actor.position),{kind:'character',actor})
   if(actor?.id==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
   else engine.control.inspect(actor)
  })

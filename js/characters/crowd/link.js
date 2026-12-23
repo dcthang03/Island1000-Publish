@@ -1,7 +1,7 @@
 import {desktop,outdoors} from './social-ui.js?v=a40164323c022ab4'
 import {Intent} from './intent.js?v=70042a5cc40fdd7a'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
-import {mpConfig} from './network.js?v=e920d51b589aa84a'
+import {mpConfig} from './network.js?v=c22cfaee681887ca'
 
 // UI messages never interpolate credentials, exception strings or server payloads.
 const faults={
@@ -88,7 +88,7 @@ export class Link{
   this.diag.state(this,description,this.online?'':this.problem||text)
  }
  disconnect(logout=false){
-  this.intent.clear();this.pointNow=this.social=false
+  this.intent.clear();this.pointNow=this.social=this.pointer=this.facing=false
   this.request?.abort()
   this.request=null
   clearTimeout(this.retry);this.retry=null
@@ -276,10 +276,12 @@ export class Link{
      this.down('Đang chờ khung nhân vật')
      this.expect(ws,'FRAME')
      this.social=f.social===true&&desktop()
+     this.pointer=this.social&&f.pointer===true
      this.outdoors=outdoors()
-     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{})})
+     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{})})
      return
     }
+    if(f.type==='faceResult')return
     if(f.type==='carResult'){
      if(f.seat===this.seat)this.view.switcher?.result(f)
      return
@@ -306,7 +308,7 @@ export class Link{
     if(this.last&&(f.seat!==this.seat||f.own!==this.own||f.epoch!==this.epoch||this.active&&!f.active)){
      this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
     }
-    if(f.full)this.pointNow=f.pointNow===true
+    if(f.full){this.pointNow=f.pointNow===true;this.facing=f.face===true}
     this.diag.frame(f,this.last)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
     this.online=true
@@ -348,6 +350,11 @@ export class Link{
   this.post(ws,{op:'sync'})
  }
  unfollow(){if(this.intent.flight)this.intent.flight.follow=false;if(this.intent.next)this.intent.next.follow=false}
+ face(goal){
+  if(!this.facing||!this.outdoors||!this.active||!this.view.canCommand()||
+   !goal.every(n=>Number.isFinite(n)&&Math.abs(n)<384))return
+  this.send('face',{goal})
+ }
  packet(op,extra,seq){
   return {op,epoch:this.epoch,map:this.map,id:this.own,seat:this.seat,seq,...extra}
  }

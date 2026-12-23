@@ -1,5 +1,4 @@
-import {anchor,button,disclosure,node,outdoors,portrait} from './social-ui.js?v=a40164323c022ab4'
-import {inspect as inspectCaptain} from '../preview.js?v=075030a76edc3ad3'
+import {button,disclosure,node,outdoors,portrait} from './social-ui.js?v=a40164323c022ab4'
 
 import {Conversation} from './conversation.js?v=e448c987869d0c49'
 import {SpeechClouds} from './speech.js?v=d5c8a53512fc54ae'
@@ -11,13 +10,9 @@ export class Encounters{
  constructor(view){
   this.view=view
   const {signal}=this.life
-  document.addEventListener('pointerdown',e=>{
-   if(this.menu&&!this.menu.contains(e.target))this.hideMenu()
-  },{capture:true,signal})
   document.addEventListener('keydown',e=>{
    if(e.key!=='Escape'||e.isComposing||$('dialog[open]'))return
-   if(this.menu){this.hideMenu();e.stopPropagation()}
-   else if(this.chat?.escape(e))e.stopPropagation()
+   if(this.chat?.escape(e))e.stopPropagation()
   },{capture:true,signal})
  }
  get link(){return this.view.link}
@@ -48,73 +43,30 @@ export class Encounters{
   if(this.trackNext&&this.current?.phase==='approach'&&this.view.actor.trip){
    this.view.camera.track();this.trackNext=false
   }
-  this.refresh()
  }
  // Tên nằm trên bản đồ, nên dùng cùng thứ tự bắt chuột với sprite.
  labelAt([x,y]){
-  if(!this.enabled)return
+  if(!outdoors())return
   for(const [actor,label] of this.view.engine.nameplates.labels){
    if(label.node.hidden||Math.abs(label.y-y)>26||label.y<y)continue
    if(Math.abs(label.x-x)<=label.node.offsetWidth/2+3)return actor
   }
  }
- inspect(actor){
-  if(!this.enabled||actor===this.view.actor)return false
-  if(this.chatting&&actor.id!=='NPC_001')return true
-  const contact=this.contacts.get(actor.id)
-  if(!contact&&actor.id==='NPC_001')return false
-  if(this.menu&&this.target===actor){this.hideMenu();return true}
-  this.hideMenu()
-  this.view.watch=this.target=actor
-  this.ticket=contact?.ticket
-  const panel=this.menu=node(document.body,'section','gh ghMenu')
-  panel.setAttribute('aria-label','Gặp cư dân')
-  const top=node(panel,'div','ghRow')
-  portrait(top,actor.appearanceId)
-  const info=node(top,'div','ghInfo')
-  this.title=node(info,'strong')
-  this.status=node(info,'small')
-  button(top,'×',()=>this.hideMenu(),'ghClose').setAttribute('aria-label','Đóng')
-  node(panel,'small','ghDisclosure',disclosure)
-  this.action=button(panel,'',()=>this.invite(),'ghPrimary')
-  if((actor.assetId??actor.appearanceId)==='npc_001')button(panel,'Thông tin Captain',()=>{this.hideMenu();inspectCaptain(actor)})
-  this.refresh();this.place();invalidate()
-  return true
+ get disclosure(){return disclosure}
+ get menu(){return mapMenu.panel}
+ hideMenu(){mapMenu.close(true)}
+ refresh(){mapMenu.refresh()}
+ place(){this.clouds.place()}
+ canInvite(a,ticket){
+  const contact=this.contacts.get(a.id)
+  if(!this.enabled||this.pending||this.view.switcher?.busy||this.view.roster.get(a.id)!==a||
+   !ticket||contact?.ticket!==ticket||contact.state!=='free'||a===this.view.actor)return false
+  return !this.current||this.current.phase==='approach'&&this.current.target===a.id&&dist(this.view.actor.position,a.position)<=12
  }
- hideMenu(){
-  if(!this.menu)return
-  if(this.view.watch===this.target)this.view.watch=null
-  this.menu.remove()
-  this.menu=this.target=this.action=this.status=this.title=null
-  invalidate()
- }
- refresh(){
-  if(!this.menu)return
-  const a=this.target,c=this.contacts.get(a.id)
-  if(!this.enabled||this.view.roster.get(a.id)!==a||c?.ticket!==this.ticket)return this.hideMenu()
-  const d=dist(this.view.actor.position,a.position)
-  const onWay=this.current?.phase==='approach'&&this.current.target===a.id
-  const busy=c?.state!=='free'||!!this.current&&!onWay
-  this.title.textContent=a.displayName
-  this.status.textContent=(c?(c.state==='chat'?'Đang trò chuyện':c.state==='busy'?'Đang bận':a.trip?'Đang di chuyển':'Đang rảnh'):'Chưa thể chào')+' · '+d.toFixed(1).replace('.',',')+' m'
-  this.action.disabled=busy||onWay&&d>12||!!this.pending
-  this.action.textContent=busy?'Chưa thể chào':d<=12?'👋 Xin chào':onWay?'Đang chạy lại gần…':'Chạy lại gần'
- }
- place(){
-  this.clouds.place()
-  if(!this.menu)return
-  const pos=anchor(this.view,this.target)
-  if(!pos)return this.hideMenu()
-  const el=this.menu,w=el.offsetWidth,h=el.offsetHeight
-  const left=pos.x+w+78<innerWidth?pos.x+55:pos.x-w-55
-  el.style.left=clamp(left,12,innerWidth-w-12)+'px'
-  el.style.top=clamp(pos.y-h*.42,80,innerHeight-h-80)+'px'
- }
- invite(){
-  if(!this.enabled||!this.target||this.pending||this.action.disabled)return
-  const target=this.target.id,ticket=this.ticket
-  const op=dist(this.view.actor.position,this.target.position)>12?'approach':'greet'
-  this.issue(op,{target,ticket})
+ invite(a,ticket){
+  if(!this.canInvite(a,ticket))return
+  const op=dist(this.view.actor.position,a.position)>12?'approach':'greet'
+  this.issue(op,{target:a.id,ticket})
  }
  issue(op,fields){
   if(!this.enabled||this.pending)return

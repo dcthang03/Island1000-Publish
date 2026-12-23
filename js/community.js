@@ -21,6 +21,7 @@ const community=(()=>{
   $('.wallHeading span').textContent=own?'Công khai':me()?.house_id?'Cộng đồng':'Công khai · Chỉ đọc'
  }
  function stats(profile){
+  if(wall)wall.publicName=profile?.display_name
   if(!profile){$('#totals').hidden=true;return}
   const who=profile.display_name+' · Cư dân #'+profile.number.padStart(4,'0')
   $('#owner').textContent=$('#owner').title=who
@@ -286,5 +287,10 @@ const community=(()=>{
   if(livesHere(wall.e))$('#owner').textContent=$('#owner').title=me().display_name+' · Cư dân #'+String(me().resident_number).padStart(4,'0')
   load(wall)
  }
- return {bind,show,profileChanged,publish,configure,reset,changed,wallet,openPost(e,id){focus={house:e.remote.id,post:id};select(e)}}
+ // Không mở Wall hoặc đọc thêm dữ liệu khi người chơi mở menu trên bản đồ.
+ function ownerName(e){
+  if(e.remote&&livesHere(e))return me().display_name
+  return wall?.e===e&&wall.epoch===epoch?wall.publicName:null
+ }
+ return {ownerName,bind,show,profileChanged,publish,configure,reset,changed,wallet,openPost(e,id){focus={house:e.remote.id,post:id};select(e)}}
 })()

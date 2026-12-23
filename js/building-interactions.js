@@ -45,7 +45,7 @@ const buildingInteractions=(()=>{
     if(!valid)return
     if(!e||group.hidden||draft||visiting||$('dialog[open]'))return
     close()
-    if(entries.includes(e)&&completed(e))action.execute(e)
+    run(e,action)
    }
   }
  }
@@ -123,5 +123,12 @@ const buildingInteractions=(()=>{
   lastX=u;lastY=v
   group.style.transform='translate3d('+u+'px,'+v+'px,0)'
  }
- return {get target(){return target},toggle,close,layout}
+ function run(e,action){
+  if(!actions.includes(action)||draft||visiting||$('dialog[open]'))return
+  if(entries.includes(e)&&completed(e))action.execute(e)
+ }
+ function describe(e){
+  return {address:'Nhà số '+e.parcel.parcelId.slice(1).padStart(3,'0'),owner:community.ownerName(e),actions}
+ }
+ return {get target(){return target},toggle,close,layout,describe,run}
 })()

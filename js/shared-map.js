@@ -64,6 +64,7 @@ async function syncHomes(rows,ids){
  }
  const movedIn=list.some(e=>!entries.includes(e))
  entries=list
+ mapMenu.refresh()
  if(movedIn)thoughts.change()
  state=contextFor(entries)
  onlineHome.recheck()

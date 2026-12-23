@@ -22,17 +22,54 @@ function mapControls(){
  document.addEventListener('visibilitychange',invalidateTap)
  document.addEventListener('toggle',invalidateTap,true)
  window.addEventListener('blur',invalidateTap)
+ // Chuột phải chỉ phát lệnh ở pointerup. contextmenu có thể đến trước hoặc sau tùy hệ điều hành.
+ const gameplay=()=>shared&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')
+ let right,dismiss=false,swallow=false
+ if(shared){
+  view.addEventListener('contextmenu',e=>{if(gameplay()&&e.pointerType!=='touch')e.preventDefault()})
+  window.addEventListener('pointerdown',e=>{
+   if(e.button!==0)return
+   swallow=false
+   if(!mapMenu.active||mapMenu.panel.contains(e.target))return
+   mapMenu.close()
+   if(e.target===view)dismiss=true
+   else{
+    swallow=true
+    e.preventDefault();e.stopImmediatePropagation()
+   }
+  },true)
+  window.addEventListener('click',e=>{
+   if(!swallow||!e.detail)return
+   swallow=false;e.preventDefault();e.stopImmediatePropagation()
+  },true)
+  window.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!e.isComposing&&mapMenu.close()){
+    e.stopImmediatePropagation();e.preventDefault()
+   }
+  },true)
+  const clearPointer=()=>{right=null;dismiss=false;swallow=false;mapMenu.close(true)}
+  window.addEventListener('blur',clearPointer)
+  document.addEventListener('visibilitychange',clearPointer)
+ }
  let start,drag=false,moving=false,offset,tapPlayer,tapSurface
  view.onpointerdown=e=>{
-  if(e.button!==0)return
+  if(e.pointerType==='mouse'&&e.button===2&&gameplay()){
+   e.preventDefault()
+   if(fingers.size||e.buttons&1)return
+   mapMenu.close(true)
+   right={id:e.pointerId,start:xy(e),revision,actor:activePlayer(),seat:npcSystem?.control?.link?.seat}
+   if(e.isTrusted)view.setPointerCapture(e.pointerId)
+   return
+  }
+  if(e.button!==0||right)return
   // A tap can retarget the actor during Find. Pan and zoom cancel via setCamera.
   if(!fingers.size){
    tapRevision=revision
    tapPlayer=activePlayer()
    tapSurface=surface()
   }
-  if(shared){harbour.hover(false);office.dismissInvite()}
-  if(fingers.size||!npcSystem?.control?.encounters?.chatting&&cameraSlide!==npcSystem?.control?.camera.flight)stopCameraSlide()
+  if(shared&&!dismiss){harbour.hover(false);office.dismissInvite()}
+  if(!dismiss&&(fingers.size||!npcSystem?.control?.encounters?.chatting&&cameraSlide!==npcSystem?.control?.camera.flight))stopCameraSlide()
   hoverHouse(null)
   if(e.isTrusted)view.setPointerCapture(e.pointerId)
   if(!fingers.size){
@@ -45,10 +82,11 @@ function mapControls(){
  }
  view.onpointermove=e=>{
   const now=xy(e)
+  if(right?.id===e.pointerId){if(dist(now,right.start)>4||e.buttons&1)right.drag=true;return}
   if(!fingers.has(e.pointerId)){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
    else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
-    const target=mapTarget(now)
+    const target=mapTarget(now,shared)
     npcSystem?.control?.highlight?.(target.actor)
     hoverHouse(target.house||null)
     if(shared)harbour.hover(target.kind==='harbour')
@@ -59,7 +97,7 @@ function mapControls(){
   }
   const prev=fingers.get(e.pointerId)
   if(dist(now,start)>4)drag=true
-  if(drag)releaseFollow()
+  if(drag){if(shared)mapMenu.close();releaseFollow()}
   if(drag&&shared)thoughts.moving()
   view.classList.toggle('drag',drag&&!moving)
   if(fingers.size===2){
@@ -75,18 +113,29 @@ function mapControls(){
  }
  view.onpointerleave=()=>{npcSystem?.control?.highlight?.(null);hoverHouse(null);if(shared)harbour.hover(false)}
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
+  if(right?.id===e.pointerId){
+   const r=right
+   right=null
+   if(e.type==='pointerup'&&e.button===2&&!e.buttons&&!r.drag&&dist(xy(e),r.start)<=4&&gameplay()&&
+     r.actor===activePlayer()&&r.seat===npcSystem?.control?.link?.seat&&revision===r.revision&&
+     (!e.isTrusted||document.elementFromPoint(...xy(e))===view))mapMenu.context(xy(e))
+   return
+  }
   if(!fingers.delete(e.pointerId))return
   if(!fingers.size)view.classList.remove('drag')
+  if(dismiss){dismiss=false;return}
   // Discard a gesture spanning a change of owner, editor, dialog or sheet.
-  if(tapRevision===revision&&!drag&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
+  if(tapRevision===revision&&!drag&&e.button===0&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
    if(!$('#library').hidden)$('#library').hidden=true
    else if(draft)pin(worldAt(xy(e)))
-   else if(!visiting&&!$('dialog[open]'))hit(xy(e))
+   else if(!visiting&&!$('dialog[open]'))hit(xy(e),e.pointerType==='mouse')
   }
  }
  view.addEventListener('wheel',e=>{
   e.preventDefault()
   if(fingers.size)drag=true
+  if(right)right.drag=true
+  if(shared)mapMenu.close()
   hoverHouse(null)
   if(shared)harbour.hover(false)
   releaseFollow()

@@ -126,25 +126,34 @@ function leave(){
  return showDetail(e,false).catch(fail)
 }
 // Hover and tap use the same front-to-back priority. Only ground can issue a route.
-function mapTarget(pt){
+function mapTarget(pt,mouse=false){
  const label=npcSystem?.control?.encounters?.labelAt(pt)
  if(label)return {kind:'character',actor:label}
  const actor=npcSystem?.actorAt(pt)
  const control=npcSystem?.control
  // Let the owner's boots reveal the ground, while keeping opaque torso hits.
- if(actor&&!(control?.player&&actor===control.actor&&control.groundZone(pt)==='turn'))
+ if(actor&&(mouse||!(control?.player&&actor===control.actor&&control.groundZone(pt)==='turn')))
   return {kind:'character',actor}
  const house=pickHouse(pt)
  if(house)return {kind:'house',house}
- if(shared&&harbour.contains(pt))return {kind:'harbour'}
+ if(shared){
+  const site=mapMenu.publicTarget(pt)
+  if(site)return site
+ }
  return {kind:'ground'}
 }
-function hit(pt){
- const target=mapTarget(pt)
+function hit(pt,mouse=false){
+ const desktop=shared&&mouse
+ const target=mapTarget(pt,desktop)
  if(target.kind!=='character'&&npcSystem?.control?.encounters?.guard())return
  if(target.kind!=='ground')npcSystem?.control?.cancelPreview()
  if(target.kind==='character'){
   buildingInteractions.close()
+  if(desktop){
+   const v=npcSystem.control
+   if(v?.ready&&v.actor!==target.actor)v.inspect(target.actor)
+   return
+  }
   return npcSystem.inspect(target.actor)
  }
  if(target.kind==='house'){
@@ -152,10 +161,12 @@ function hit(pt){
   islandAudio.effect(completed(e)?'house-click':'land-click')
   if(completed(e)){
    if(selected)select(null)
+   if(desktop)return npcSystem?.control?.visitSite(e)
    return buildingInteractions.toggle(e)
   }
   return select(e===selected?null:e)
  }
+ if(desktop&&mapMenu.visitPublic(target,npcSystem?.control))return
  if(target.kind==='harbour')return harbour.arrive()
  if(buildingInteractions.close())return
  // The first tap outside an open sheet dismisses it, even while it slides away.
@@ -216,7 +227,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=83d9886039b7c86c'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=c86a1ca8548f3dc2'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

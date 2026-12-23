@@ -20,8 +20,6 @@
 .gh strong{font-weight:650}
 .gh .ghClose{min-width:32px;min-height:32px;font-size:21px;padding:0}
 .ghPortrait{width:3.15em;height:3.15em;object-fit:cover;border-radius:50%;background:#cfe9e2;border:2px solid white;box-shadow:0 1px 4px #123c3b25}
-.ghMenu{width:clamp(264px,15.6vw,338px)}
-.ghDisclosure{border-top:1px solid #153d4321;padding-top:.7em}
 .ghInvite{top:82px;left:50%;transform:translateX(-50%);width:clamp(370px,22vw,520px);animation:ghAppear .2s ease-out}
 .ghInvite>.ghRow:last-child button{flex:1}
 @keyframes ghAppear{from{opacity:0;translate:0 -8px}}
