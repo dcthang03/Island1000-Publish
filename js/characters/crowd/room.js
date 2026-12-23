@@ -11,7 +11,7 @@ import {ResidentSession} from '../resident-session.js?v=fea5b364f3234b22'
 import {preferenceStore} from '../owner/preferences.js?v=e353460ef62297e5'
 import {inspect as inspectCaptain} from '../preview.js?v=ce18a763c87001aa'
 import {Encounters} from './meet.js?v=b2ba7b25679ba300'
-import {Link} from './link.js?v=f78511154c748570'
+import {Link} from './link.js?v=a6c78b98b11d2756'
 
 class RoomView{
  navigation=new NavigationController()
@@ -159,7 +159,7 @@ class RoomView{
  frame(f){
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
-  for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k] of f.people){
+  for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed] of f.people){
    let a=this.roster.get(id)
    if(!a||first){
     a=new CharacterEntity({id,displayName:name,type:model==='NPC_001'?'npc':'resident',height:1.75,position:[x,y],direction:dir},new IdleController(),this.engine.banks.get(model).atlas)
@@ -177,6 +177,12 @@ class RoomView{
     a.renderPosition=a.position
    }
    a.position=position;a.direction=dir;a.state=clip;a.phase=phase
+   // Chỉ nội suy hình ảnh. Tọa độ và pha bắt đầu luôn lấy từ máy chủ.
+   a.playbackFps=Number.isFinite(fps)&&fps>=a.atlas.fps*.25&&fps<=a.atlas.fps*3?fps:0
+   if(Number.isFinite(walkSpeed)&&Number.isFinite(runSpeed)&&walkSpeed>0&&runSpeed>0&&
+      (a.motion.walkSpeed!==walkSpeed||a.motion.runSpeed!==runSpeed)){
+    a.motion={...a.motion,walkSpeed,runSpeed}
+   }
    a.wait=wait;a.command=command;a.rev=rev;a.lastEvent={kind:event}
    if(status==='idle')a.trip=null
    else{
@@ -280,6 +286,11 @@ class RoomView{
    this.portrait.sync(this.actor)
   }
   if(this.approach&&buildingInteractions.target!==this.approach.site&&this.approach.site!=='port')this.approach=null
+  for(const a of this.world.people)if(a.playbackFps){
+   const frame=a.frame
+   a.phase=(a.phase+dt*a.playbackFps)%a.atlas.clips[a.state]
+   if(a.frame!==frame)invalidate()
+  }
   for(const a of this.world.people)if(a.samples){
    const step=(performance.now()-a.start)*.03,i=Math.floor(step)
    if(i>=a.samples.length-1){a.samples=null;a.renderPosition=a.position}

@@ -306,6 +306,10 @@ export class Link{
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
     this.online=true
     this.view.frame(f)
+    if(Number.isSafeInteger(f.configVersion)&&f.configVersion>=0&&(f.full||this.configVersion!==f.configVersion)){
+     this.configVersion=f.configVersion
+     this.post(ws,{op:'configAck',epoch:f.epoch,version:f.configVersion})
+    }
     if(f.full){
      clearTimeout(this.deadline)
      this.diag.duration('authMs',this.authStart)
