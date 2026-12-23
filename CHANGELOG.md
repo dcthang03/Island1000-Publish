@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## ICC-NPC-03 · Chính sách ghi nhớ của chủ đảo · 24/12/2026
+
+Hồ sơ NPC và Talk hiển thị thông báo chung về ghi nhớ. Bỏ nút, biểu mẫu quản lý và yêu cầu đồng ý của cư dân. NPC tự chọn lọc thông tin theo cấu hình ICC. Resident Memory Management chuyển sang giai đoạn sau.
+
 ## ICC-NPC-03 · 24/12/2026
 
 Thêm quản lý ký ức riêng ở hồ sơ NPC và cửa sổ Talk. Cư dân có thể đồng ý, tắt ghi nhớ, đổi tên gọi, xưng hô, xem và xóa ký ức. RPC xác thực thành viên, không lưu dữ liệu riêng vào trình duyệt.
