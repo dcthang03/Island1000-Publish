@@ -8,7 +8,7 @@ let visualScale=CHARACTER_VISUAL_SCALE
 let pending,dialog,toolbar
 
 export function inspect(actor){
- if(actor?.appearanceId&&actor.appearanceId!==captain.id)return
+ if(!actor?.npcId&&actor?.appearanceId&&actor.appearanceId!==captain.id)return
  if(!dialog){
   dialog=document.createElement('dialog')
   dialog.id='captainCard'
@@ -16,16 +16,25 @@ export function inspect(actor){
   dialog.innerHTML=`
    <form method="dialog"><button aria-label="Đóng">${icon('close')}</button></form>
    <small>${icon('anchor')} DIARY ISLAND</small>
-   <h2 id="captainName">${captain.name}</h2>
-   <dl><dt>Age</dt><dd>${captain.age}</dd>
-    <dt>Nationality</dt><dd>${captain.nationality}</dd>
-    <dt>Hometown</dt><dd>${captain.hometown}</dd>
-    <dt>Occupation</dt><dd>${captain.occupation}</dd>
-    <dt>Resident ID</dt><dd>${captain.id}</dd>
-   </dl>
-   <blockquote>“${captain.greeting}”</blockquote>`
+   <h2 id="captainName"></h2><dl></dl><blockquote></blockquote>`
   document.body.append(dialog)
  }
+ const npc=actor?.npcId,profile=npc?actor.npcProfile??{}:captain
+ dialog.querySelector('h2').textContent=npc?actor.displayName:captain.name
+ const list=dialog.querySelector('dl')
+ list.replaceChildren()
+ for(const [label,value] of [['Họ tên',profile.fullName],['Tuổi',profile.age],['Giới tính',profile.gender],
+    ['Quốc tịch',profile.nationality],['Quê quán',profile.hometown],['Nghề nghiệp',npc?actor.occupation:captain.occupation],
+    ['Ngôn ngữ',profile.languages],['Sở thích',profile.interests],['Tiểu sử',profile.biography],['NPC ID',npc||captain.id]]){
+  if(value==null||value==='')continue
+  const dt=document.createElement('dt'),dd=document.createElement('dd')
+  dt.textContent=label;dd.textContent=String(value)
+  list.append(dt,dd)
+ }
+ dialog.style.overflowWrap='anywhere'
+ const quote=dialog.querySelector('blockquote')
+ quote.hidden=!profile.greeting
+ quote.textContent=profile.greeting?'“'+profile.greeting+'”':''
  if(!dialog.open)dialog.showModal()
 }
 

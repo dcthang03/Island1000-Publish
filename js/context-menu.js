@@ -157,9 +157,23 @@ const mapMenu=(()=>{
  }
  function character(v,a,pt,details){
   if(!details&&v?.player===a)return self(v,a,pt)
-  const isCaptain=(a.assetId??a.appearanceId)?.toLowerCase()==='npc_001'
+  const isCaptain=!a.npcId&&a.id==='NPC_001'&&!a.instanceId
   const status=heading(a.displayName||'Cư dân','','person',a)
   const social=v.encounters
+  if(a.npcId){
+   const model=v.engine.car?.getCharacter(a.assetId)
+   status.textContent=a.occupation||'NPC'
+   action('Thông tin nhân vật','info',()=>v.showCaptain(a))
+   message('Ngoại hình · '+(model?.characterName??a.assetId))
+   const info=message('')
+   const version=a.npcVersion,asset=a.assetId
+   current.update=()=>{
+    if(a.npcVersion!==version||a.assetId!==asset||!v.roster.has(a.id))return close()
+    if(info)info.textContent=a.action?'Đang thực hiện động tác':a.trip?(a.trip.run?'Đang chạy':'Đang đi bộ'):'Đang đứng nghỉ'
+   }
+   current.update()
+   return
+  }
   if(details){
    status.textContent='Nhân vật của bạn'
    const model=v.engine.car?.getCharacter(a.assetId)

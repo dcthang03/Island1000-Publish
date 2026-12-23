@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## [ICC-NPC · 23/12/2026](docs/ICC-NPC.md)
+
+Nhận hồ sơ và mẫu NPC từ máy chủ, hiển thị avatar và thông tin nhân vật trên menu. Giữ nguyên bộ tải CAR, HUD-01B và cách điều khiển cư dân.
+
 ## [CF-04J · Kiến trúc nhân vật hợp nhất](docs/CF-04J.md)
 
 Dùng chung bộ tải CAR cho các cá thể, giữ tên riêng và đọc phần mở rộng của khung Multiplayer.

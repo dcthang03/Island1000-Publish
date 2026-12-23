@@ -151,6 +151,12 @@ class RoomView{
    if(!a.bank||model!==a.appearanceId)this.model(a,model)
    // Giao thức cũ chỉ có mã phòng. ID cá thể mới do máy chủ cấp và không phải ID tài khoản.
    const instance=f.instances?.[id]
+   // Nhận dạng cá thể theo máy chủ, cho phép nhiều NPC dùng cùng một mẫu CAR.
+   a.npcId=instance?.npcId??null
+   a.npcMode=instance?.controlMode??null
+   a.occupation=instance?.occupation??''
+   a.npcVersion=instance?.version
+   if(f.npcProfiles||first)a.npcProfile=f.npcProfiles?.[id]
    a.instanceId=instance?.instanceId??id
    a.controllerMode=instance?.controller??(id===f.own&&f.active?'Human':'None')
    a.assetId=instance?.characterId??carId??model
@@ -355,7 +361,7 @@ export async function start(){
  const home=await loadAtlas(captain.atlas,AbortSignal.timeout(30000),true)
  const engine=new CrowdRenderer(home,[],foreground,actor=>{
   if(engine.control.encounters.enabled&&engine.control.actor!==actor)return mapMenu.open(screen(actor.position),{kind:'character',actor})
-  if(actor?.id==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
+  if(actor?.npcId||actor?.id==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
   else engine.control.inspect(actor)
  })
  const view=engine.control=new RoomView(engine,home)
