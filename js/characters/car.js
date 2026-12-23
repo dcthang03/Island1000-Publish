@@ -12,7 +12,7 @@ async function bytes(client,island,path,checksum,signal){
  const {data:{session}}=await client.auth.getSession()
  if(!session)throw Error('Cần đăng nhập')
  const response=await fetch(endpoint+'?'+new URLSearchParams({island,path}),{
-  signal,headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'
+  signal:AbortSignal.any([signal,AbortSignal.timeout(45000)]),headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'
  })
  if(!response.ok)throw Error('Không tải được gói CAR')
  const raw=await response.arrayBuffer()
@@ -69,6 +69,8 @@ export class CharacterAssetLoader{
   this.aliases=new Map()
   this.cache=new Map()
   this.actors=new Map()
+  this.pictures=new Map()
+  this.life=new AbortController()
   this.retry=new Map()
   this.refresh=()=>this.refreshCharacterAssets().catch(()=>{})
   this.wake=()=>{if(!document.hidden)this.refresh()}
@@ -118,6 +120,41 @@ export class CharacterAssetLoader{
    }while(this.again&&!this.closed)
   })().finally(()=>{this.refreshing=null})
   return this.refreshing
+ }
+ choices(){
+  return this.getCharacters().filter(c=>c.status==='published'&&c.visibility==='members'&&
+   (c.metadata?.ownerSelectable??true)===true&&c.avatarUrl&&c.avatarChecksum&&
+   ['idle','walk','run'].every(key=>this.find(c.characterId,key)?.pages?.length))
+ }
+ async avatar(c){
+  const key=c.avatarChecksum
+  if(!this.pictures.has(key)){
+   const signal=this.life.signal
+   const task=bytes(this.client,this.island,c.avatarUrl,key,signal).then(async raw=>{
+    const url=URL.createObjectURL(new Blob([raw],{type:'image/webp'}))
+    try{
+     const image=new Image()
+     image.src=url
+     await image.decode()
+     signal.throwIfAborted()
+     return url
+    }catch(e){URL.revokeObjectURL(url);throw e}
+   }).catch(e=>{this.pictures.delete(key);throw e})
+   this.pictures.set(key,task)
+  }
+  return this.pictures.get(key)
+ }
+ // Giữ cả ba gói đến khi tháo nhân vật. Không chấp nhận Idle thay cho gói bị lỗi.
+ async prepare(c){
+  const id=c.characterId,keys=['idle','walk','run']
+  const results=await Promise.allSettled(keys.map(key=>this.loadAnimation(id,key)))
+  const release=()=>results.forEach(r=>r.value?.release())
+  if(this.closed||this.getCharacter(id)?.assetVersion!==c.assetVersion||
+     results.some((r,i)=>r.value?.clip.animationKey!==keys[i]||r.value.clip.characterId!==id)){
+   release()
+   throw Error('Không đủ động tác hợp lệ')
+  }
+  return {id,version:c.assetVersion,release,clips:new Map(keys.map((key,i)=>[key,results[i].value]))}
  }
  getCharacters(){return [...this.catalog.values()]}
  getCharacter(id){return this.catalog.get(id)??this.catalog.get(this.aliases.get(id))}
@@ -174,8 +211,13 @@ export class CharacterAssetLoader{
  }
  // Với nhân vật mạng, pha và trạng thái luôn do mô phỏng hiện có quyết định.
  frame(actor){
-  const id=actor.appearanceId
+  const id=actor.characterId??actor.appearanceId
   const requested=actor.state.toLowerCase()
+  if(actor.carPack){
+   const handle=actor.carPack.clips.get(requested)??actor.carPack.clips.get('idle')
+   const t=actor.phase/actor.atlas.clips[actor.state]*handle.clip.duration
+   return handle.frames[frameIndex(handle.clip,t,actor.direction)]
+  }
   const clip=this.find(id,requested)??this.find(id,'idle')
   if(!clip){this.drop(actor);return}
   const key=clip.animationKey
@@ -222,6 +264,10 @@ export class CharacterAssetLoader{
   for(const actor of this.actors.keys())if(!actors.has(actor))this.drop(actor)
  }
  clear(){
+  this.life.abort()
+  this.life=new AbortController()
+  for(const p of this.pictures.values())p.then(url=>URL.revokeObjectURL(url),()=>{})
+  this.pictures.clear()
   this.catalog.clear()
   this.aliases.clear()
   this.retry.clear()

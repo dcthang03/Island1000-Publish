@@ -1,4 +1,4 @@
-import { CharacterEngine, loadAtlas } from './engine.js?v=072394bd5773ae48'
+import { CharacterEngine, loadAtlas } from './engine.js?v=992dc11dc7d64efc'
 import { CHARACTER_VISUAL_SCALE } from './character.js?v=013605594ba1a8c5'
 import { captain, makeCaptain, foreground, spawn } from './captain.js?v=54806c9308f7bb0a'
 
@@ -102,7 +102,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js?v=a58fb70880d7bf89')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=3f34f078947b2f64')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

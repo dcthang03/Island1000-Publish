@@ -1,4 +1,4 @@
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=072394bd5773ae48'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=992dc11dc7d64efc'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{
@@ -86,20 +86,23 @@ export class CrowdRenderer extends CharacterEngine{
     layer=this.layers[n++]??=new PIXI.Container()
     group.addChildAt(layer,depth)
    }
-   const paint=({art,x,y,w,h})=>{
+   const paint=({art,x,y,w,h},alpha=1)=>{
     if(layer){
      const t=art.texture||tex(art)
      const node=layer.children[j++]||layer.addChild(new PIXI.Sprite(t))
-     node.visible=true;node.texture=t;node.position.set(x,y);node.width=w;node.height=h
+     node.alpha=alpha;node.visible=true;node.texture=t;node.position.set(x,y);node.width=w;node.height=h
      node.tint=hours[time][1];renderer.activeTextures.add(t.source)
     }else{
      const src=art.source
+     const before=renderer.ctx.globalAlpha
+     renderer.ctx.globalAlpha=before*alpha
      renderer.ctx.drawImage(src,...(art.crop||[0,0,src.width,src.height]),x,y,w,h)
+     renderer.ctx.globalAlpha=before
      renderer.activeTextures.add(src)
     }
    }
    for(const b of bodies){
-    paint(b.shadow);paint(b)
+    paint(b.shadow,b.actor.carAlpha);paint(b,b.actor.carAlpha)
     for(const o of b.masks)paint(o.packet??=cutout(o.outline))
    }
    if(layer)for(;j<layer.children.length;j++)layer.children[j].visible=false

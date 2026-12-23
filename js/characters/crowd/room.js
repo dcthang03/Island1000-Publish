@@ -1,18 +1,18 @@
-import {CharacterAssetLoader} from '../car.js'
-import {loadAtlas,FrameBank} from '../engine.js?v=072394bd5773ae48'
+import {CharacterAssetLoader} from '../car.js?v=c4f94eb9d491bf3c'
+import {loadAtlas,FrameBank} from '../engine.js?v=992dc11dc7d64efc'
 import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
 import {NavigationController} from '../owner/navigation.js?v=a3a85b3e990ad482'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
-import {createPortrait,appearances} from '../owner/portrait.js?v=0d44c18458d4d55c'
-import {paintRoutes,trail} from '../owner/route-preview.js?v=5d5a8816e999e094'
-import {CrowdRenderer} from './renderer.js?v=ee412267a1b26885'
+import {createPortrait,appearances} from '../owner/portrait.js?v=1db774875349e898'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=bdeab4053d6632be'
+import {CrowdRenderer} from './renderer.js?v=0a186c4c83fad72e'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {ResidentSession} from '../resident-session.js?v=fea5b364f3234b22'
-import {preferenceStore} from '../owner/preferences.js?v=e353460ef62297e5'
-import {inspect as inspectCaptain} from '../preview.js?v=ce18a763c87001aa'
-import {Encounters} from './meet.js?v=b2ba7b25679ba300'
-import {Link} from './link.js?v=a6c78b98b11d2756'
+import {ResidentSession} from '../resident-session.js?v=41c90e7a7d0909ec'
+import {CharacterSwitch,ownerPortrait} from './switch.js?v=60106ce151615584'
+import {inspect as inspectCaptain} from '../preview.js?v=86099dff90476e0c'
+import {Encounters} from './meet.js?v=54c21ca6adc8e484'
+import {Link} from './link.js?v=6be83bc744dde311'
 
 class RoomView{
  navigation=new NavigationController()
@@ -42,18 +42,18 @@ class RoomView{
  hasControl(){return !!this.player}
  loginTime(start){this.diag.duration('loginMs',start)}
  reset(){
+  this.switcher?.reset()
+  this.switcher=null
   this.engine.car?.dispose()
   this.engine.car=null
   this.link?.dispose()
   this.link=null
   this.empty()
   this.resident?.destroy()
-  this.store?.close()
   this.portrait?.destroy()
-  this.portrait=this.resident=this.store=this.key=this.choice=null
+  this.portrait=this.resident=this.key=null
   this.guest=false
   this.focusOnJoin=false
-  this.saving=false
   this.diag.reset()
   Object.assign(this.diag.values,{auth:'Chưa đăng nhập',error:'Không có',attempts:0,gaps:0,mapMs:null,reconnectMs:null})
   this.diag.values.grid=null
@@ -77,48 +77,21 @@ class RoomView{
    return
   }
   if(islandData.client?.channel){
-   this.engine.car=new CharacterAssetLoader(islandData.client,{changed:()=>invalidate()}).start()
+   this.engine.car=new CharacterAssetLoader(islandData.client,{changed:()=>{this.switcher?.refresh();invalidate()}}).start()
   }
   const owner=r.role==='owner'
+  if(this.engine.car)this.switcher=new CharacterSwitch(this,this.engine.car,owner)
   this.diag.joining()
   if(!owner){
    this.resident=new ResidentSession(this,r)
    return
   }
-  const store=this.store=preferenceStore(islandData.client,r.membership_id,r.user_id)
-  this.portrait=createPortrait(()=>this.focus(),opt=>{
-   if(this.store!==store||!this.canCommand()||this.saving)return
-   this.choice=opt.id
-   this.portrait.sync({appearanceId:opt.id})
-   notice('Chọn Đặt làm mặc định để áp dụng nhân vật trên đảo.')
-  },()=>this.saveDefault(store))
-  this.portrait.group.hidden=true
-  store.read().then(id=>{
-   if(this.store===store)this.portrait.preference('ready',id)
-  },()=>{if(this.store===store)this.portrait.preference('offline')})
+  this.portrait=ownerPortrait(this)
   this.join(r)
- }
- async saveDefault(store){
-  if(this.store!==store||!this.canCommand()||this.saving)return
-  const selectedId=this.choice||this.actor.appearanceId
-  this.saving=true
-  this.portrait.preference('saving')
-  try{
-   const id=await trackWrite(()=>store.save(selectedId))
-   if(this.store!==store)return
-   this.choice=null
-   this.portrait.preference('ready',id)
-   this.portrait.close()
-   this.link.reverify()
-  }catch{
-   if(this.store===store){
-    this.portrait.preference('uncertain')
-   }
-  }finally{if(this.store===store)this.saving=false}
  }
  enableResident(actor){
   if(!this.resident?.live()||actor.appearanceId!==this.resident.appearance||actor.appearanceId==='NPC_001')throw Error('character')
-  this.portrait=createPortrait(()=>this.focus(),opt=>this.resident?.change(opt),null,actor.appearanceId)
+  this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
   this.portrait.group.hidden=true
  }
  connectResident(){
@@ -165,14 +138,16 @@ class RoomView{
  frame(f){
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
-  for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed] of f.people){
+  this.switcher?.control(f)
+  for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed,carId,version,scale] of f.people){
    let a=this.roster.get(id)
    if(!a||first){
     a=new CharacterEntity({id,displayName:name,type:model==='NPC_001'?'npc':'resident',height:1.75,position:[x,y],direction:dir},new IdleController(),this.engine.banks.get(model).atlas)
     a.rank=rank
    }
    if(!a.bank||model!==a.appearanceId)this.model(a,model)
-   a.displayName=name
+   if(this.switcher)this.switcher.sync(a,carId,version,name,scale,id===f.own)
+   else a.displayName=name
    const position=[x,y]
    // Animate each authoritative physics substep. Never extrapolate or cut across bends.
    const samples=f.tracks[id]
@@ -184,7 +159,7 @@ class RoomView{
    }
    a.position=position;a.direction=dir;a.state=clip;a.phase=phase
    // Chỉ nội suy hình ảnh. Tọa độ và pha bắt đầu luôn lấy từ máy chủ.
-   a.playbackFps=Number.isFinite(fps)&&fps>=a.atlas.fps*.25&&fps<=a.atlas.fps*3?fps:0
+   a.playbackFps=Number.isFinite(fps)&&fps>0&&fps<=(carId?360:a.atlas.fps*3)?fps:0
    if(Number.isFinite(walkSpeed)&&Number.isFinite(runSpeed)&&walkSpeed>0&&runSpeed>0&&
       (a.motion.walkSpeed!==walkSpeed||a.motion.runSpeed!==runSpeed)){
     a.motion={...a.motion,walkSpeed,runSpeed}
@@ -198,6 +173,7 @@ class RoomView{
    }
    a.pathKey=k;people.push(a);next.set(id,a)
   }
+  this.switcher?.retain(next)
   this.roster=next
   if(!next.has(this.watch?.id))this.watch=null
   if(!next.has(this.hover?.id))this.hover=null
@@ -209,7 +185,7 @@ class RoomView{
    if(this.focusOnJoin&&f.active&&!draft&&!visiting&&!$('dialog[open]'))this.camera.focus()
    this.focusOnJoin=false
   }
-  if(!this.choice)this.portrait.sync(this.actor)
+  this.portrait.sync(this.actor)
   if(!f.active)this.camera.free()
   this.ready=true
   this.encounters.frame(f)
@@ -223,6 +199,7 @@ class RoomView{
   this.encounters.controls()
  }
  empty(){
+  this.switcher?.reset()
   this.encounters.reset()
   this.release()
   this.ready=false
@@ -244,7 +221,7 @@ class RoomView{
   buildingInteractions.close();if(selected)select(null)
   hoverHouse(null);this.camera.focus()
  }
- canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
+ canCommand(){return !this.switcher?.busy&&!!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  groundZone(pt){return this.actor?zone(dist(worldAt(pt),this.actor.position)):''}
  cursor(pt){return this.canCommand()?this.groundZone(pt)==='turn'?'alias':'crosshair':''}
  release(){
@@ -288,15 +265,11 @@ class RoomView{
   if(this.navigation.stale()){this.link.restart(false,'STALE');return}
   this.encounters.scene()
   if(draft||visiting)this.camera.free()
-  if(this.choice&&this.portrait.group.querySelector('#characterChoices').hidden&&!this.saving){
-   this.choice=null
-   this.portrait.sync(this.actor)
-  }
   if(this.approach&&buildingInteractions.target!==this.approach.site&&this.approach.site!=='port')this.approach=null
   for(const a of this.world.people)if(a.playbackFps){
    const frame=a.frame
    a.phase=(a.phase+dt*a.playbackFps)%a.atlas.clips[a.state]
-   if(a.frame!==frame)invalidate()
+   if(a.carPack||a.frame!==frame)invalidate()
   }
   for(const a of this.world.people)if(a.samples){
    const step=(performance.now()-a.start)*.03,i=Math.floor(step)
@@ -343,7 +316,7 @@ export async function start(){
  const home=await loadAtlas(captain.atlas,AbortSignal.timeout(30000),true)
  const engine=new CrowdRenderer(home,[],foreground,actor=>{
   if(engine.control.encounters.inspect(actor))return
-  if(actor?.appearanceId==='NPC_001')inspectCaptain(actor)
+  if(actor?.appearanceId==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
   else engine.control.inspect(actor)
  })
  const view=engine.control=new RoomView(engine,home)

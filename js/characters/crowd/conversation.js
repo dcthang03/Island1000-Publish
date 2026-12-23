@@ -1,4 +1,4 @@
-import {node,button,portrait} from './social-ui.js?v=045282ab7e3ad358'
+import {node,button,portrait} from './social-ui.js?v=a40164323c022ab4'
 
 const glyphs=new Intl.Segmenter('vi',{granularity:'grapheme'})
 const count=value=>Array.from(glyphs.segment(value)).length

@@ -14,9 +14,11 @@ export class CharacterNameplates{
  // cycle, excluding transparent padding. The current stride phase never enters
  // the projection, so a moving head cannot make the text bounce.
  anchor(actor){
-  const count=actor.atlas.clips[actor.state]
-  const first=actor.offsets[actor.state]+actor.direction*count
-  const key=actor.appearanceId+':'+first,frames=actor.bank?.frames||this.frames
+  const handle=actor.carPack?.clips.get(actor.state.toLowerCase())
+  const count=handle?.clip.frameCount??actor.atlas.clips[actor.state]
+  const first=(handle?0:actor.offsets[actor.state])+actor.direction*count
+  const key=(handle?.clip.checksum??actor.appearanceId)+':'+first
+  const frames=handle?.frames??actor.bank?.frames??this.frames
   if(this.anchors.has(key))return this.anchors.get(key)
   let high=frames[first]
   for(let i=1;i<count;i++){
@@ -73,6 +75,8 @@ export class CharacterNameplates{
   }
   const {node}=label
   label.shown=true
+  node.style.opacity=String(a.carAlpha??1)
+  node.dataset.characterId=a.characterId??a.id
   if(node.hidden)node.hidden=false
   if(node.textContent!==a.displayName)node.textContent=a.displayName
   if(label.color!==a.nameplateColor){

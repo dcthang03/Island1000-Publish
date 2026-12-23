@@ -1,8 +1,8 @@
-import {anchor,button,disclosure,node,outdoors,portrait} from './social-ui.js?v=045282ab7e3ad358'
-import {inspect as inspectCaptain} from '../preview.js?v=ce18a763c87001aa'
+import {anchor,button,disclosure,node,outdoors,portrait} from './social-ui.js?v=a40164323c022ab4'
+import {inspect as inspectCaptain} from '../preview.js?v=86099dff90476e0c'
 
-import {Conversation} from './conversation.js?v=606bafee3abae834'
-import {SpeechClouds} from './speech.js?v=a954e3328893e42c'
+import {Conversation} from './conversation.js?v=e448c987869d0c49'
+import {SpeechClouds} from './speech.js?v=d5c8a53512fc54ae'
 
 export class Encounters{
  clouds=new SpeechClouds(this)

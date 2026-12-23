@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {CharacterSwitch} from '../../js/characters/crowd/switch.js'
 import assert from 'node:assert/strict'
 import {CharacterAssetLoader} from '../../js/characters/car.js'
 
@@ -38,4 +39,58 @@ test('CAR · giữ chu kỳ, nạp lười, dùng chung, giải phóng',async()=
  idle.release();other.release();car.dispose()
  await tick()
  assert.equal(disposed,2)
+})
+
+test('CF-04I · không gửi lệnh nếu Walk lỗi, giữ tọa độ và hướng khi đổi',async t=>{
+ const make=(characterId,visibility='members')=>({
+  characterId,characterName:characterId,assetVersion:3,visibility,status:'published',avatarUrl:'a',avatarChecksum:'h',
+  animations:['idle','walk','run'].map(animationKey=>({animationKey,animationId:characterId+':'+animationKey,
+   enabled:true,status:'published',characterId,directions:16,metadata:{format:'car-atlas-v1'},
+   pages:[{}],assetVersion:1,checksum:characterId+animationKey,sourceFps:24,duration:1,frameCount:24}))
+ })
+ let sent=0,bad=true,current='original',stops=0
+ const reader=async(_client,_scope,a)=>{
+  if(bad&&a.characterId==='new'&&a.animationKey==='walk')throw Error('mạng')
+  return {frames:Array(384).fill(a.characterId),dispose(){}}
+ }
+ const all=[make('original'),make('new'),make('hidden','owner'),{...make('partial'),animations:[]}]
+ const car=new CharacterAssetLoader({rpc:async()=>({data:{characters:all}})},{reader})
+ t.after(()=>car.dispose())
+ await car.refreshCharacterAssets()
+ assert.deepEqual(car.choices().map(c=>c.characterId),['original','new'])
+ car.avatar=async c=>c.characterId
+ const actor={characterId:'original',motion:{visualScale:3},carPack:await car.prepare(all[0]),direction:11,position:[14,3],
+  atlas:{clips:{Idle:12}},phase:0,state:'Idle',setVisualScale(scale){this.scale=scale}}
+ const v={actor,player:actor,canCommand:()=>true,release(){},encounters:{},portrait:{
+  available(){},busy(){},close(){},sync(a){current=a.characterId}
+ },link:{seat:'session',online:true,intent:{halt(){stops++}},send(op,fields){
+  assert.equal(op,'carSwitch')
+  assert.deepEqual(fields,{characterId:'new',assetVersion:3})
+  return ++sent
+ }}}
+ const control=new CharacterSwitch(v,car,true)
+ control.control({full:true,carSwitch:true,active:true})
+ await control.choose(all[1])
+ assert.equal(sent,0)
+ assert.equal(car.frame(actor),'original')
+ assert.equal(control.busy,false)
+ bad=false
+ await control.choose(all[1])
+ assert.equal(sent,1)
+ assert.equal(stops,2)
+ assert.equal(car.frame(actor),'original')
+ globalThis.invalidate=()=>{}
+ globalThis.requestAnimationFrame=cb=>setImmediate(()=>cb(performance.now()+200))
+ t.after(()=>{delete globalThis.invalidate;delete globalThis.requestAnimationFrame})
+ control.sync(actor,'new',3,'new',3.5,true)
+ control.result({seq:1,ok:true})
+ for(let i=0;i<5;i++)await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(current,'new')
+ assert.equal(car.frame(actor),'new')
+ assert.deepEqual(actor.position,[14,3])
+ assert.equal(actor.direction,11)
+ assert.equal(actor.scale,3.5)
+ assert.equal(actor.carAlpha,1)
+ assert.equal(control.busy,false)
+ control.reset()
 })

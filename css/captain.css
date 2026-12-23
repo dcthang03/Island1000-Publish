@@ -206,3 +206,12 @@
 #residentClaim.short .claimOptions button{padding-bottom:6px}
 #residentClaim.short #claimHelp{font-size:11px;line-height:1.4;margin-top:5px}
 #residentClaim.short :is(button.claimPrimary,#claimName){height:42px;min-height:42px}
+
+/* Bộ chọn CAR trên máy tính. Giữ hàng đang chọn rõ ràng cả khi danh sách dài. */
+#captainTools #characterChoices[hidden]{display:none}
+#captainTools #characterChoices button span{min-width:0;overflow-wrap:anywhere}
+#captainTools #characterChoices button:disabled{cursor:default}
+#captainTools #characterChoices[aria-busy=true] button{cursor:progress}
+#captainTools #characterChoices [role=status]:not(:empty){
+ position:sticky;bottom:-9px;background:var(--paper);padding:9px;border-top:1px solid var(--divider)
+}

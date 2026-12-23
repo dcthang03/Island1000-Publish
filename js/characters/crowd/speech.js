@@ -1,4 +1,4 @@
-import {node,anchor} from './social-ui.js?v=045282ab7e3ad358'
+import {node,anchor} from './social-ui.js?v=a40164323c022ab4'
 
 const glyphs=new Intl.Segmenter('vi',{granularity:'grapheme'})
 const overlap=(a,b)=>a.left<b.right+7&&a.right>b.left-7&&a.top<b.bottom+5&&a.bottom>b.top-5

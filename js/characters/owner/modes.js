@@ -1,12 +1,12 @@
-import {ResidentSession} from '../resident-session.js?v=fea5b364f3234b22'
+import {ResidentSession} from '../resident-session.js?v=41c90e7a7d0909ec'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {loadAtlas} from '../engine.js?v=072394bd5773ae48'
+import {loadAtlas} from '../engine.js?v=992dc11dc7d64efc'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=f01162c313c95726'
 import {NavigationController} from './navigation.js?v=a3a85b3e990ad482'
 import {preferenceStore} from './preferences.js?v=e353460ef62297e5'
-import {appearances,createPortrait} from './portrait.js?v=0d44c18458d4d55c'
-import {createMoveMenu,paintRoutes} from './route-preview.js?v=5d5a8816e999e094'
+import {appearances,createPortrait} from './portrait.js?v=1db774875349e898'
+import {createMoveMenu,paintRoutes} from './route-preview.js?v=bdeab4053d6632be'
 import {OUTDOOR,RUN} from '../character.js?v=013605594ba1a8c5'
 import {zone,EPS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=319cf9f418560d6a'
 import {NavigationDebug} from './debug.js?v=842c4e688ea24f87'
@@ -43,7 +43,7 @@ export class CharacterModeManager{
  enableResident(actor){
   const session=this.resident
   if(!session?.live()||actor.id!==session.member||actor.appearanceId!==session.appearance||actor.appearanceId==='NPC_001')throw Error('Unverified character')
-  this.portrait=createPortrait(()=>this.focus(),option=>session.change(option),null,actor.appearanceId)
+  this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
   this.menu=createMoveMenu(()=>this.confirmMove())
   this.debug=new NavigationDebug(this)
   this.player=new PlayerController()

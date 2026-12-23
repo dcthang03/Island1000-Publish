@@ -10,8 +10,9 @@ export const appearances=[
  }))
 ]
 
+export const switchIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9.5 9.5 0 0 1 16-3l2 2m0-5v5h-5M21 15a9.5 9.5 0 0 1-16 3l-2-2m0 5v-5h5"/><circle cx="12" cy="10" r="2.35"/><path d="M8 16a4.5 4.5 0 0 1 8 0"/></svg>'
 export function createPortrait(focus,choose,saveDefault,initial){
- const choices=saveDefault?appearances:appearances.slice(1)
+ const choices=saveDefault||!choose?appearances:appearances.slice(1)
  const lifetime=new AbortController()
  const {signal}=lifetime
  const group=document.createElement('div')
@@ -27,6 +28,16 @@ export function createPortrait(focus,choose,saveDefault,initial){
  portrait.src=assetUrl((choices.find(o=>o.id===initial)||choices[0]).portrait)
  button.append(portrait)
  button.onclick=focus
+ if(!choose){
+  group.append(button)
+  $('header').append(group)
+  for(const type of ['pointerdown','pointerup','click','wheel','dblclick','contextmenu'])
+   group.addEventListener(type,e=>e.stopPropagation(),{signal})
+  return {group,portrait,destroy(){lifetime.abort();group.remove()},sync(actor){
+   const option=choices.find(o=>o.id===actor.appearanceId)
+   if(option&&initial!==option.id){initial=option.id;portrait.src=assetUrl(option.portrait)}
+  }}
+ }
  const change=document.createElement('button')
  change.type='button'
  change.id='characterSwitch'
@@ -35,7 +46,7 @@ export function createPortrait(focus,choose,saveDefault,initial){
  change.setAttribute('aria-label',change.title)
  change.setAttribute('aria-expanded','false')
  change.setAttribute('aria-controls','characterChoices')
- change.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a9.5 9.5 0 0 1 16-3l2 2m0-5v5h-5M21 15a9.5 9.5 0 0 1-16 3l-2-2m0 5v-5h5"/><circle cx="12" cy="10" r="2.35"/><path d="M8 16a4.5 4.5 0 0 1 8 0"/></svg>'
+ change.innerHTML=switchIcon
  const panel=document.createElement('div')
  panel.id='characterChoices'
  panel.className='glass'

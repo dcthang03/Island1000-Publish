@@ -1,7 +1,7 @@
-import {desktop,outdoors} from './social-ui.js?v=045282ab7e3ad358'
+import {desktop,outdoors} from './social-ui.js?v=a40164323c022ab4'
 import {Intent} from './intent.js?v=70042a5cc40fdd7a'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
-import {mpConfig} from './network.js?v=3191b14b60af79cc'
+import {mpConfig} from './network.js?v=e920d51b589aa84a'
 
 // UI messages never interpolate credentials, exception strings or server payloads.
 const faults={
@@ -280,7 +280,12 @@ export class Link{
      this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{})})
      return
     }
+    if(f.type==='carResult'){
+     if(f.seat===this.seat)this.view.switcher?.result(f)
+     return
+    }
     if(f.type==='reject'){
+     if(this.view.switcher?.result(f))return
      if(this.intent.rejected(f))return
      this.diag.problem('MP-COMMAND')
      notice(f.reason==='route'?'Không tìm thấy lối đi phù hợp.':'Lệnh đã thay đổi. Hãy chọn lại.')
@@ -349,5 +354,6 @@ export class Link{
  send(op,extra={}){
   if(!this.online||this.ws.readyState!==1||!this.active&&op!=='take')return
   this.post(this.ws,this.packet(op,extra,++this.seq))
+  return this.seq
  }
 }
