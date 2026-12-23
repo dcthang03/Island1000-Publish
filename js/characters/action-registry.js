@@ -1,3 +1,7 @@
+// Bảo vệ cả khóa bí danh lẫn khóa clip. Talk là ô giao tiếp của hệ thống.
+const reserved=/^(?:idle|walk|run|talk|movement|locomotion|automatic|group|paired|object|building)(?:_|$)|(?:^|_)(?:internal|system|transition)(?:_|$)/
+const personal=item=>item.enabled&&[item.actionKey,item.animationKey].every(k=>
+ typeof k==='string'&&/^[a-z][a-z0-9_]{0,95}$/.test(k)&&!reserved.test(k))&&!reserved.test(item.category??'')
 // Thời gian nguồn tính bằng giây. Mốc từ máy chủ tính bằng mili giây, độc lập đồng hồ hệ điều hành.
 export class ActionRegistry{
  constructor(){this.reset()}
@@ -21,7 +25,7 @@ export class ActionRegistry{
   if(f.full||f.actionKeys){
    const keys=new Set(f.actionKeys)
    this.catalog=f.actionCatalog
-   this.allowed=new Map((f.actionOptions??[]).filter(a=>a.enabled&&keys.has(a.actionKey)).map(a=>[a.actionKey,a]))
+   this.allowed=new Map((f.actionOptions??[]).filter(a=>personal(a)&&keys.has(a.actionKey)).map(a=>[a.actionKey,a]))
   }
   if(!f.actions&&!f.full)return
   const next=new Map()
@@ -58,28 +62,38 @@ export class ActionRegistry{
   return changed
  }
  list(car,actor){
-  const id=actor?.assetId,model=car?.getCharacter(id)
+  if(!actor||!car)return []
+  const id=actor.assetId,model=car.getCharacter(id)
   if(!this.catalog||model?.status!=='published'||model.enabled===false||model.characterId!==id)return []
   const clips=new Map(car.getAvailableAnimations(id).map(a=>[a.animationKey,a]))
   const rows=[]
   for(const item of this.allowed.values()){
    const clip=clips.get(item.animationKey)
    if(clip?.enabled&&clip.status==='published'&&clip.characterId===id&&clip.directions===16&&
-      clip.metadata?.format==='car-atlas-v1'&&clip.pages?.length&&clip.metadata.action?.enabled!==false&&
+      clip.metadata?.format==='car-atlas-v1'&&clip.pages?.length&&clip.metadata.action!==false&&
+      !clip.metadata.system&&!clip.metadata.internal&&clip.metadata.action?.enabled!==false&&
+      !clip.metadata.action?.system&&!clip.metadata.action?.internal&&!reserved.test(clip.animationCategory??'')&&
       clip.assetVersion===item.assetVersion&&clip.checksum===item.checksum&&car.hasAnimation(id,item.animationKey))rows.push(item)
   }
-  return rows.sort((a,b)=>a.sortOrder-b.sortOrder||a.displayName.localeCompare(b.displayName,'vi'))
+  return rows.sort((a,b)=>(a.sortOrder??100)-(b.sortOrder??100)||(a.actionKey<b.actionKey?-1:a.actionKey>b.actionKey?1:0))
  }
  available(v,item){
   const s=v.player?.action
-  return v.canCommand()&&v.link.outdoors&&!v.encounters.current&&!v.encounters.pending&&
+  return v.canCommand()&&v.link.outdoors&&!v.chat?.session&&!v.chat?.starting&&!v.encounters.current&&!v.encounters.pending&&
    (!s||s.interruptible&&item.actionKey!==s.actionKey)
  }
- invoke(v,key,catalog){
+ invoke(v,key,catalog,target){
   const item=this.list(v.engine.car,v.player).find(a=>a.actionKey===key)
   if(catalog!==this.catalog||!item||!this.available(v,item))return
+  const request={actionKey:key,catalog}
+  if(target&&target!==v.player){
+   if(v.roster.get(target.id)!==target)return
+   // Máy chủ lấy tọa độ mới nhất khi bắt đầu động tác, kể cả khi đích đã di chuyển.
+   if(v.link.hud===2)request.look=[target.id,target.instanceId,target.assetId]
+   else v.link.face(target.position)
+  }
   v.link.intent.clear()
-  v.link.send('actionStart',{actionKey:key,catalog})
+  v.link.send('actionStart',request)
  }
  stop(v){
   const s=v.player?.action

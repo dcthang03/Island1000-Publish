@@ -86,6 +86,7 @@ export class Link{
   this.diag.state(this,description,this.online?'':this.problem||text)
  }
  disconnect(logout=false){
+  this.hud=null
   this.intent.clear();this.pointNow=this.social=this.pointer=this.facing=false
   this.request?.abort()
   this.request=null
@@ -317,7 +318,7 @@ export class Link{
     if(this.last&&(f.seat!==this.seat||f.own!==this.own||f.epoch!==this.epoch||this.active&&!f.active)){
      this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
     }
-    if(f.full){this.pointNow=f.pointNow===true;this.facing=f.face===true}
+    if(f.full){this.hud=f.hud;this.pointNow=f.pointNow===true;this.facing=f.face===true}
     this.diag.frame(f,this.last)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
     this.online=true

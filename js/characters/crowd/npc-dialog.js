@@ -5,19 +5,31 @@ export class NpcDialog{
   clearTimeout(this.timer)
   this.box?.remove()
   this.dots=null
+  this.phase=this.starting=this.target=null
   this.box=this.session=this.turn=this.retry=this.transcript=this.input=this.status=this.send=this.cancel=this.retryBtn=null
+ }
+ availability(a){
+  const v=this.view
+  if(!v.talkAllowed||!v.player||!v.link.online||!v.link.outdoors)return ['disabled','Chưa có quyền trò chuyện với NPC']
+  if(!a.npcId||v.roster.get(a.id)!==a)return ['disabled','NPC không khả dụng']
+  if(this.target===a.id&&this.session&&this.box&&this.phase==='CONVERSATION_ACTIVE')return ['available','Nói chuyện']
+  if(this.starting===a.id||this.target===a.id&&this.phase==='APPROACHING')return ['approaching','Đang tiếp cận']
+  if(this.session||this.starting||v.encounters.current||v.encounters.pending||v.player.action)return ['busy','Bạn đang bận']
+  if(a.talkBusy)return ['busy','NPC đang bận']
+  if(!a.talkReady)return ['disabled','NPC chưa sẵn sàng']
+  return ['available','Nói chuyện']
  }
  start(a){
   const v=this.view
+  if(this.availability(a)[0]!=='available')return
   if(this.session&&this.target===a.id&&this.box){
    if(this.box.classList.contains('compact'))this.box.querySelector('button').click()
    this.input.focus({preventScroll:true});return
   }
-  if(!v.talkAllowed||!v.player||this.session||!a.npcId||v.encounters.current)return
-  if(!a.talkReady||a.talkBusy)return notice(a.talkBusy?'NPC đang bận.':'NPC chưa bật hội thoại hoặc thiếu cấu hình AI.')
   v.link.intent.clear()
   v.camera.releaseFollow()
-  v.link.send('npcTalk',{task:'start',target:a.id,language:navigator.language})
+  const pin=v.link.hud===2?{targetInstance:a.instanceId,targetVersion:a.npcVersion}:{}
+  if(v.link.send('npcTalk',{task:'start',target:a.id,language:navigator.language,...pin}))this.starting=a.id
  }
  post(task,extra={}){
   return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})
@@ -94,13 +106,14 @@ export class NpcDialog{
   this.turn=null;this.send.disabled=false
  }
  receive(f){
-  if(f.event==='problem'){if(this.turn)this.finish(f.message);else notice(f.message);return}
+  if(f.event==='problem'){this.starting=null;if(this.turn)this.finish(f.message);else notice(f.message);return}
   if(f.event==='restore'){
    const a=this.view.roster.get(f.target)
    if(!a)return
    if(this.session!==f.session||!this.box){
     this.reset();this.session=f.session;this.show(a)
    }
+   this.phase=f.phase
    if(f.phase!=='CONVERSATION_ACTIVE')return
    this.finish();this.transcript.replaceChildren()
    for(const row of f.history)this.add(row.text,row.side)
@@ -115,9 +128,10 @@ export class NpcDialog{
   if(f.phase==='APPROACHING'){
    const a=this.view.roster.get(f.target)
    if(!a)return
-   this.reset();this.session=f.session;this.show(a);return
+   this.reset();this.phase=f.phase;this.session=f.session;this.show(a);return
   }
   if(!this.box||this.session!==f.session)return
+  if(f.phase)this.phase=f.phase
   if(f.phase==='CONVERSATION_REQUEST'&&!this.dots)this.typing()
   if(f.phase==='CONVERSATION_ACTIVE'){
    if(!this.input.disabled)return

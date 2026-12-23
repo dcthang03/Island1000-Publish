@@ -57,16 +57,22 @@ export class Encounters{
  hideMenu(){mapMenu.close(true)}
  refresh(){mapMenu.refresh()}
  place(){this.clouds.place()}
- canInvite(a,ticket){
-  const contact=this.contacts.get(a.id)
-  if(!this.enabled||this.pending||this.view.player?.action||a.action||this.view.switcher?.busy||this.view.roster.get(a.id)!==a||
-   !ticket||contact?.ticket!==ticket||contact.state!=='free'||a===this.view.actor)return false
-  return !this.current||this.current.phase==='approach'&&this.current.target===a.id&&dist(this.view.actor.position,a.position)<=12
+ // Dùng cùng điều kiện cho tooltip và thời điểm nhấn. Chỉ máy chủ chuyển từ chạy sang mời.
+ greeting(a,ticket){
+  const v=this.view,contact=this.contacts.get(a.id)
+  if(!this.enabled||!this.link.online||!this.link.outdoors||v.roster.get(a.id)!==a)
+   return ['disabled','Chưa thể giao tiếp']
+  if(a===v.player)return ['disabled','Đây là nhân vật của bạn']
+  if(this.current?.phase==='approach'&&this.current.target===a.id)return ['approaching','Đang tiếp cận']
+  if(this.pending||this.current||v.player.action||v.chat?.session||v.chat?.starting)return ['busy','Bạn đang bận']
+  if(a.action||contact&&contact.state!=='free')return ['busy','Người chơi đang bận']
+  if(!ticket||contact?.ticket!==ticket)return ['disabled',a.controllerMode==='None'?'Người chơi ngoại tuyến':'Chưa thể giao tiếp']
+  return ['available',dist(v.player.position,a.position)<=12?'Xin chào':'Chạy đến nói chuyện']
  }
  invite(a,ticket){
-  if(!this.canInvite(a,ticket))return
-  const op=dist(this.view.actor.position,a.position)>12?'approach':'greet'
-  this.issue(op,{target:a.id,ticket})
+  if(this.greeting(a,ticket)[0]!=='available')return
+  const op=dist(this.view.player.position,a.position)>12?'approach':'greet'
+  this.issue(op,{target:a.id,ticket,...(this.link.hud===2?{autoGreet:true}:{})})
  }
  issue(op,fields){
   if(!this.enabled||this.pending)return

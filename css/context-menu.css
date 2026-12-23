@@ -49,11 +49,11 @@
  display:flex;flex-direction:column;align-items:center;color:#fffdf2
 }
 .miCore .miAvatar{
- box-sizing:border-box;width:36px;height:36px;border:1px solid #fffce6cc;box-shadow:0 1px 5px #081e3059
+ padding:0;cursor:pointer;min-height:0;min-width:0;box-sizing:border-box;width:36px;height:36px;border:1px solid #fffce6cc;box-shadow:0 1px 5px #081e3059
 }
 /* Chỉ hiện chấm trạng thái trong vòng, tên hành động đang chạy đọc được khi rê chuột. */
 .miStatus{
- position:absolute;top:23px;right:9px;width:9px;height:9px;border-radius:50%;overflow:hidden;
+ pointer-events:none;position:absolute;top:23px;right:9px;width:9px;height:9px;border-radius:50%;overflow:hidden;
  background:#ffda90;border:1px solid #5d451d;font-size:0
 }
 .miTip{
@@ -66,12 +66,12 @@
 .miTipBelow .miTip{top:calc(100% + 7px);bottom:auto}
 .miTip:empty,.miStatus[hidden]{display:none}
 .miPages{
- display:grid;grid-template-columns:20px 14px 20px;align-items:center;text-align:center;
+ margin-top:2px;display:grid;grid-template-columns:17px minmax(18px,auto) 17px;align-items:center;text-align:center;
  font:600 9px/1 var(--sans);font-variant-numeric:tabular-nums;
  background:#0b243bc9;border-radius:12px;box-shadow:0 1px 4px #10243726
 }
 #mapContextMenu .miPages button{
- width:20px;height:20px;min-width:0;min-height:0;padding:0;border:1px solid #ffffff59;
+ width:17px;height:17px;min-width:0;min-height:0;padding:0;border:1px solid #ffffff59;
  border-radius:50%;font:500 16px/1 var(--sans);color:#fff
 }
 #mapContextMenu .miRing .miAction,.miVacant{
@@ -91,6 +91,21 @@
 }
 #mapContextMenu .miRing .miPlaying,#mapContextMenu .miRing .miPlaying:disabled{
  color:#fff0ba;border-color:#ffdc94;box-shadow:0 0 0 2px #ffdf942e,inset 0 0 12px #ffd48338;opacity:1
+}
+#mapContextMenu .miCore .miAvatar:is(:hover,:focus-visible),#mapContextMenu .miPages button:is(:hover,:focus-visible){
+ border-color:var(--mint);outline:2px solid #97f4d467;outline-offset:1px
+}
+#mapContextMenu .miRing .miAction:disabled:not(.miPlaying){opacity:.52;cursor:default}
+#mapContextMenu .miRing .miTalk svg{width:20px;height:20px;pointer-events:none}
+#mapContextMenu .miRing .miTalk[data-state=available]{
+ background:#174d49a3;color:#a2ffdc;border-color:#adffdfbd;box-shadow:inset 0 1px #ecfff629,0 1px 5px #072a3445
+}
+#mapContextMenu .miRing .miTalk[data-state=available]:is(:hover,:focus-visible){
+ background:#267465cf;color:#e4fff4;box-shadow:0 0 10px #80fbd85c
+}
+#mapContextMenu .miRing .miTalk[data-state=busy]{color:#f6ce96}
+#mapContextMenu .miRing .miTalk[data-state=approaching]:disabled{
+ opacity:.92;color:var(--mint);border-style:dashed;border-color:currentColor;cursor:progress
 }
 @keyframes miEnter{from{opacity:0;scale:.965}to{opacity:1;scale:1}}
 @keyframes miLeave{from{opacity:1;scale:1}to{opacity:0;scale:.97}}

@@ -11,7 +11,7 @@ const mapMenu=(()=>{
   walk:'M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 1 1 15 4M5 12l3-4 5-1 3 5 4 1m-8-5-2 7 5 2 1 5m-6-7-2 5-4 2',
   run:'M18 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0M4 10l3-4 7 2 2 4 5-1m-7-3-4 6 5 2 2 5m-7-7-3 5H2',
   greet:'M5 18a8 8 0 0 1-2-5V9a1.5 1.5 0 0 1 3 0v3-7a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v9l3-3c2-2 4 0 2 2l-4 6q-5 5-11-1M18 3q3 1 3 5',
-  talk:'M4 4h16v12H9l-5 5V4zm4 4h8m-8 4h5',
+  talk:'M5.5 17.3A8 8 0 0 1 2.7 11c0-4.6 4.1-8 9.3-8s9.3 3.4 9.3 8-4.1 8-9.3 8a11 11 0 0 1-2.9-.4L4 21l1.5-3.7ZM8 11h.1m3.85 0h.1m3.85 0h.1',
   focus:'M5 12a7 7 0 1 1 14 0 7 7 0 1 1-14 0M2 12h5m10 0h5M12 2v5m0 10v5M12 12h.01',
   spark:'M10 3l2 6 6 2-6 2-2 7-2-7-6-2 6-2zM19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5',
   anchor:'M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M12 8v13M7 11h10M2 15q10 12 20 0m-20 4v-4h4m12 0h4v4',
@@ -30,8 +30,8 @@ const mapMenu=(()=>{
   svg.append(p);parent.append(svg)
   return p
  }
- function avatar(parent,a){
-  const face=make(parent,'div','miAvatar')
+ function avatar(parent,a,interactive=false){
+  const face=make(parent,interactive?'button':'div','miAvatar')
   glyph(face,'person')
   const model=current.v?.engine.car?.getCharacter(a.assetId)
   const show=url=>{
@@ -43,6 +43,7 @@ const mapMenu=(()=>{
   if(a.carPack?.avatar)show(a.carPack.avatar)
   else if(model?.avatarUrl&&model.avatarChecksum)current.v.engine.car.avatar(model).then(show,()=>{})
   else show(current.v?.portraitURL(a))
+  return face
  }
  function heading(title,detail,icon,actor){
   const head=make(panel,'div','miHead')
@@ -58,7 +59,7 @@ const mapMenu=(()=>{
   b.type='button';b.setAttribute('role','menuitem')
   const path=glyph(b,icon),caption=make(b,'span','',label)
   b.onclick=e=>{
-   if(e.button!==0||b.disabled||owner!==current)return
+   if(e.button!==0||b.disabled||!b.isConnected||owner!==current)return
    if(!valid())return close()
    close(true)
    run()
@@ -66,149 +67,167 @@ const mapMenu=(()=>{
   return {b,path,caption}
  }
  function message(text){return make(panel,'small','miNote',text)}
- function wheel(v,a){
-  panel.classList.add('miWheel')
-  const catalog=v.actions.catalog,model=v.engine.car?.getCharacter(a.assetId)
-  // Dây cung giữa hai tâm kề nhau bằng đường kính nút cộng với khe hở.
-  const slots=8,diameter=36,gap=6
-  const radius=(diameter+gap)/(2*Math.sin(Math.PI/slots))
+ // Chỉ mở thông tin công khai khi nhấn avatar. Không gửi yêu cầu gặp hoặc gọi AI.
+ function profile(v,a,pt){
+  if(a.npcId||a.id==='NPC_001'&&!a.instanceId)return v.showCaptain(a)
+  open(pt,{kind:'details',actor:a})
+ }
+ function details(v,a,pt){
+  const own=a===v.player
+  const status=heading(a.displayName||'Cư dân','','person',a)
+  const model=v.engine.car?.getCharacter(a.assetId)
+  message('Ngoại hình · '+(model?.characterName??a.assetId??a.appearanceId))
+  const motion=message('')
+  if(own){
+   action('Tìm nhân vật','focus',()=>v.focus()).b.disabled=!v.canCommand()
+   action('Hành động','spark',()=>open(pt,{kind:'character',actor:a}))
+  }else if(v.encounters.disclosure)message(v.encounters.disclosure)
+  current.update=()=>{
+   const contact=v.encounters.contacts.get(a.id)
+   const online=contact||a.controllerMode==='Human'
+   const tag=own?'Nhân vật của bạn':online?'Trực tuyến':a.controllerMode==='None'?'Ngoại tuyến':'Chưa thể tương tác'
+   const range=!own&&v.player?' · '+dist(v.player.position,a.position).toFixed(1).replace('.',',')+' m':''
+   const state=a.action?'Đang thực hiện động tác':contact?.state==='chat'?'Đang trò chuyện':
+    contact?.state==='busy'?'Đang bận':a.trip?(a.trip.run?'Đang chạy':'Đang đi bộ'):'Đang đứng nghỉ'
+   if(status.textContent!==tag+range)status.textContent=tag+range
+   if(motion.textContent!==state)motion.textContent=state
+  }
+  current.update()
+ }
+ function wheel(v,target){
+  const menu=current,actor=v.player,portrait=target??actor
+  const {ticket,pt}=menu
+  const catalog=v.actions.catalog,model=actor&&v.engine.car?.getCharacter(actor.assetId)
+  const options=v.actions.list(v.engine.car,actor)
+  const slots=8,perPage=slots-1,pages=Math.max(1,Math.ceil(options.length/perPage))
+  const diameter=36,gap=6,radius=(diameter+gap)/(2*Math.sin(Math.PI/slots))
   const size=Math.ceil(2*radius+diameter)
+  panel.classList.add('miWheel')
   panel.style.setProperty('--wheel-size',size+'px')
   panel.style.setProperty('--wheel-button',diameter+'px')
-  const options=a.npcId?[
-   ...(v.talkAllowed?[{displayName:'Talk · Nói chuyện',icon:'talk',run:()=>v.chat.start(a)}]:[]),
-   {displayName:'Thông tin nhân vật',icon:'info',run:()=>v.showCaptain(a)}
-  ]:v.actions.list(v.engine.car,a).filter(item=>item.actionKey!=='talk')
-  const pages=Math.ceil(options.length/slots)
-  let page=0,buttons=[]
-  const ring=make(panel,'div','miRing')
-  const core=make(ring,'div','miCore')
-  avatar(core,a)
+  const ring=make(panel,'div','miRing'),core=make(ring,'div','miCore')
   const tip=make(ring,'span','miTip')
-  const describe=item=>{tip.textContent=item?.displayName||''}
+  tip.setAttribute('role','tooltip')
   const status=make(core,'span','miStatus')
   status.setAttribute('role','status')
+  const face=avatar(core,portrait,true)
+  const label='Thông tin nhân vật · '+portrait.displayName
+  face.type='button';face.setAttribute('aria-label',label)
+  face.onclick=e=>{
+   if(e.button!==0||current!==menu)return
+   if(!valid())return close()
+   close(true)
+   profile(v,portrait,pt)
+  }
+  let page=0,count,described,lastWheel=-Infinity
+  const buttons=[]
+  function describe(b){
+   described=b
+   tip.textContent=b?.getAttribute('aria-label')||''
+  }
+  function bind(b){
+   b.onpointerenter=b.onfocus=()=>describe(b)
+   b.onpointerleave=b.onblur=()=>{if(described===b)describe(null)}
+  }
+  bind(face)
+  function position(b,index){
+   const t=index*2*Math.PI/slots
+   b.dataset.slot=String(index)
+   b.style.left=50+100*radius/size*Math.sin(t)+'%'
+   b.style.top=50-100*radius/size*Math.cos(t)+'%'
+  }
+  function conversation(){
+   if(!actor)return ['disabled','Bạn đang ở chế độ xem']
+   if(!target)return ['disabled','Chọn người để nói chuyện']
+   if(actor===target)return ['disabled','Đây là nhân vật của bạn']
+   if(target.npcId)return v.chat.availability(target)
+   return v.encounters.greeting(target,ticket)
+  }
+  // Ô số 0 được tạo một lần, nằm ngoài bảy ô phân trang.
+  const talk=action('Nói chuyện','talk',()=>{
+   if(conversation()[0]!=='available')return
+   if(target.npcId)v.chat.start(target)
+   else v.encounters.invite(target,ticket)
+  },ring)
+  talk.caption.remove()
+  const bubble=talk.b
+  bubble.classList.add('miTalk')
+  position(bubble,0)
+  bind(bubble)
   function update(){
-   if(catalog!==v.actions.catalog||v.engine.car?.getCharacter(a.assetId)!==model)return close(true)
-   const active=!a.npcId&&options.find(item=>item.actionKey===a.action?.actionKey)
+   if(actor!==v.player||catalog!==v.actions.catalog||actor&&v.engine.car?.getCharacter(actor.assetId)!==model)return close(true)
+   const [state,text]=conversation()
+   if(bubble.dataset.state!==state||bubble.getAttribute('aria-label')!==text){
+    bubble.dataset.state=state
+    bubble.disabled=state!=='available'
+    bubble.setAttribute('aria-label',text)
+    if(described===bubble)describe(bubble)
+   }
+   const active=actor?.action?.actionKey
    status.hidden=!active
-   const label=a.npcId?(a.talkBusy?'Đang bận':a.occupation||'NPC'):active?'Đang thực hiện · '+active.displayName:''
-   if(a.npcId)status.hidden=false
-   if(status.textContent!==label)status.textContent=status.title=label
+   if(active)status.title='Đang thực hiện · '+(v.actions.allowed.get(active)?.displayName??active)
    for(const {b,item} of buttons){
-    b.disabled=item.run?false:!v.actions.available(v,item)
-    b.classList.toggle('miPlaying',active===item)
-    b.setAttribute('aria-current',String(active===item))
-    b.setAttribute('aria-description',active===item?'Đang thực hiện':b.disabled?'Chưa thể thực hiện':item.loop?'Lặp lại':'Một lần')
+    const playing=item.actionKey===active
+    b.disabled=!v.actions.available(v,item)
+    b.classList.toggle('miPlaying',playing)
+    b.setAttribute('aria-current',String(playing))
+    b.setAttribute('aria-description',playing?'Đang thực hiện':b.disabled?'Chưa thể thực hiện':item.loop?'Lặp lại':'Một lần')
    }
   }
   function draw(){
-   buttons=[]
-   describe(null)
-   for(const slot of ring.querySelectorAll('.miAction,.miVacant'))slot.remove()
-   for(let i=0;i<slots;i++){
-    const item=options[page*slots+i]
-    let b
-    if(item){
-     const cell=action(item.displayName,item.icon,item.run??(()=>v.actions.invoke(v,item.actionKey,catalog)),ring)
-     b=cell.b
-     b.setAttribute('aria-label',item.displayName)
-     cell.caption.remove()
-     b.onpointerenter=b.onfocus=()=>describe(item)
-     b.onpointerleave=b.onblur=()=>describe(null)
-     buttons.push({b,item})
-    }else{
-     b=make(ring,'span','miVacant')
-     b.setAttribute('aria-hidden','true')
+   buttons.length=0
+   if(described!==bubble&&described!==face)describe(null)
+   for(const prior of ring.querySelectorAll('[data-slot]:not([data-slot="0"])'))prior.remove()
+   for(let i=1;i<=perPage;i++){
+    const item=options[page*perPage+i-1]
+    if(!item){
+     const vacant=make(ring,'span','miVacant')
+     vacant.setAttribute('aria-hidden','true')
+     position(vacant,i)
+     continue
     }
-    const t=i*2*Math.PI/slots
-    b.style.left=50+100*radius/size*Math.sin(t)+'%'
-    b.style.top=50-100*radius/size*Math.cos(t)+'%'
+    const {b,caption}=action(item.displayName,item.icon==='wave'?'greet':item.icon,
+     ()=>v.actions.invoke(v,item.actionKey,catalog,target),ring)
+    caption.remove()
+    b.setAttribute('aria-label',item.displayName)
+    bind(b)
+    buttons.push({b,item})
+    position(b,i)
+   }
+   if(count){
+    count.textContent=(page+1)+'/'+pages
+    count.setAttribute('aria-label','Trang '+(page+1)+' trên '+pages)
    }
    update()
   }
+  function turn(delta){
+   if(current!==menu||pages<2)return
+   if(!valid())return close()
+   page=(page+delta+pages)%pages
+   draw()
+  }
   if(pages>1){
    const nav=make(core,'div','miPages')
-   const turn=(delta,title,symbol)=>{
+   const arrow=(delta,title,symbol)=>{
     const b=make(nav,'button','',symbol)
     b.type='button';b.setAttribute('aria-label',title)
-    b.onclick=()=>{
-     if(!valid())return close()
-     page=(page+delta+pages)%pages
-     paginate()
-     draw()
-    }
+    b.onclick=e=>{if(e.button===0)turn(delta)}
    }
-   turn(-1,'Trang trước','‹')
-   const count=make(nav,'span')
-   const paginate=()=>{
-    count.textContent=pages<10?(page+1)+'/'+pages:String(page+1)
-    count.title='Trang '+(page+1)+' / '+pages
-    count.setAttribute('aria-label',count.title)
-   }
-   paginate()
-   turn(1,'Trang sau','›')
+   arrow(-1,'Trang trước','‹')
+   count=make(nav,'span')
+   count.setAttribute('aria-live','polite')
+   arrow(1,'Trang sau','›')
   }
-  current.update=update
+  ring.addEventListener('wheel',e=>{
+   e.preventDefault();e.stopPropagation()
+   if(!e.deltaY||pages<2)return
+   const now=performance.now()
+   if(now-lastWheel<220)return
+   lastWheel=now
+   turn(Math.sign(e.deltaY))
+  },{passive:false})
+  menu.update=update
   draw()
- }
- function self(v,a,pt){
-  heading(a.displayName,'Đang điều khiển','person',a)
-  action('Thông tin nhân vật','info',()=>open(pt,{kind:'details',actor:a}))
-  action('Hành động','spark',()=>open(pt,{kind:'ground'}))
-  action('Tìm nhân vật','focus',()=>v.focus())
- }
- function character(v,a,pt,details){
-  if(!details&&v?.player===a)return self(v,a,pt)
-  const isCaptain=!a.npcId&&a.id==='NPC_001'&&!a.instanceId
-  const status=heading(a.displayName||'Cư dân','','person',a)
-  const social=v.encounters
-  if(a.npcId){
-   const model=v.engine.car?.getCharacter(a.assetId)
-   status.textContent=a.occupation||'NPC'
-   action('Thông tin nhân vật','info',()=>v.showCaptain(a))
-   message('Ngoại hình · '+(model?.characterName??a.assetId))
-   const info=message('')
-   const version=a.npcVersion,asset=a.assetId
-   current.update=()=>{
-    if(a.npcVersion!==version||a.assetId!==asset||!v.roster.has(a.id))return close()
-    if(info)info.textContent=a.action?'Đang thực hiện động tác':a.trip?(a.trip.run?'Đang chạy':'Đang đi bộ'):'Đang đứng nghỉ'
-   }
-   current.update()
-   return
-  }
-  if(details){
-   status.textContent='Nhân vật của bạn'
-   const model=v.engine.car?.getCharacter(a.assetId)
-   message('Ngoại hình · '+(model?.characterName??a.assetId??a.appearanceId))
-   message(a.trip?(a.trip.run?'Đang chạy':'Đang đi bộ'):'Đang đứng nghỉ')
-  }else{
-   const ticket=current.ticket
-   let primary
-   if(ticket&&v.player){
-    primary=action('Xin chào','greet',()=>social.invite(a,ticket))
-    primary.b.classList.add('miPrimary')
-    message(social.disclosure)
-   }
-   current.update=()=>{
-    const d=v.actor?dist(v.actor.position,a.position):null
-    const state=social.contacts.get(a.id)?.state
-    const online=ticket||a.controllerMode==='Human'
-    const tag=state==='busy'?'Đang bận':state==='chat'?'Đang trò chuyện':online?'Trực tuyến':isCaptain?'Thuyền trưởng':'Chưa thể tương tác'
-    const label=tag+(d===null?'':' · '+d.toFixed(1).replace('.',',')+' m')
-    if(status.textContent!==label)status.textContent=label
-    if(!primary)return
-    const near=d<=12
-    primary.b.disabled=!social.canInvite(a,ticket)
-    const title=near?'Xin chào':'Chạy lại gần'
-    if(primary.caption.textContent!==title){
-     primary.caption.textContent=title
-     primary.path.setAttribute('d',near?paths.greet:paths.run)
-    }
-   }
-   current.update()
-  }
-  if(isCaptain)action('Thông tin Captain','info',()=>v.showCaptain(a))
  }
  function register(kind,provider){buildings.set(kind,provider)}
  register('harbour',{
@@ -249,9 +268,11 @@ const mapMenu=(()=>{
   const {v,target:{actor,house}}=c
   if(npcSystem?.control!==v||v?.link?.seat!==c.seat||key(v?.player)!==c.me)return false
   if(house&&(!entries.includes(house)||!completed(house)))return false
+  if(c.session!==v?.link?.epoch||c.player!==v?.player)return false
   if(actor){
    if(key(actor)!==c.targetKey||!v?.engine.entities.includes(actor))return false
-   if(c.ticket!==v.encounters.contacts.get(actor.id)?.ticket||c.mode!==actor.controllerMode)return false
+   const contact=v.encounters.contacts.get(actor.id)
+   if(contact&&contact.ticket!==c.ticket||c.mode!==actor.controllerMode||c.version!==actor.npcVersion)return false
   }
   return true
  }
@@ -288,8 +309,8 @@ const mapMenu=(()=>{
   close(true)
   const v=npcSystem?.control,a=target.actor
   if(draft||visiting||$('dialog[open]')||!$('#library').hidden)return
-  if(target.kind==='ground'&&!v?.player||v?.encounters?.locked&&
-      !(v.encounters.current.phase==='approach'&&v.encounters.current.target===a?.id))return
+  if(!a&&!target.house&&!buildings.has(target.kind)&&!v?.player)return
+  if((target.house||buildings.has(target.kind))&&v?.encounters?.locked)return
   if(target.house&&!completed(target.house))return
   if(!panel){
    panel=make(document.body,'section','miPanel')
@@ -316,21 +337,22 @@ const mapMenu=(()=>{
   buildingInteractions.close()
   panel.hidden=false;panel.inert=false;panel.className='miPanel';panel.replaceChildren()
   panel.scrollTop=0
-  current={pt,target,v,seat:v?.link?.seat,me:key(v?.player),targetKey:key(a),mode:a?.controllerMode,ticket:v?.encounters?.contacts.get(a?.id)?.ticket}
+  current={pt,target,v,session:v?.link?.epoch,version:a?.npcVersion,player:v?.player,seat:v?.link?.seat,me:key(v?.player),targetKey:key(a),mode:a?.controllerMode,ticket:v?.encounters?.contacts.get(a?.id)?.ticket}
   if(a){
    if(v&&a!==v.actor){v.watch=a;invalidate()}
-   if(a.npcId&&v.player&&target.kind!=='details')wheel(v,a)
-   else character(v,a,pt,target.kind==='details')
+   if(target.kind==='details')details(v,a,pt)
+   else wheel(v,a)
   }else if(target.house)house(v,target.house)
   else if(buildings.has(target.kind))buildings.get(target.kind).show(v,target)
-  else wheel(v,v.player)
+  else wheel(v,null)
   observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
   fit()
  }
  function context(pt){
   const v=npcSystem?.control
   const target=mapTarget(pt,true)
-  if(v?.canCommand())v.link.face(worldAt(pt))
+  if(v?.canCommand()&&!v.chat?.session&&!v.chat?.starting&&target.actor!==v.player)
+   v.link.face(target.actor?.position??worldAt(pt))
   open(pt,target)
  }
  return {open,context,close,refresh,register,publicTarget,visitPublic,

@@ -37,6 +37,10 @@ function mapControls(){
  const gameplay=()=>shared&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')
  let right,dismiss=false,swallow=false
  if(shared){
+  // Nhấn phải trên vòng cũ cũng chọn lại điểm bản đồ. Chuột trái vẫn được bảng giữ riêng.
+  document.addEventListener('pointerdown',e=>{
+   if(e.button===2&&e.pointerType==='mouse'&&mapMenu.panel?.contains(e.target)&&gameplay())view.onpointerdown(e)
+  })
   view.addEventListener('contextmenu',e=>{if(gameplay()&&e.pointerType!=='touch')e.preventDefault()})
   window.addEventListener('pointerdown',e=>{
    if(e.button!==0)return
