@@ -1,5 +1,5 @@
 import {seed,openRuns,treeCells} from '../../../data/multiplayer-terrain.js?v=db90293ec09dd450'
-import {pedestrian as cfg} from './rules.js?v=319cf9f418560d6a'
+import {pedestrian as cfg} from './rules.js?v=a63f8939ce8e462f'
 import {onDeck} from '../captain.js?v=ba08988dd895dc1e'
 
 // Bounds in the original quay artwork's deck units (4 per metre). The dock

@@ -146,15 +146,15 @@ function leave(){
  document.body.classList.remove('visiting')
  return showDetail(e,false).catch(fail)
 }
-// Hover and tap use the same front-to-back priority. Only ground can issue a route.
-function mapTarget(pt,mouse=false){
+// Bấm trái chỉ nhận tên hoặc pixel cơ thể. Vùng hỗ trợ dành riêng cho rê chuột và nhấn phải.
+function mapTarget(pt){
  const label=npcSystem?.control?.encounters?.labelAt(pt)
  if(label)return {kind:'character',actor:label}
  const actor=npcSystem?.actorAt(pt)
- const control=npcSystem?.control
- // Let the owner's boots reveal the ground, while keeping opaque torso hits.
- if(actor&&(mouse||!(control?.player&&actor===control.actor&&control.groundZone(pt)==='turn')))
-  return {kind:'character',actor}
+ if(actor)return {kind:'character',actor}
+ return mapSurface(pt)
+}
+function mapSurface(pt){
  const house=pickHouse(pt)
  if(house)return {kind:'house',house}
  if(shared){
@@ -165,7 +165,7 @@ function mapTarget(pt,mouse=false){
 }
 function hit(pt,mouse=false){
  const desktop=shared&&mouse
- const target=mapTarget(pt,desktop)
+ const target=mapTarget(pt)
  if(target.kind!=='character'&&npcSystem?.control?.encounters?.guard())return
  if(target.kind!=='ground')npcSystem?.control?.cancelPreview()
  if(target.kind==='character'){
@@ -248,7 +248,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=fc92b2e470cb8a89'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=1e8ebc122eb61641'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

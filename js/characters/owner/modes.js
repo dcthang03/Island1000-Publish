@@ -3,14 +3,14 @@ import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5
 import {loadAtlas} from '../engine.js?v=a1b26ece7fd4ebda'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=f01162c313c95726'
-import {NavigationController} from './navigation.js?v=1021bd948d1fb726'
+import {NavigationController} from './navigation.js?v=837f7f4dd770bca8'
 import {preferenceStore} from './preferences.js?v=e353460ef62297e5'
 import {appearances,createPortrait} from './portrait.js?v=f61896fb12676d78'
 import {createMoveMenu,paintRoutes} from './route-preview.js?v=f75cafb77332dded'
 import {OUTDOOR,RUN} from '../character.js?v=013605594ba1a8c5'
-import {zone,EPS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=319cf9f418560d6a'
-import {NavigationDebug} from './debug.js?v=842c4e688ea24f87'
-export {CHARACTER_TURN_RADIUS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=319cf9f418560d6a'
+import {ARRIVAL_TOLERANCE,groundPace,EPS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=a63f8939ce8e462f'
+import {NavigationDebug} from './debug.js?v=d1cf30feef2f9540'
+export {CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=a63f8939ce8e462f'
 
 // identity publishes a ready profile only after active island membership
 // and my_residence have both been checked by the existing auth flow.
@@ -235,10 +235,9 @@ export class CharacterModeManager{
  canPreview(){
   return this.canCommand()&&!selected&&!buildingInteractions.target&&$('#resident').hidden
  }
- groundZone(pt){return zone(dist(this.actor.position,worldAt(pt)))}
  cursor(pt){
   if(!this.canPreview())return ''
-  return this.groundZone(pt)==='turn'?'alias':'crosshair'
+  return groundPace(dist(this.actor.position,worldAt(pt)))==='idle'?'default':'crosshair'
  }
  blocked(goal){
   const pt=screen(goal),pixel=project(goal)
@@ -264,7 +263,7 @@ export class CharacterModeManager{
   if(!route)return null
   const distance=dist(from,click),adjusted=dist(from,route.goal)
   const run=this.actor.environment===OUTDOOR&&
-   (site?Math.max(distance,adjusted,route.length)>CHARACTER_DIRECT_MOVE_RADIUS+EPS:zone(distance,adjusted,route.length)==='preview')
+   (site?Math.max(distance,adjusted,route.length)>CHARACTER_DIRECT_MOVE_RADIUS+EPS:groundPace(distance)==='run')
   return {...route,distance,adjusted,run,site,origin:[...from]}
  }
  destination(pt,target=mapTarget(pt)){
@@ -272,16 +271,12 @@ export class CharacterModeManager{
   this.cancelRestore()
   const click=worldAt(pt),distance=dist(this.actor.position,click)
   this.halt()
-  if(zone(distance)==='turn'){
-   if(distance>EPS)this.player.face(this.actor,click)
-   this.debug.point(click)
-   return
-  }
+  if(groundPace(distance)==='idle')return
   if(this.blocked(click))return this.fail()
   const route=this.prepare(click)
   if(!route)return this.fail()
-  if(route.adjusted<.18)return
-  this.request(route)
+  if(route.adjusted<ARRIVAL_TOLERANCE)return
+  this.request(route,true)
  }
  request(route,confirmed=false){
   this.cancelRestore()
@@ -306,7 +301,7 @@ export class CharacterModeManager{
    this.approach:this.approachSite(site)
   this.halt()
   if(!route)return this.fail()
-  if(route.adjusted>=.18)this.request(route,true)
+  if(route.adjusted>=ARRIVAL_TOLERANCE)this.request(route,true)
  }
  start(route){
   this.cancelPreview()
@@ -361,12 +356,11 @@ export class CharacterModeManager{
     if(plan)route={...plan,run:old.run,distance:dist(from,old.goal),adjusted:dist(from,old.goal),origin:[...from]}
    }
    if(!route){this.fail();return returnToLane()}
-   if(route.adjusted<.18)return this.halt()
+   if(route.adjusted<ARRIVAL_TOLERANCE)return this.halt()
    this.cancelPreview()
-   if(waiting||(!old.run&&route.length>CHARACTER_DIRECT_MOVE_RADIUS+EPS&&this.actor.environment===OUTDOOR)){
+   if(waiting){
     this.halt()
-    route.run=this.actor.environment===OUTDOOR
-    return this.request(route)
+    return this.request(route,true)
    }
    this.debug.point(route.click,route)
    this.start(route)

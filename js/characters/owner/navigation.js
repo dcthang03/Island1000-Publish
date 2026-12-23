@@ -1,4 +1,4 @@
-import {LaneGrid,key} from './lanes.js?v=f5f8cefd47d54624'
+import {LaneGrid,key} from './lanes.js?v=bdc8ae53f147ea38'
 import {onDeck} from '../captain.js?v=ba08988dd895dc1e'
 
 let revision=0,cache=null,signature

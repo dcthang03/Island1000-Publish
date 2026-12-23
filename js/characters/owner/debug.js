@@ -1,4 +1,4 @@
-import {CHARACTER_TURN_RADIUS,CHARACTER_DIRECT_MOVE_RADIUS,pedestrian} from './rules.js?v=319cf9f418560d6a'
+import {CHARACTER_DIRECT_MOVE_RADIUS,pedestrian} from './rules.js?v=a63f8939ce8e462f'
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
 const colors=['#fc425d69','#00000000','#14beb188','#d8ef4385','#ff8912d9','#1bbdc44f']
 // Build only while inspecting. The regular game never allocates this layer.
@@ -34,7 +34,7 @@ export class NavigationDebug{
   panel.className='glass'
   panel.innerHTML='<button type="button" title="Bật hoặc tắt lớp kiểm tra (N)">Tuyến đường · N</button>'+
    '<div><i></i>Đường <i></i>Mép cỏ <i></i>Cắt góc <i></i>Vật cản</div>'+
-   '<div>Vòng 3 m / 12 m · × Điểm bấm · ◎ Đích</div>'+
+   '<div>Vòng 12 m · × Điểm bấm · ◎ Đích</div>'+
    '<div>Nét đứt · Gốc &nbsp; Nét liền · Đã làm mượt</div><output></output>'
   this.dedicated=this.enabled
   const toggle=()=>{
@@ -87,7 +87,6 @@ export class NavigationDebug{
    ctx.strokeStyle=color;ctx.lineWidth=1.8/scale
    ctx.beginPath();ctx.arc(...p,r,0,2*Math.PI);ctx.stroke()
   }
-  ring(actor.position,CHARACTER_TURN_RADIUS,'#fff7bb')
   ring(actor.position,CHARACTER_DIRECT_MOVE_RADIUS,'#ffffff')
   const path=(a,col,w,dash)=>{
    ctx.strokeStyle=col;ctx.lineWidth=w/scale;ctx.setLineDash(dash)

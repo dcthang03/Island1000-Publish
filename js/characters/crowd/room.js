@@ -4,17 +4,17 @@ import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=a1b26ece7fd4ebda'
 import {captain,foreground,makeCaptain} from '../captain.js?v=ba08988dd895dc1e'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
-import {NavigationController} from '../owner/navigation.js?v=1021bd948d1fb726'
-import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
+import {NavigationController} from '../owner/navigation.js?v=837f7f4dd770bca8'
+import {groundPace} from '../owner/rules.js?v=a63f8939ce8e462f'
 import {createPortrait,appearances} from '../owner/portrait.js?v=f61896fb12676d78'
 import {paintRoutes,trail} from '../owner/route-preview.js?v=f75cafb77332dded'
-import {CrowdRenderer} from './renderer.js?v=89c7fc5cc5f16cb8'
+import {CrowdRenderer} from './renderer.js?v=73aa5ab716419245'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
-import {inspect as inspectCaptain} from '../preview.js?v=44de9be133e1b0f2'
+import {inspect as inspectCaptain} from '../preview.js?v=bc745dc0a46bbef0'
 import {Encounters} from './meet.js?v=3a9a2028b54a38a8'
-import {Link} from './link.js?v=a968f3868e6928b7'
+import {Link} from './link.js?v=ddcbc9257624e393'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -247,11 +247,10 @@ class RoomView{
   hoverHouse(null);this.camera.focus()
  }
  canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
- groundZone(pt){return this.actor?zone(dist(worldAt(pt),this.actor.position)):''}
  cursor(pt){
   if(!this.canCommand()||this.player.action?.interruptible===false)return 'unavailable'
-  if(this.groundZone(pt)==='turn')return 'default'
   const p=worldAt(pt)
+  if(groundPace(dist(p,this.actor.position))==='idle')return 'default'
   if(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))return 'unavailable'
   return !this.navigation.stale()&&this.navigation.walkable(p)?'move':'unavailable'
  }
@@ -272,7 +271,7 @@ class RoomView{
  destination(pt){
   if(!this.canCommand()||this.player.action?.interruptible===false)return
   const p=worldAt(pt)
-  if(this.groundZone(pt)!=='turn'&&(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))){
+  if(groundPace(dist(p,this.actor.position))!=='idle'&&(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))){
    if(!this.player.action)this.halt()
    return notice('Không tìm thấy lối đi phù hợp.')
   }

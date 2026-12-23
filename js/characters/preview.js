@@ -113,7 +113,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(!shared&&ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js?v=408a012e2cc4086f')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=834697ccf764223d')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

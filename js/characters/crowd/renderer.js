@@ -1,9 +1,12 @@
+import {SmartTargets} from './targets.js?v=15ed17fd78f184e4'
+import {characterOutline,paintOutline} from './outline.js?v=3f9c56f4f53997d2'
 import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=a1b26ece7fd4ebda'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{
  banks=new Map()
  layers=[]
+ targets=new SmartTargets(this)
  constructor(captain,sheets,foreground,inspect){
   super(captain,[],foreground,inspect)
   this.banks.set('NPC_001',this.homeBank)
@@ -77,6 +80,7 @@ export class CrowdRenderer extends CharacterEngine{
   }
   this.nameplates.draw(this.order,bounds,[],this.control?.actor)
   this.control?.encounters?.place()
+  this.outlined=this.targets.selected()
   return this.slots
  }
  draw(bounds,group,index){
@@ -88,23 +92,29 @@ export class CrowdRenderer extends CharacterEngine{
     layer=this.layers[n++]??=new PIXI.Container()
     group.addChildAt(layer,depth)
    }
-   const paint=({art,x,y,w,h},alpha=1)=>{
+   const paint=(item,alpha=1,outline=false)=>{
+    const {art,x,y,w,h}=item
     if(layer){
      const t=art.texture||tex(art)
      const node=layer.children[j++]||layer.addChild(new PIXI.Sprite(t))
      node.alpha=alpha;node.visible=true;node.texture=t;node.position.set(x,y);node.width=w;node.height=h
+     if(outline){
+      this.glow??=characterOutline()
+      if(node.filters?.[0]!==this.glow)node.filters=[this.glow]
+     }else if(node.filters?.length)node.filters=null
      node.tint=worldTint();renderer.activeTextures.add(t.source)
     }else{
      const src=art.source
      const before=renderer.ctx.globalAlpha
      renderer.ctx.globalAlpha=before*alpha
+     if(outline)paintOutline(renderer.ctx,item,this.buffer??=board(1,1),camera.scale)
      renderer.ctx.drawImage(src,...(art.crop||[0,0,src.width,src.height]),x,y,w,h)
      renderer.ctx.globalAlpha=before
      renderer.activeTextures.add(src)
     }
    }
    for(const b of bodies){
-    paint(b.shadow,b.actor.carAlpha);paint(b,b.actor.carAlpha)
+    paint(b.shadow,b.actor.carAlpha);paint(b,b.actor.carAlpha,b.actor===this.outlined)
     for(const o of b.masks)paint(o.packet??=cutout(o.outline))
    }
    if(layer)for(;j<layer.children.length;j++)layer.children[j].visible=false
@@ -112,6 +122,8 @@ export class CrowdRenderer extends CharacterEngine{
  }
  detach(){for(const layer of this.layers)if(layer.parent)layer.removeFromParent()}
  resetViews(){
+  this.targets.clear()
+  this.outlined=null
   this.nameplates.destroy()
   for(const l of this.layers)l.destroy({children:true})
   this.layers.length=this.order.length=0
@@ -120,6 +132,7 @@ export class CrowdRenderer extends CharacterEngine{
  destroy(){
   this.resetViews()
   for(const b of this.banks.values())if(b!==this.homeBank)b.release()
+  this.glow?.destroy();this.buffer=null
   this.banks.clear();super.destroy()
  }
 }

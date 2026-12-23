@@ -1,5 +1,5 @@
 import {desktop,outdoors} from './social-ui.js?v=cee67bf9e6481b5f'
-import {Intent} from './intent.js?v=70042a5cc40fdd7a'
+import {Intent} from './intent.js?v=06b18ed33be9e57b'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
 import {mpConfig} from './network.js?v=ecc0183a4cc49f8d'
 

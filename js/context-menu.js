@@ -272,7 +272,7 @@ const mapMenu=(()=>{
   if(actor){
    if(key(actor)!==c.targetKey||!v?.engine.entities.includes(actor))return false
    const contact=v.encounters.contacts.get(actor.id)
-   if(contact&&contact.ticket!==c.ticket||c.mode!==actor.controllerMode||c.version!==actor.npcVersion)return false
+   if(contact?.ticket!==c.ticket||c.mode!==actor.controllerMode||c.version!==actor.npcVersion)return false
   }
   return true
  }
@@ -297,7 +297,8 @@ const mapMenu=(()=>{
   const {v,target}=current
   current=null
   observer?.disconnect()
-  if(v&&target.actor&&v.watch===target.actor){v.watch=null;invalidate()}
+  if(v&&target.actor&&v.watch===target.actor)v.watch=null
+  if(target.actor)invalidate()
   panel.classList.add('miOut')
   panel.inert=true
   const done=()=>{panel.hidden=true;panel.replaceChildren()}
@@ -308,6 +309,7 @@ const mapMenu=(()=>{
  function open(pt,target){
   close(true)
   const v=npcSystem?.control,a=target.actor
+  v?.engine?.targets?.clear()
   if(draft||visiting||$('dialog[open]')||!$('#library').hidden)return
   if(!a&&!target.house&&!buildings.has(target.kind)&&!v?.player)return
   if((target.house||buildings.has(target.kind))&&v?.encounters?.locked)return
@@ -348,13 +350,13 @@ const mapMenu=(()=>{
   observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
   fit()
  }
- function context(pt){
+ function context(pt,target=mapTarget(pt)){
   const v=npcSystem?.control
-  const target=mapTarget(pt,true)
   if(v?.canCommand()&&!v.chat?.session&&!v.chat?.starting&&target.actor!==v.player)
    v.link.face(target.actor?.position??worldAt(pt))
   open(pt,target)
  }
  return {open,context,close,refresh,register,publicTarget,visitPublic,
+  get selectedActor(){return current?.target.kind==='character'?current.target.actor:null},
   get panel(){return current?panel:null},get active(){return !!current}}
 })()

@@ -35,6 +35,7 @@ function mapControls(){
  window.addEventListener('blur',invalidateTap)
  // Chuột phải chỉ phát lệnh ở pointerup. contextmenu có thể đến trước hoặc sau tùy hệ điều hành.
  const gameplay=()=>shared&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')
+ const targets=()=>shared&&desktopHUD?npcSystem?.targets:null
  let right,dismiss=false,swallow=false
  if(shared){
   // Nhấn phải trên vòng cũ cũng chọn lại điểm bản đồ. Chuột trái vẫn được bảng giữ riêng.
@@ -62,7 +63,7 @@ function mapControls(){
     e.stopImmediatePropagation();e.preventDefault()
    }
   },true)
-  const clearPointer=()=>{right=null;dismiss=false;swallow=false;mapMenu.close(true)}
+  const clearPointer=()=>{targets()?.clear();right=null;dismiss=false;swallow=false;mapMenu.close(true)}
   window.addEventListener('blur',clearPointer)
   document.addEventListener('visibilitychange',clearPointer)
  }
@@ -72,11 +73,16 @@ function mapControls(){
    e.preventDefault()
    if(fingers.size||e.buttons&1)return
    mapMenu.close(true)
-   right={id:e.pointerId,start:xy(e),revision,actor:activePlayer(),seat:npcSystem?.control?.link?.seat}
+   const start=xy(e),picker=targets()
+   const lock=picker?.begin(start)
+   // Khóa cả trường hợp không có ai ở điểm nhấn, tránh bắt người vừa chạy ngang.
+   const target=lock?(lock.actor?{kind:'character',actor:lock.actor}:mapSurface(start)):mapTarget(start)
+   right={id:e.pointerId,start,revision,actor:activePlayer(),seat:npcSystem?.control?.link?.seat,picker,lock,target}
    if(e.isTrusted)view.setPointerCapture(e.pointerId)
    return
   }
   if(e.button!==0||right)return
+  targets()?.clear()
   // A tap can retarget the actor during Find. Pan and zoom cancel via setCamera.
   if(!fingers.size){
    tapRevision=revision
@@ -96,8 +102,10 @@ function mapControls(){
   fingers.set(e.pointerId,xy(e))
  }
  const pointAt=pt=>{
-  const target=mapTarget(pt,shared)
-  npcSystem?.control?.highlight?.(target.actor)
+  const picker=targets()
+  const actor=picker&&!mapMenu.active?picker.move(pt):null
+  const target=actor?{kind:'character',actor}:picker?mapSurface(pt):mapTarget(pt)
+  if(!picker)npcSystem?.control?.highlight?.(target.actor)
   const cursor=target.kind==='ground'?(activePlayer()?npcSystem.control.cursor(pt):'grab'):
    target.house?undefined:'interact'
   hoverHouse(target.house||null,cursor)
@@ -129,14 +137,15 @@ function mapControls(){
   }
   fingers.set(e.pointerId,now)
  }
- view.onpointerleave=()=>{npcSystem?.control?.highlight?.(null);hoverHouse(null);if(shared)harbour.hover(false)}
+ view.onpointerleave=()=>{if(!right){targets()?.clear();npcSystem?.control?.highlight?.(null)}hoverHouse(null);if(shared)harbour.hover(false)}
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(right?.id===e.pointerId){
    const r=right
    right=null
-   if(e.type==='pointerup'&&e.button===2&&!e.buttons&&!r.drag&&dist(xy(e),r.start)<=4&&gameplay()&&
+   const valid=r.picker?r.picker.finish(r.lock)&&r.picker===targets():!targets()
+   if(valid&&e.type==='pointerup'&&e.button===2&&!e.buttons&&!r.drag&&dist(xy(e),r.start)<=4&&gameplay()&&
      r.actor===activePlayer()&&r.seat===npcSystem?.control?.link?.seat&&revision===r.revision&&
-     (!e.isTrusted||document.elementFromPoint(...xy(e))===view))mapMenu.context(xy(e))
+     (!e.isTrusted||document.elementFromPoint(...xy(e))===view))mapMenu.context(xy(e),r.target)
    return
   }
   if(!fingers.delete(e.pointerId))return
