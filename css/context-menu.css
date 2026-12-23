@@ -58,3 +58,14 @@
 .miVacant::before{content:'';display:block;border-radius:50%;width:.4em;height:.4em;background:#a9d5c967;box-shadow:0 0 0 4px #abded010}
 @keyframes miEnter{from{opacity:0;scale:.965}to{opacity:1;scale:1}}
 @keyframes miLeave{from{opacity:1;scale:1}to{opacity:0;scale:.97}}
+
+.miRing .miWithActions{inset:25% 27%;gap:.3em}
+.miWithActions .miAvatar{width:2.65em;height:2.65em}
+.miWithActions strong{max-width:100%;font-size:.9em;-webkit-line-clamp:1}
+.miStatus{color:var(--mint);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.73em}
+.miPages{display:flex;align-items:center;gap:.5em;font-size:.85em}
+#mapContextMenu .miPages button{
+ min-width:1.6em;min-height:1.6em;padding:0;border:1px solid var(--line);border-radius:50%;color:var(--mint);font-size:1.25em
+}
+.miSymbol{font:normal 1.25em/1.1 system-ui}
+#mapContextMenu .miRing .miPlaying:disabled{background:#22534c;border-color:var(--mint);color:#c4ffdf;opacity:1}

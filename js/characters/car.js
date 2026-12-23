@@ -25,6 +25,7 @@ async function readClip(client,island,a,signal){
  const fetchBytes=(p,s)=>bytes(client,island,p,s,signal)
  const atlas=JSON.parse(new TextDecoder().decode(await fetchBytes(a.spriteJsonUrl,a.checksum)))
  if(atlas.format!=='car-atlas-v1'||atlas.characterId!==a.characterId||atlas.animation.animationKey!==a.animationKey||
+  ['frameCount','duration','loop','sourceFps','directions'].some(k=>atlas.animation[k]!==a[k])||
   atlas.frames.length!==a.frameCount*a.directions||atlas.pages.length!==a.pages.length)throw Error('Sai atlas CAR')
  const pages=[],frames=[]
  const dispose=()=>{
@@ -54,6 +55,8 @@ async function readClip(client,island,a,signal){
   }
   for(const [i,x,y,w,h,ax,ay] of atlas.frames){
    const {image,texture}=pages[i]
+   if(![i,x,y,w,h].every(Number.isInteger)||![ax,ay].every(Number.isFinite)||
+      x<0||y<0||w<=0||h<=0||x+w>image.width||y+h>image.height)throw Error('Sai khung hình CAR')
    const art={source:image,crop:[x,y,w,h],anchor:[ax,ay]}
    if(texture)art.texture=new PIXI.Texture({source:texture.source,frame:new PIXI.Rectangle(x,y,w,h)})
    frames.push(art)
@@ -66,9 +69,11 @@ export class CharacterAssetLoader{
  constructor(client,{island='diary-island',settings=()=>({}),changed=()=>{},reader=readClip,banks=new Map()}={}){
   Object.assign(this,{client,island,settings,changed,reader,banks})
   this.catalog=new Map()
+  this.indexes=new WeakMap()
   this.aliases=new Map()
   this.cache=new Map()
   this.actors=new Map()
+  this.actions=new Map()
   this.pictures=new Map()
   this.life=new AbortController()
   this.retry=new Map()
@@ -174,7 +179,16 @@ export class CharacterAssetLoader{
  getCharacters(){return [...this.catalog.values()]}
  getCharacter(id){return this.catalog.get(id)??this.catalog.get(this.aliases.get(id))}
  getAvailableAnimations(id){return this.getCharacter(id)?.animations??[]}
- find(id,key){return this.getAvailableAnimations(id).find(a=>a.animationKey===key)}
+ find(id,key){
+  const list=this.getCharacter(id)?.animations
+  if(!list)return
+  let index=this.indexes.get(list)
+  if(!index){
+   index=new Map(list.map(a=>[a.animationKey,a]))
+   this.indexes.set(list,index)
+  }
+  return index.get(key)
+ }
  hasAnimation(id,key){return !!this.find(id,key)}
  async loadAnimation(id,key){
   if(this.closed)throw Error('Phiên đã đóng')
@@ -220,13 +234,55 @@ export class CharacterAssetLoader{
   const {clip,frames,release}=handle
   const settings=this.settings(clip.characterId,clip.animationId)??{}
   const playback=settings.animationPlaybackSpeed??clip.defaultAnimationPlaybackSpeed
-  return {clip,release,movementSpeed:settings.movementSpeed??clip.defaultMovementSpeed,
+  return {clip,frames,release,movementSpeed:settings.movementSpeed??clip.defaultMovementSpeed,
    characterScale:settings.characterScale??1,animationPlaybackSpeed:playback,
-   at:(seconds,direction=0)=>frames[frameIndex(clip,seconds*playback,direction)]}
+   at:(seconds,direction=0,sourceTime=false)=>frames[frameIndex(clip,sourceTime?seconds:seconds*playback,direction)]}
+ }
+ // Chỉ yêu cầu gói hành động sau khi renderer xác định nhân vật trong vùng nhìn.
+ dropAction(actor){
+  actor.actionArt=null
+  this.actions.get(actor)?.handle?.release()
+  this.actions.delete(actor)
+ }
+ actionFrame(actor,id){
+  const s=actor.action,clip=this.find(id,s.animationKey)
+  if(!clip||clip.characterId!==id||clip.assetVersion!==s.assetVersion||clip.checksum!==s.checksum||
+     clip.sourceFps!==s.sourceFps||clip.duration!==s.duration||clip.loop!==s.loop||
+     actor.carPack&&actor.carPack.id!==id||s.failed||s.ended){
+   this.dropAction(actor)
+   return
+  }
+  let entry=this.actions.get(actor)
+  if(entry?.state!==s){
+   this.dropAction(actor)
+   entry={state:s}
+   this.actions.set(actor,entry)
+   const current=()=>this.actions.get(actor)===entry&&actor.action===s
+   this.playAnimation(id,s.animationKey).then(handle=>{
+    if(!current()){handle?.release();return}
+    const actual=this.find(id,s.animationKey)
+    if(!handle||!actual||stamp(actual)!==stamp(clip)||stamp(handle.clip)!==stamp(clip)||
+       handle.clip.animationKey!==s.animationKey||handle.clip.characterId!==id){
+     handle?.release()
+     s.failed=true
+     return
+    }
+    entry.handle=handle
+    this.changed(this)
+   }).catch(()=>{if(current())s.failed=true})
+  }
+  // ICC đã được tính vào thời gian nguồn ở ActionRegistry.
+  const art=s.frame>=0&&entry.handle?.at(s.seconds,actor.direction,true)
+  actor.actionArt=art?entry.handle:null
+  return art
  }
  // Với nhân vật mạng, pha và trạng thái luôn do mô phỏng hiện có quyết định.
  frame(actor){
   const id=actor.assetId??actor.characterId??actor.appearanceId
+  if(actor.action){
+   const art=this.actionFrame(actor,id)
+   if(art)return art
+  }
   const requested=actor.state.toLowerCase()
   if(actor.carPack){
    const handle=actor.carPack.clips.get(requested)??actor.carPack.clips.get('idle')
@@ -234,11 +290,11 @@ export class CharacterAssetLoader{
    return handle.frames[frameIndex(handle.clip,t,actor.direction)]
   }
   const clip=this.find(id,requested)??this.find(id,'idle')
-  if(!clip){this.drop(actor);return}
+  if(!clip){this.dropBase(actor);return}
   const key=clip.animationKey
   let state=this.actors.get(actor)
   if(state?.id!==id||state?.key!==key){
-   this.drop(actor)
+   this.dropBase(actor)
    state={id,key,last:-1}
    this.actors.set(actor,state)
   }
@@ -270,12 +326,17 @@ export class CharacterAssetLoader{
   return active.frames[frameIndex(active.clip,phase*active.clip.duration,actor.direction)]
  }
  drop(actor){
+  this.dropAction(actor)
+  this.dropBase(actor)
+ }
+ dropBase(actor){
   const state=this.actors.get(actor)
   state?.current?.release()
   state?.pending?.release()
   this.actors.delete(actor)
  }
  retain(actors){
+  for(const actor of this.actions.keys())if(!actors.has(actor))this.dropAction(actor)
   for(const actor of this.actors.keys())if(!actors.has(actor))this.drop(actor)
  }
  clear(){

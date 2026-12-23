@@ -1,19 +1,19 @@
-import {ActionRegistry} from '../action-registry.js?v=beb660d856ddd0aa'
-import {CharacterAssetLoader} from '../car.js?v=52b375dccc0e9005'
-import {loadAtlas,FrameBank} from '../engine.js?v=f3cba957eb5e0c1c'
+import {ActionRegistry} from '../action-registry.js?v=71b512a9d7ef3356'
+import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
+import {loadAtlas,FrameBank} from '../engine.js?v=e1ed677055a33fdc'
 import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
 import {NavigationController} from '../owner/navigation.js?v=a3a85b3e990ad482'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
 import {createPortrait,appearances} from '../owner/portrait.js?v=1db774875349e898'
 import {paintRoutes,trail} from '../owner/route-preview.js?v=bdeab4053d6632be'
-import {CrowdRenderer} from './renderer.js?v=5755260f9fa8f14b'
+import {CrowdRenderer} from './renderer.js?v=78298738f8f44582'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=e920806f96612bca'
 import {CharacterSwitch,ownerPortrait} from './switch.js?v=f377dd0d6ba89dec'
-import {inspect as inspectCaptain} from '../preview.js?v=075030a76edc3ad3'
-import {Encounters} from './meet.js?v=cf03fc0fdd680016'
-import {Link} from './link.js?v=2751855b689dc94e'
+import {inspect as inspectCaptain} from '../preview.js?v=57bcf9e228c40a74'
+import {Encounters} from './meet.js?v=1ca4e482006db0ef'
+import {Link} from './link.js?v=698afbf702cdad95'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -140,7 +140,7 @@ class RoomView{
  frame(f){
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
-  this.actions.update(f)
+  this.actions.update(f,this.diag.ping,now)
   this.switcher?.control(f)
   for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed,carId,version,scale] of f.people){
    let a=this.roster.get(id)
@@ -154,6 +154,7 @@ class RoomView{
    a.instanceId=instance?.instanceId??id
    a.controllerMode=instance?.controller??(id===f.own&&f.active?'Human':'None')
    a.assetId=instance?.characterId??carId??model
+   this.actions.bind(a,this.engine.car)
    if(this.switcher)this.switcher.sync(a,carId,version,name,scale,id===f.own)
    else a.displayName=name
    const position=[x,y]
@@ -209,6 +210,7 @@ class RoomView{
   if(!this.player&&!this.guest)mapMenu.close(true)
  }
  empty(){
+  this.actions.reset()
   mapMenu.close(true)
   this.switcher?.reset()
   this.encounters.reset()
@@ -251,15 +253,21 @@ class RoomView{
  }
  halt(){
   if(!this.player||this.encounters.halt())return
+  if(this.player.action)return this.actions.stop(this)
   this.release()
   this.link.intent.halt()
  }
- cancelPreview(){return false}
+ cancelPreview(){
+  if(!this.canCommand()||!this.player.action)return false
+  if(this.player.action.interruptible)this.actions.stop(this)
+  return true
+ }
  destination(pt){
-  if(!this.canCommand())return
+  if(!this.canCommand()||this.player.action?.interruptible===false)return
   const p=worldAt(pt)
   if(this.groundZone(pt)!=='turn'&&(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))){
-   this.halt();return notice('Không tìm thấy lối đi phù hợp.')
+   if(!this.player.action)this.halt()
+   return notice('Không tìm thấy lối đi phù hợp.')
   }
   this.release();this.link.intent.push('point',{goal:p})
  }
@@ -270,7 +278,7 @@ class RoomView{
   invalidate();return this.approach
  }
  visitSite(site){
-  if(!this.canCommand()||(site!=='port'&&!site?.parcel))return
+  if(!this.canCommand()||this.player.action?.interruptible===false||(site!=='port'&&!site?.parcel))return
   this.release()
   if(site==='port'&&this.link.pointer)this.link.intent.push('door',{house:'port'})
   else if(site==='port')this.link.intent.push('point',{goal:this.navigation.door('port')})
@@ -289,10 +297,12 @@ class RoomView{
   this.encounters.scene()
   if(draft||visiting)this.camera.free()
   if(this.approach&&buildingInteractions.target!==this.approach.site&&this.approach.site!=='port')this.approach=null
-  for(const a of this.world.people)if(a.playbackFps){
+  const now=performance.now()
+  for(const a of this.engine.displayed)if(this.actions.tick(a,now))invalidate()
+  for(const a of this.world.people)if(a.playbackFps&&!a.actionArt){
    const frame=a.frame
    a.phase=(a.phase+dt*a.playbackFps)%a.atlas.clips[a.state]
-   if(a.carPack||a.frame!==frame)invalidate()
+   if(this.engine.displayed.has(a)&&(a.carPack||a.frame!==frame))invalidate()
   }
   for(const a of this.world.people)if(a.samples){
    const step=(performance.now()-a.start)*.03,i=Math.floor(step)

@@ -68,25 +68,73 @@ const mapMenu=(()=>{
  function message(text){return make(panel,'small','miNote',text)}
  function wheel(v,a){
   panel.classList.add('miWheel')
-  const options=v.actions.list(v.engine.car,a)
-  const catalog=v.engine.car?.getCharacter(a.assetId)
-  current.update=()=>{if(v.engine.car?.getCharacter(a.assetId)!==catalog)close()}
+  const catalog=v.actions.catalog,model=v.engine.car?.getCharacter(a.assetId)
+  const options=v.actions.list(v.engine.car,a),pages=Math.ceil(options.length/8)
+  let page=0,buttons=[]
   const ring=make(panel,'div','miRing')
   const core=make(ring,'div','miCore')
   avatar(core,a)
   make(core,'strong','',a.displayName)
-  const count=Math.max(8,options.length)
-  for(let i=0;i<count;i++){
-   const item=options[i]
-   const b=item?action(item.displayName,item.icon,()=>v.actions.invoke(v,item.actionKey),ring).b:
-    make(ring,'span','miVacant')
-   if(item)b.title=item.displayName
-   else b.setAttribute('aria-hidden','true')
-   const t=i*Math.PI*2/count
-   b.style.left=50+38*Math.sin(t)+'%'
-   b.style.top=50-38*Math.cos(t)+'%'
+  const status=make(core,'small','miStatus')
+  function update(){
+   if(catalog!==v.actions.catalog||v.engine.car?.getCharacter(a.assetId)!==model)return close(true)
+   const active=options.find(item=>item.actionKey===a.action?.actionKey)
+   status.hidden=!active
+   if(active)status.textContent='Đang thực hiện · '+active.displayName
+   for(const {b,item} of buttons){
+    b.disabled=!v.actions.available(v,item)
+    b.classList.toggle('miPlaying',active===item)
+    b.setAttribute('aria-current',String(active===item))
+    b.title=item.displayName+' · '+(active===item?'Đang thực hiện':b.disabled?'Chưa thể thực hiện':item.loop?'Lặp lại':'Một lần')
+   }
+  }
+  function draw(){
+   buttons=[]
+   for(const slot of ring.querySelectorAll('.miAction,.miVacant'))slot.remove()
+   for(let i=0;i<8;i++){
+    const item=options[page*8+i]
+    let b
+    if(item){
+     const cell=action(item.displayName,item.icon,()=>v.actions.invoke(v,item.actionKey,catalog),ring)
+     b=cell.b
+     if(!Object.hasOwn(paths,item.icon)&&item.icon&&[...item.icon].length<=4){
+      const icon=make(b,'i','miSymbol',item.icon)
+      icon.setAttribute('aria-hidden','true')
+      cell.path.parentNode.replaceWith(icon)
+     }
+     buttons.push({b,item})
+    }else{
+     b=make(ring,'span','miVacant')
+     b.setAttribute('aria-hidden','true')
+    }
+    const t=i*Math.PI/4
+    b.style.left=50+38*Math.sin(t)+'%'
+    b.style.top=50-38*Math.cos(t)+'%'
+   }
+   update()
   }
   if(!options.length)message('Chưa có hành động khả dụng')
+  else{
+   core.classList.add('miWithActions')
+   if(pages>1){
+    const nav=make(core,'div','miPages')
+    const turn=(delta,title,symbol)=>{
+     const b=make(nav,'button','',symbol)
+     b.type='button';b.setAttribute('aria-label',title)
+     b.onclick=()=>{
+      if(!valid())return close()
+      page=(page+delta+pages)%pages
+      count.textContent=(page+1)+' / '+pages
+      draw()
+     }
+    }
+    turn(-1,'Trang trước','‹')
+    const count=make(nav,'span','','1 / '+pages)
+    turn(1,'Trang sau','›')
+   }
+  }
+  current.update=update
+  draw()
  }
  function self(v,a,pt){
   heading(a.displayName,'Đang điều khiển','person',a)

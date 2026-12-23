@@ -1,36 +1,90 @@
-// Chỉ đọc danh mục đã có trong bộ nhớ. Một khóa cần cả quyền từ phòng và bộ xử lý tương ứng.
-const locomotion=new Set(['idle','walk','run'])
+// Thời gian nguồn tính bằng giây. Mốc từ máy chủ tính bằng mili giây, độc lập đồng hồ hệ điều hành.
 export class ActionRegistry{
- handlers=new Map()
- allowed=new Set()
- register(actionKey,run){
-  if(typeof run==='function')this.handlers.set(actionKey,run)
+ constructor(){this.reset()}
+ reset(){
+  this.catalog=this.epoch=this.offset=null
+  this.allowed=new Map()
+  this.states=new Map()
+  this.enabled=false
  }
- update(frame){
-  if(frame.full)this.allowed=new Set(Array.isArray(frame.actionKeys)?frame.actionKeys:[])
+ calibrate(time,ping,now=performance.now()){
+  if(!this.enabled||!Number.isFinite(time))return
+  const sample=time+Math.min(1000,Math.max(0,ping||0)/2)-now
+  if(this.offset==null||Math.abs(sample-this.offset)>1000)this.offset=sample
+  else this.offset+=Math.max(-8,Math.min(8,(sample-this.offset)*.25))
+ }
+ update(f,ping,now=performance.now()){
+  if(this.epoch!==f.epoch){this.reset();this.epoch=f.epoch}
+  if(f.full)this.enabled=f.actionProtocol===1
+  if(!this.enabled){this.reset();return}
+  this.calibrate(f.time,ping,now)
+  if(f.full||f.actionKeys){
+   const keys=new Set(f.actionKeys)
+   this.catalog=f.actionCatalog
+   this.allowed=new Map((f.actionOptions??[]).filter(a=>a.enabled&&keys.has(a.actionKey)).map(a=>[a.actionKey,a]))
+  }
+  if(!f.actions&&!f.full)return
+  const next=new Map()
+  for(const [id,s] of Object.entries(f.actions??{})){
+   if(s.actorId!==id||s.state==='CANCELLED'||!s.actionInstanceId||!(s.duration>0&&s.playbackSpeed>0&&s.sourceFps>0))continue
+   const old=this.states.get(id)
+   // Giữ tham chiếu, bộ nhớ tải lỗi và tiến độ qua các snapshot cùng phiên.
+   const item=old?.actionInstanceId===s.actionInstanceId?old:{}
+   if(!item.revision||s.revision>item.revision)Object.assign(item,s)
+   next.set(id,item)
+  }
+  this.states=next
+ }
+ bind(actor,loader){
+  const s=this.states.get(actor.id)
+  const next=s&&s.characterInstanceId===actor.instanceId&&s.characterId===actor.assetId?s:null
+  if(next!==actor.action){
+   loader?.dropAction(actor)
+   actor.action=next
+  }
+  if(next)this.tick(actor)
+ }
+ tick(actor,now=performance.now()){
+  const s=actor.action
+  if(!s)return false
+  const time=now+this.offset
+  const pos=s.offset+(time-s.anchorAt)*s.playbackSpeed/1000
+  s.seconds=Math.max(s.seconds??-Infinity,pos)
+  const end=s.endsAt!=null&&time>=s.endsAt||s.limit!=null&&s.seconds>=s.limit
+  s.ended=end
+  const frame=end||s.seconds<0?-1:Math.floor((s.seconds%s.duration)*s.sourceFps)
+  const changed=s.frame!==frame
+  s.frame=frame
+  return changed
  }
  list(car,actor){
-  const id=actor?.assetId??actor?.characterId
-  const model=car?.getCharacter(id)
-  if(!model||model.status!=='published'||model.enabled===false)return []
+  const id=actor?.assetId,model=car?.getCharacter(id)
+  if(!this.catalog||model?.status!=='published'||model.enabled===false||model.characterId!==id)return []
+  const clips=new Map(car.getAvailableAnimations(id).map(a=>[a.animationKey,a]))
   const rows=[]
-  for(const clip of car.getAvailableAnimations(id)){
-   const key=clip.animationKey
-   if(!key||locomotion.has(key.toLowerCase())||!clip.enabled||clip.status!=='published'||
-      !clip.pages?.length||!car.hasAnimation(id,key))continue
-   const meta=clip.metadata?.action??clip.metadata??{}
-   const actionKey=meta.actionKey??clip.actionKey??key
-   if(meta.enabled===false||!this.allowed.has(actionKey)||!this.handlers.has(actionKey))continue
-   rows.push({actionKey,animationKey:key,displayName:meta.displayName??clip.displayName??clip.animationName??key,
-    icon:meta.icon??clip.icon,category:meta.category??clip.category??'action',
-    sortOrder:meta.sortOrder??clip.sortOrder??100,duration:meta.duration??clip.duration,
-    loop:meta.loop??clip.loop??false,interruptible:meta.interruptible??clip.interruptible??true})
+  for(const item of this.allowed.values()){
+   const clip=clips.get(item.animationKey)
+   if(clip?.enabled&&clip.status==='published'&&clip.characterId===id&&clip.directions===16&&
+      clip.metadata?.format==='car-atlas-v1'&&clip.pages?.length&&clip.metadata.action?.enabled!==false&&
+      clip.assetVersion===item.assetVersion&&clip.checksum===item.checksum&&car.hasAnimation(id,item.animationKey))rows.push(item)
   }
   return rows.sort((a,b)=>a.sortOrder-b.sortOrder||a.displayName.localeCompare(b.displayName,'vi'))
  }
- invoke(view,key){
-  if(!view.canCommand())return
-  const action=this.list(view.engine.car,view.player).find(a=>a.actionKey===key)
-  if(action)this.handlers.get(key)(view,action)
+ available(v,item){
+  const s=v.player?.action
+  return v.canCommand()&&v.link.outdoors&&!v.encounters.current&&!v.encounters.pending&&
+   (!s||s.interruptible&&item.actionKey!==s.actionKey)
+ }
+ invoke(v,key,catalog){
+  const item=this.list(v.engine.car,v.player).find(a=>a.actionKey===key)
+  if(catalog!==this.catalog||!item||!this.available(v,item))return
+  v.link.intent.clear()
+  v.link.send('actionStart',{actionKey:key,catalog})
+ }
+ stop(v){
+  const s=v.player?.action
+  if(!s||v.switcher?.busy||!s.interruptible&&(!s.loop||s.limit!=null))return false
+  v.link.send('actionStop',{actionInstanceId:s.actionInstanceId})
+  return true
  }
 }

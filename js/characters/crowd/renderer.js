@@ -1,4 +1,4 @@
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=f3cba957eb5e0c1c'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=e1ed677055a33fdc'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{
@@ -44,6 +44,8 @@ export class CrowdRenderer extends CharacterEngine{
    const s=a.visualScale
    body.shadow=packet(plant('shade'),plus(a.renderPosition||a.position,[.1,-.06],s),.14*s)
    if(!visible(body,bounds)&&!visible(body.shadow,bounds))continue
+   // Khi camera quay lại, lấy thời gian hiện tại trước cả lần vẽ đầu tiên.
+   if(a.action)this.control.actions.tick(a)
    const art=this.car?.frame(a)
    if(art)body={...this.packet(a,art),shadow:body.shadow}
    this.displayed.add(a)

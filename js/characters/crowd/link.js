@@ -1,7 +1,7 @@
 import {desktop,outdoors} from './social-ui.js?v=a40164323c022ab4'
 import {Intent} from './intent.js?v=70042a5cc40fdd7a'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
-import {mpConfig} from './network.js?v=c22cfaee681887ca'
+import {mpConfig} from './network.js?v=ecc0183a4cc49f8d'
 
 // UI messages never interpolate credentials, exception strings or server payloads.
 const faults={
@@ -255,7 +255,13 @@ export class Link{
      }
      return
     }
-    if(f.type==='presence'){if(this.online&&f.epoch===this.epoch&&f.map===this.map&&f.seat===this.seat)this.diag.presence(f);return}
+    if(f.type==='presence'){
+     if(this.online&&f.epoch===this.epoch&&f.map===this.map&&f.seat===this.seat){
+      this.diag.presence(f)
+      this.view.actions.calibrate(f.time,this.diag.ping)
+     }
+     return
+    }
     if(f.type==='error'){
      if(f.reason==='network'){this.restart(false,'SERVER');return}
      this.stop(f.reason==='character'?'Chưa xác minh được nhân vật của bạn.':
@@ -278,7 +284,13 @@ export class Link{
      this.social=f.social===true&&desktop()
      this.pointer=this.social&&f.pointer===true
      this.outdoors=outdoors()
-     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{})})
+     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.actions===1?{actions:1}:{})})
+     return
+    }
+    if(f.type==='actionResult'){
+     if(f.seat!==this.seat)return
+     if(f.reason==='order')return this.restart()
+     notice(f.reason==='rate'?'Hãy chờ một chút rồi chọn lại.':f.reason==='locked'?'Hãy chờ hành động kết thúc.':'Hành động không còn khả dụng.')
      return
     }
     if(f.type==='faceResult')return

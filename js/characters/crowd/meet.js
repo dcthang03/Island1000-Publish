@@ -59,7 +59,7 @@ export class Encounters{
  place(){this.clouds.place()}
  canInvite(a,ticket){
   const contact=this.contacts.get(a.id)
-  if(!this.enabled||this.pending||this.view.switcher?.busy||this.view.roster.get(a.id)!==a||
+  if(!this.enabled||this.pending||this.view.player?.action||a.action||this.view.switcher?.busy||this.view.roster.get(a.id)!==a||
    !ticket||contact?.ticket!==ticket||contact.state!=='free'||a===this.view.actor)return false
   return !this.current||this.current.phase==='approach'&&this.current.target===a.id&&dist(this.view.actor.position,a.position)<=12
  }
@@ -84,6 +84,14 @@ export class Encounters{
  }
  controls(){
   const button=$('#mpCancel')
+  const s=this.view.player?.action
+  button.disabled=!!s&&!s.interruptible&&(!s.loop||s.limit!=null)
+  if(s){
+   button.hidden=false
+   const text=button.disabled?'Đang hoàn tất hành động':'Dừng hành động'
+   if(button.textContent!==text)button.textContent=text
+   return
+  }
   const mode=this.locked&&this.view.player?this.current.phase:''
   if(mode){
    button.hidden=mode==='chat'&&!!this.chat

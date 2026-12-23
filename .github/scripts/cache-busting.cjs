@@ -165,7 +165,7 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
       .replace('<script defer ','<script defer src="asset-manifest.js"></script>\n<script defer src="js/release.js"></script>\n<script defer ')
     write(file,rewrite(next,htmlLinks,file))
   }
-  write('version.json',JSON.stringify({buildId,sequence,phase:'NPC-4I',builtAt:new Date().toISOString(),assetManifest:manifest})+'\n')
+  write('version.json',JSON.stringify({buildId,sequence,phase:'NPC-4J',builtAt:new Date().toISOString(),assetManifest:manifest})+'\n')
 
   // Verify the files on disk, including the rewritten CSS dependencies.
   const final=inventory(root)
@@ -256,7 +256,7 @@ function source(root){
  })
  const buildId=hash(html).slice(0,12)
  write('index.html',html.replace('<html ','<html data-build="'+buildId+'" data-release-run="0" '))
- const record={buildId,sequence:0,phase:'NPC-4I'}
+ const record={buildId,sequence:0,phase:'NPC-4J'}
  write('version.json',JSON.stringify(record)+'\n')
  return record
 }
