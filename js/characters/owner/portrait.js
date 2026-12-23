@@ -34,6 +34,9 @@ export function createPortrait(focus,choose,saveDefault,initial){
   for(const type of ['pointerdown','pointerup','click','wheel','dblclick','contextmenu'])
    group.addEventListener(type,e=>e.stopPropagation(),{signal})
   return {group,portrait,destroy(){lifetime.abort();group.remove()},sync(actor){
+   portrait.alt=actor.displayName
+   portrait.hidden=!!actor.assetId&&!choices.some(o=>o.id===actor.assetId)&&!actor.carPack?.avatar
+   if(actor.carPack?.avatar){if(portrait.src!==actor.carPack.avatar)portrait.src=actor.carPack.avatar;initial=null;return}
    const option=choices.find(o=>o.id===actor.appearanceId)
    if(option&&initial!==option.id){initial=option.id;portrait.src=assetUrl(option.portrait)}
   }}

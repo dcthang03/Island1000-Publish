@@ -1,5 +1,5 @@
 import {deadline} from './crowd/timeout.js?v=2d535c53ba19de70'
-import {appearances} from './owner/portrait.js?v=1db774875349e898'
+import {appearances} from './owner/portrait.js?v=f61896fb12676d78'
 
 const options=appearances.slice(1)
 const find=id=>options.find(o=>o.id===id)
@@ -58,7 +58,7 @@ export class ResidentSession{
  }
  live(){
   const {record,phase}=identity.current()
-  return !this.life.signal.aborted&&this.control.resident===this&&phase==='ready'&&residentRole(record)&&
+  return !this.life.signal.aborted&&this.control.resident===this&&phase==='ready'&&(residentRole(record)||record.role==='owner')&&
    record.role===this.role&&record.user_id===this.uid&&record.membership_id===this.member
  }
  destroy(){
@@ -120,6 +120,14 @@ export class ResidentSession{
   this.busy=true
   this.screen('load','Đang mở nhân vật…','Đang kiểm tra lựa chọn đã lưu trên đảo.')
   try{
+   if(this.role==='owner'){
+    const {data:row,error}=await islandData.client.rpc('car_my_instance',{p_member:this.member})
+     .abortSignal(AbortSignal.any([this.life.signal,AbortSignal.timeout(11000)]))
+    if(error||!row?.instanceId||!row.asset||row.characterId!==row.asset.characterId)throw error??Error('Chưa có mẫu cá nhân')
+    if(!this.live())return
+    const appearance_id=find(row.asset.metadata?.appearanceId)?.id??'RES_M001'
+    await this.mount({appearance_id,display_name:identity.current().record.display_name});return
+   }
    const data=await this.rpc('get_character')
    if(!this.live())return
    if(data.appearance_id){await this.mount(data);return}

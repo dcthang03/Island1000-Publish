@@ -1,3 +1,4 @@
+import {NpcDialog} from './npc-dialog.js?v=b06ac15e59c0b6e2'
 import {ActionRegistry} from '../action-registry.js?v=71b512a9d7ef3356'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=e1ed677055a33fdc'
@@ -5,15 +6,15 @@ import {captain,foreground,makeCaptain} from '../captain.js?v=54806c9308f7bb0a'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
 import {NavigationController} from '../owner/navigation.js?v=a3a85b3e990ad482'
 import {zone} from '../owner/rules.js?v=319cf9f418560d6a'
-import {createPortrait,appearances} from '../owner/portrait.js?v=1db774875349e898'
-import {paintRoutes,trail} from '../owner/route-preview.js?v=ef2de09aad04507a'
+import {createPortrait,appearances} from '../owner/portrait.js?v=f61896fb12676d78'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=f75cafb77332dded'
 import {CrowdRenderer} from './renderer.js?v=78298738f8f44582'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {ResidentSession} from '../resident-session.js?v=e920806f96612bca'
-import {CharacterSwitch,ownerPortrait} from './switch.js?v=f377dd0d6ba89dec'
-import {inspect as inspectCaptain} from '../preview.js?v=94b2edb16acdd407'
-import {Encounters} from './meet.js?v=e9a3447903c15b9d'
-import {Link} from './link.js?v=7aa1bebca95914b7'
+import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
+import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
+import {inspect as inspectCaptain} from '../preview.js?v=00886877fa4cf68a'
+import {Encounters} from './meet.js?v=d44e44e0bb3feb68'
+import {Link} from './link.js?v=c344d06210a8dd83'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -27,6 +28,7 @@ class RoomView{
   this.camera=new CharacterCameraController(null)
   this.diag=mpInfo
   this.encounters=new Encounters(this)
+  this.chat=new NpcDialog(this)
   $('#mpTake').onclick=()=>this.link?.send('take')
   $('#mpCancel').onclick=()=>this.halt()
   document.addEventListener('visibilitychange',()=>{
@@ -81,15 +83,9 @@ class RoomView{
   if(islandData.client?.channel){
    this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();mapMenu.refresh();invalidate()}}).start()
   }
-  const owner=r.role==='owner'
-  if(this.engine.car)this.switcher=new CharacterSwitch(this,this.engine.car,owner)
+  if(this.engine.car)this.switcher=new CharacterAssets(this,this.engine.car)
   this.diag.joining()
-  if(!owner){
-   this.resident=new ResidentSession(this,r)
-   return
-  }
-  this.portrait=ownerPortrait(this)
-  this.join(r)
+  this.resident=new ResidentSession(this,r)
  }
  enableResident(actor){
   if(!this.resident?.live()||actor.appearanceId!==this.resident.appearance||actor.appearanceId==='NPC_001')throw Error('character')
@@ -141,7 +137,8 @@ class RoomView{
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
   this.actions.update(f,this.diag.ping,now)
-  this.switcher?.control(f)
+  if(f.full)this.talkAllowed=f.npcTalk===true
+  if(!f.active)this.chat.reset()
   for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed,carId,version,scale] of f.people){
    let a=this.roster.get(id)
    if(!a||first){
@@ -156,6 +153,7 @@ class RoomView{
    a.npcMode=instance?.controlMode??null
    a.occupation=instance?.occupation??''
    a.npcVersion=instance?.version
+   a.talkReady=instance?.talkReady;a.talkBusy=instance?.talkBusy
    if(f.npcProfiles||first)a.npcProfile=f.npcProfiles?.[id]
    a.instanceId=instance?.instanceId??id
    a.controllerMode=instance?.controller??(id===f.own&&f.active?'Human':'None')
@@ -216,6 +214,7 @@ class RoomView{
   if(!this.player&&!this.guest)mapMenu.close(true)
  }
  empty(){
+  this.chat.reset();this.talkAllowed=false
   this.actions.reset()
   mapMenu.close(true)
   this.switcher?.reset()
@@ -237,10 +236,6 @@ class RoomView{
   return asset&&assetUrl(asset.portrait)
  }
  showCaptain(a){inspectCaptain(a)}
- openSwitch(){
-  if(!this.canCommand()||!this.switcher?.owner||!this.switcher.enabled||this.encounters.current)return
-  this.portrait.group.querySelector('#characterSwitch')?.click()
- }
  inspect(a){
   this.watch=this.watch===a?null:a
   this.sync();invalidate()
@@ -251,7 +246,7 @@ class RoomView{
   buildingInteractions.close();if(selected)select(null)
   hoverHouse(null);this.camera.focus()
  }
- canCommand(){return !this.switcher?.busy&&!!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
+ canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  groundZone(pt){return this.actor?zone(dist(worldAt(pt),this.actor.position)):''}
  cursor(pt){
   if(!this.canCommand()||this.player.action?.interruptible===false)return 'unavailable'
@@ -360,7 +355,7 @@ class RoomView{
 export async function start(){
  const home=await loadAtlas(captain.atlas,AbortSignal.timeout(30000),true)
  const engine=new CrowdRenderer(home,[],foreground,actor=>{
-  if(engine.control.encounters.enabled&&engine.control.actor!==actor)return mapMenu.open(screen(actor.position),{kind:'character',actor})
+  if((actor?.npcId&&engine.control.player||engine.control.encounters.enabled)&&engine.control.actor!==actor)return mapMenu.open(screen(actor.position),{kind:'character',actor})
   if(actor?.npcId||actor?.id==='NPC_001'&&!actor.characterId)inspectCaptain(actor)
   else engine.control.inspect(actor)
  })

@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## [ICC-NPC-04A–I · 23/12/2026](docs/ICC-NPC.md)
+
+Giao diện production chỉ hiển thị avatar cá nhân đã gán. Owner dùng cùng Resident Controller với cư dân. Bổ sung Talk trên vòng hành động NPC và cửa sổ hội thoại riêng, nhận từng phần câu trả lời qua kết nối hiện có.
+
 ## [ICC-NPC · 23/12/2026](docs/ICC-NPC.md)
 
 Nhận hồ sơ và mẫu NPC từ máy chủ, hiển thị avatar và thông tin nhân vật trên menu. Giữ nguyên bộ tải CAR, HUD-01B và cách điều khiển cư dân.

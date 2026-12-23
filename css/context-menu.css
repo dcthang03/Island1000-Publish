@@ -98,3 +98,23 @@
  #mapContextMenu.miWheel,.miTip{animation:none}
  #mapContextMenu .miRing .miAction{transition:none}
 }
+
+.npc-dialog{position:fixed;right:26px;bottom:28px;z-index:850;width:390px;background:#122930f5;color:#f5f4ed;border:1px solid #abc5c549;border-radius:18px;box-shadow:0 16px 60px #00131966;font:14px/1.5 system-ui;pointer-events:auto;overflow:hidden;text-align:left}
+.npc-dialog .nt-head,.npc-dialog form,.npc-dialog .nt-foot{display:flex;align-items:center;gap:10px}
+.npc-dialog .nt-head{padding:14px 16px;background:#20404a}
+.npc-dialog .nt-head img{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#0d2630}
+.npc-dialog .nt-head div,.npc-dialog .nt-foot span{flex:1;min-width:0}
+.npc-dialog strong,.npc-dialog small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.npc-dialog small,.npc-dialog .nt-foot{color:#b2cacc;font-size:12px}
+.npc-dialog button{background:#ffffff10;border:1px solid #ffffff26;border-radius:10px;padding:6px 11px;color:inherit;cursor:pointer;font:inherit}
+.npc-dialog button:is(:hover,:focus-visible){background:#38847c}
+.npc-dialog [hidden],.npc-dialog.compact .nt-body{display:none}
+.npc-dialog .nt-body{padding:14px}
+.npc-dialog [role=log]{display:flex;flex-direction:column;height:min(325px,42vh);overflow:auto;overscroll-behavior:contain;gap:10px;padding-right:5px;user-select:text}
+.npc-dialog p{background:#263f48;max-width:85%;align-self:flex-start;padding:10px 13px;border-radius:14px 14px 14px 3px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:inherit}
+.npc-dialog .me{background:#18635e;align-self:flex-end;border-radius:14px 14px 3px}
+.npc-dialog .nt-status{font-size:13px;color:#99ded4;min-height:22px;margin:10px 0}
+.npc-dialog textarea{resize:none;flex:1;min-width:0;background:#0e222a;border:1px solid #5c797b;border-radius:10px;color:inherit;padding:9px 12px;font:inherit;user-select:text}
+.npc-dialog form button{background:#94deca;color:#0d3430;font-weight:700;padding:10px 16px}
+.npc-dialog button:disabled{opacity:.45;cursor:default}
+.npc-dialog .nt-foot{margin-top:8px}

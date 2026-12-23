@@ -11,7 +11,7 @@ const mapMenu=(()=>{
   walk:'M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 1 1 15 4M5 12l3-4 5-1 3 5 4 1m-8-5-2 7 5 2 1 5m-6-7-2 5-4 2',
   run:'M18 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0M4 10l3-4 7 2 2 4 5-1m-7-3-4 6 5 2 2 5m-7-7-3 5H2',
   greet:'M5 18a8 8 0 0 1-2-5V9a1.5 1.5 0 0 1 3 0v3-7a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v9l3-3c2-2 4 0 2 2l-4 6q-5 5-11-1M18 3q3 1 3 5',
-  switch:'M3 8h17l-4-4m5 12H4l4 4',
+  talk:'M4 4h16v12H9l-5 5V4zm4 4h8m-8 4h5',
   focus:'M5 12a7 7 0 1 1 14 0 7 7 0 1 1-14 0M2 12h5m10 0h5M12 2v5m0 10v5M12 12h.01',
   spark:'M10 3l2 6 6 2-6 2-2 7-2-7-6-2 6-2zM19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5',
   anchor:'M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M12 8v13M7 11h10M2 15q10 12 20 0m-20 4v-4h4m12 0h4v4',
@@ -75,7 +75,11 @@ const mapMenu=(()=>{
   const size=Math.ceil(2*radius+diameter)
   panel.style.setProperty('--wheel-size',size+'px')
   panel.style.setProperty('--wheel-button',diameter+'px')
-  const options=v.actions.list(v.engine.car,a),pages=Math.ceil(options.length/slots)
+  const options=a.npcId?[
+   ...(v.talkAllowed?[{displayName:'Talk · Nói chuyện',icon:'talk',run:()=>v.chat.start(a)}]:[]),
+   {displayName:'Thông tin nhân vật',icon:'info',run:()=>v.showCaptain(a)}
+  ]:v.actions.list(v.engine.car,a).filter(item=>item.actionKey!=='talk')
+  const pages=Math.ceil(options.length/slots)
   let page=0,buttons=[]
   const ring=make(panel,'div','miRing')
   const core=make(ring,'div','miCore')
@@ -86,12 +90,13 @@ const mapMenu=(()=>{
   status.setAttribute('role','status')
   function update(){
    if(catalog!==v.actions.catalog||v.engine.car?.getCharacter(a.assetId)!==model)return close(true)
-   const active=options.find(item=>item.actionKey===a.action?.actionKey)
+   const active=!a.npcId&&options.find(item=>item.actionKey===a.action?.actionKey)
    status.hidden=!active
-   const label=active?'Đang thực hiện · '+active.displayName:''
+   const label=a.npcId?(a.talkBusy?'Đang bận':a.talkReady?'AI · Sẵn sàng':a.occupation||'NPC'):active?'Đang thực hiện · '+active.displayName:''
+   if(a.npcId)status.hidden=false
    if(status.textContent!==label)status.textContent=status.title=label
    for(const {b,item} of buttons){
-    b.disabled=!v.actions.available(v,item)
+    b.disabled=item.run?false:!v.actions.available(v,item)
     b.classList.toggle('miPlaying',active===item)
     b.setAttribute('aria-current',String(active===item))
     b.setAttribute('aria-description',active===item?'Đang thực hiện':b.disabled?'Chưa thể thực hiện':item.loop?'Lặp lại':'Một lần')
@@ -105,7 +110,7 @@ const mapMenu=(()=>{
     const item=options[page*slots+i]
     let b
     if(item){
-     const cell=action(item.displayName,item.icon,()=>v.actions.invoke(v,item.actionKey,catalog),ring)
+     const cell=action(item.displayName,item.icon,item.run??(()=>v.actions.invoke(v,item.actionKey,catalog)),ring)
      b=cell.b
      b.setAttribute('aria-label',item.displayName)
      cell.caption.remove()
@@ -151,8 +156,6 @@ const mapMenu=(()=>{
   heading(a.displayName,'Đang điều khiển','person',a)
   action('Thông tin nhân vật','info',()=>open(pt,{kind:'details',actor:a}))
   action('Hành động','spark',()=>open(pt,{kind:'ground'}))
-  if(v.switcher?.owner&&v.switcher.enabled&&!v.encounters.current)
-   action('Đổi nhân vật','switch',()=>v.openSwitch())
   action('Tìm nhân vật','focus',()=>v.focus())
  }
  function character(v,a,pt,details){
@@ -244,7 +247,7 @@ const mapMenu=(()=>{
   const c=current
   if(!c||draft||visiting||$('dialog[open]')||!$('#library').hidden)return false
   const {v,target:{actor,house}}=c
-  if(npcSystem?.control!==v||v?.link?.seat!==c.seat||key(v?.player)!==c.me||v?.switcher?.busy)return false
+  if(npcSystem?.control!==v||v?.link?.seat!==c.seat||key(v?.player)!==c.me)return false
   if(house&&(!entries.includes(house)||!completed(house)))return false
   if(actor){
    if(key(actor)!==c.targetKey||!v?.engine.entities.includes(actor))return false
@@ -284,7 +287,7 @@ const mapMenu=(()=>{
  function open(pt,target){
   close(true)
   const v=npcSystem?.control,a=target.actor
-  if(draft||visiting||$('dialog[open]')||v?.switcher?.busy||!$('#library').hidden)return
+  if(draft||visiting||$('dialog[open]')||!$('#library').hidden)return
   if(target.kind==='ground'&&!v?.player||v?.encounters?.locked&&
       !(v.encounters.current.phase==='approach'&&v.encounters.current.target===a?.id))return
   if(target.house&&!completed(target.house))return
@@ -316,7 +319,8 @@ const mapMenu=(()=>{
   current={pt,target,v,seat:v?.link?.seat,me:key(v?.player),targetKey:key(a),mode:a?.controllerMode,ticket:v?.encounters?.contacts.get(a?.id)?.ticket}
   if(a){
    if(v&&a!==v.actor){v.watch=a;invalidate()}
-   character(v,a,pt,target.kind==='details')
+   if(a.npcId&&v.player&&target.kind!=='details')wheel(v,a)
+   else character(v,a,pt,target.kind==='details')
   }else if(target.house)house(v,target.house)
   else if(buildings.has(target.kind))buildings.get(target.kind).show(v,target)
   else wheel(v,v.player)

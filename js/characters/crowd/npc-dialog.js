@@ -1,0 +1,104 @@
+// Tin nhắn riêng chỉ tồn tại trong cửa sổ đang tham gia.
+export class NpcDialog{
+ constructor(view){this.view=view}
+ reset(){
+  clearTimeout(this.timer)
+  this.box?.remove()
+  this.box=this.session=this.turn=this.retry=this.transcript=this.input=this.status=this.send=this.cancel=this.retryBtn=null
+ }
+ start(a){
+  const v=this.view
+  if(!v.talkAllowed||!v.player||this.session||!a.npcId||v.encounters.current)return
+  if(!a.talkReady||a.talkBusy)return notice(a.talkBusy?'NPC đang bận.':'NPC chưa bật hội thoại hoặc thiếu cấu hình AI.')
+  v.link.intent.clear()
+  v.camera.releaseFollow()
+  v.link.send('npcTalk',{task:'start',target:a.id,language:navigator.language})
+ }
+ post(task,extra={}){
+  return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})
+ }
+ show(a){
+  const box=this.box=document.createElement('section')
+  box.className='npc-dialog'
+  box.setAttribute('aria-label','Hội thoại riêng với NPC')
+  box.innerHTML='<div class="nt-head"><img alt=""><div><strong></strong><small></small></div><button type="button" title="Thu nhỏ" aria-label="Thu nhỏ">−</button><button type="button" title="Kết thúc" aria-label="Kết thúc">×</button></div>'+
+   '<div class="nt-body"><div role="log"></div><div class="nt-status" role="status"></div><form><textarea rows="2" maxlength="1200" aria-label="Tin nhắn" placeholder="Viết tin nhắn…"></textarea><button>Gửi</button></form>'+
+   '<div class="nt-foot"><span>Enter gửi · Shift + Enter xuống dòng</span><button hidden>Hủy trả lời</button><button hidden>Thử lại</button></div></div>'
+  const find=q=>box.querySelector(q)
+  find('strong').textContent=a.displayName
+  find('small').textContent=a.occupation||'NPC'
+  const img=find('img'),car=this.view.engine.car,model=car?.getCharacter(a.assetId)
+  const fallback=this.view.portraitURL(a)
+  if(fallback)img.src=fallback
+  if(model?.avatarUrl)car.avatar(model).then(url=>{if(img.isConnected)img.src=url},()=>{})
+  const [min,exit,send,cancel,retry]=box.querySelectorAll('button')
+  Object.assign(this,{input:find('textarea'),status:find('.nt-status'),transcript:find('[role=log]'),send,cancel,retryBtn:retry})
+  min.onclick=()=>{
+   const hide=box.classList.toggle('compact')
+   min.textContent=hide?'+':'−'
+   min.title=hide?'Mở rộng':'Thu nhỏ';min.setAttribute('aria-label',min.title)
+  }
+  exit.onclick=()=>this.post('end')
+  cancel.onclick=()=>{if(this.turn)this.post('cancel',{request:this.turn.request})}
+  retry.onclick=()=>{if(this.retry)this.submit(this.retry)}
+  find('form').onsubmit=e=>{e.preventDefault();this.submit()}
+  this.input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();this.submit()}}
+  for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
+   box.addEventListener(event,e=>e.stopPropagation())
+  document.body.append(box)
+  this.status.textContent='Đang đến gần…'
+  this.send.disabled=this.input.disabled=true
+ }
+ add(text,side='npc'){
+  const row=document.createElement('p')
+  row.className=side;row.textContent=text
+  this.transcript.append(row)
+  this.scroll()
+  return row
+ }
+ scroll(){this.transcript.scrollTop=this.transcript.scrollHeight}
+ submit(retry){
+  if(this.turn||this.input.disabled)return
+  const text=retry?.text??this.input.value.trim()
+  if(!text)return
+  const request=retry?.request??crypto.randomUUID()
+  if(!this.post('say',{text,request,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
+  if(!retry){this.add(text,'me');this.input.value=''}
+  this.retry=null
+  this.turn={request,text,bubble:this.add('…')}
+  this.status.textContent='AI đang trả lời…'
+  this.send.disabled=this.retryBtn.hidden=true;this.cancel.hidden=false
+  this.timer=setTimeout(()=>{if(this.turn?.request===request){this.post('cancel',{request});this.finish('Phản hồi quá hạn.')}},58000)
+ }
+ finish(message,retryable=false){
+  clearTimeout(this.timer)
+  if(message)this.turn?.bubble.remove()
+  this.retry=retryable?this.turn:null
+  this.retryBtn.hidden=!this.retry;this.cancel.hidden=true
+  this.status.textContent=message||'AI · Đang trò chuyện'
+  this.turn=null;this.send.disabled=false
+ }
+ receive(f){
+  if(f.event==='problem'){if(this.turn)this.finish(f.message);else notice(f.message);return}
+  if(f.phase==='APPROACHING'){
+   const a=this.view.roster.get(f.target)
+   if(!a)return
+   this.reset();this.session=f.session;this.show(a);return
+  }
+  if(!this.box||this.session!==f.session)return
+  if(f.phase==='CONVERSATION_REQUEST')this.status.textContent='Đang kết nối…'
+  if(f.phase==='CONVERSATION_ACTIVE'){
+   this.add(f.greeting)
+   this.input.disabled=false;this.finish()
+   if(!this.box.classList.contains('compact'))this.input.focus({preventScroll:true})
+  }
+  if(f.phase==='CONVERSATION_ENDING'||f.phase==='IDLE'){this.reset();if(f.message)notice(f.message);return}
+  if(!this.turn||this.turn.request!==f.request)return
+  if(f.event==='delta'){
+   if(!this.turn.started){this.turn.started=true;this.turn.bubble.textContent=''}
+   this.turn.bubble.append(document.createTextNode(f.delta));this.scroll()
+  }
+  if(f.event==='done')this.finish()
+  if(f.event==='failure')this.finish(f.message,f.retryable)
+ }
+}

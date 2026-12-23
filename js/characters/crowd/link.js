@@ -1,4 +1,4 @@
-import {desktop,outdoors} from './social-ui.js?v=a40164323c022ab4'
+import {desktop,outdoors} from './social-ui.js?v=cee67bf9e6481b5f'
 import {Intent} from './intent.js?v=70042a5cc40fdd7a'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
 import {mpConfig} from './network.js?v=ecc0183a4cc49f8d'
@@ -292,12 +292,11 @@ export class Link{
      return
     }
     if(f.type==='faceResult')return
-    if(f.type==='carResult'){
-     if(f.seat===this.seat)this.view.switcher?.result(f)
+    if(f.type==='npcTalk'){
+     if(this.active&&this.online&&f.seat===this.seat)this.view.chat.receive(f)
      return
     }
     if(f.type==='reject'){
-     if(this.view.switcher?.result(f))return
      if(this.intent.rejected(f))return
      this.diag.problem('MP-COMMAND')
      notice(f.reason==='route'?'Không tìm thấy lối đi phù hợp.':'Lệnh đã thay đổi. Hãy chọn lại.')
@@ -305,7 +304,7 @@ export class Link{
      else this.sync()
      return
     }
-    if(f.type==='watch'){this.view.encounters.reset();this.active=false;this.intent.clear();this.view.camera.free();this.view.renderControls();this.status('Đã kết nối');notice('Cửa sổ khác đã tiếp quản.');return}
+    if(f.type==='watch'){this.view.chat.reset();this.view.encounters.reset();this.active=false;this.intent.clear();this.view.camera.free();this.view.renderControls();this.status('Đã kết nối');notice('Cửa sổ khác đã tiếp quản.');return}
     if(f.type==='ok'){this.intent.ack(f);return}
 
     if(f.type!=='frame'||f.no<=this.last)return
@@ -346,6 +345,7 @@ export class Link{
   }
  }
  down(text,keepCancel=false){
+  this.view.chat.reset()
   if(!keepCancel)this.intent.clear()
   this.online=this.active=false
   this.view.renderControls()
