@@ -1,5 +1,5 @@
-import {LaneGrid,key} from './lanes.js?v=025a16020654163d'
-import {onDeck} from '../captain.js?v=54806c9308f7bb0a'
+import {LaneGrid,key} from './lanes.js?v=f5f8cefd47d54624'
+import {onDeck} from '../captain.js?v=ba08988dd895dc1e'
 
 let revision=0,cache=null,signature
 function snapshot(){

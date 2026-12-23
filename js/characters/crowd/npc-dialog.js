@@ -4,10 +4,15 @@ export class NpcDialog{
  reset(){
   clearTimeout(this.timer)
   this.box?.remove()
+  this.dots=null
   this.box=this.session=this.turn=this.retry=this.transcript=this.input=this.status=this.send=this.cancel=this.retryBtn=null
  }
  start(a){
   const v=this.view
+  if(this.session&&this.target===a.id&&this.box){
+   if(this.box.classList.contains('compact'))this.box.querySelector('button').click()
+   this.input.focus({preventScroll:true});return
+  }
   if(!v.talkAllowed||!v.player||this.session||!a.npcId||v.encounters.current)return
   if(!a.talkReady||a.talkBusy)return notice(a.talkBusy?'NPC đang bận.':'NPC chưa bật hội thoại hoặc thiếu cấu hình AI.')
   v.link.intent.clear()
@@ -18,6 +23,7 @@ export class NpcDialog{
   return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})
  }
  show(a){
+  this.target=a.id
   const box=this.box=document.createElement('section')
   box.className='npc-dialog'
   box.setAttribute('aria-label','Hội thoại riêng với NPC')
@@ -26,7 +32,7 @@ export class NpcDialog{
    '<div class="nt-foot"><span>Enter gửi · Shift + Enter xuống dòng</span><button hidden>Hủy trả lời</button><button hidden>Thử lại</button></div></div>'
   const find=q=>box.querySelector(q)
   find('strong').textContent=a.displayName
-  find('small').textContent=a.occupation||'NPC'
+  find('small').textContent=a.occupation||''
   const img=find('img'),car=this.view.engine.car,model=car?.getCharacter(a.assetId)
   const fallback=this.view.portraitURL(a)
   if(fallback)img.src=fallback
@@ -46,7 +52,7 @@ export class NpcDialog{
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
    box.addEventListener(event,e=>e.stopPropagation())
   document.body.append(box)
-  this.status.textContent='Đang đến gần…'
+  this.typing()
   this.send.disabled=this.input.disabled=true
  }
  add(text,side='npc'){
@@ -54,6 +60,15 @@ export class NpcDialog{
   row.className=side;row.textContent=text
   this.transcript.append(row)
   this.scroll()
+  return row
+ }
+ typing(){
+  this.dots?.remove()
+  this.status.textContent=''
+  const row=this.dots=this.add('')
+  row.classList.add('nt-typing')
+  row.setAttribute('aria-label','Đang soạn tin')
+  row.innerHTML='<i></i><i></i><i></i>'
   return row
  }
  scroll(){this.transcript.scrollTop=this.transcript.scrollHeight}
@@ -65,8 +80,7 @@ export class NpcDialog{
   if(!this.post('say',{text,request,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
   if(!retry){this.add(text,'me');this.input.value=''}
   this.retry=null
-  this.turn={request,text,bubble:this.add('…')}
-  this.status.textContent='AI đang trả lời…'
+  this.turn={request,text,bubble:this.typing()}
   this.send.disabled=this.retryBtn.hidden=true;this.cancel.hidden=false
   this.timer=setTimeout(()=>{if(this.turn?.request===request){this.post('cancel',{request});this.finish('Phản hồi quá hạn.')}},58000)
  }
@@ -75,19 +89,38 @@ export class NpcDialog{
   if(message)this.turn?.bubble.remove()
   this.retry=retryable?this.turn:null
   this.retryBtn.hidden=!this.retry;this.cancel.hidden=true
-  this.status.textContent=message||'AI · Đang trò chuyện'
+  this.dots?.remove();this.dots=null
+  this.status.textContent=message||''
   this.turn=null;this.send.disabled=false
  }
  receive(f){
   if(f.event==='problem'){if(this.turn)this.finish(f.message);else notice(f.message);return}
+  if(f.event==='restore'){
+   const a=this.view.roster.get(f.target)
+   if(!a)return
+   if(this.session!==f.session||!this.box){
+    this.reset();this.session=f.session;this.show(a)
+   }
+   if(f.phase!=='CONVERSATION_ACTIVE')return
+   this.finish();this.transcript.replaceChildren()
+   for(const row of f.history)this.add(row.text,row.side)
+   this.input.disabled=false
+   if(f.pending){
+    const {request,answer}=f.pending
+    this.turn={request,started:!!answer,bubble:answer?this.add(answer):this.typing()}
+    this.send.disabled=true;this.cancel.hidden=false
+   }
+   return
+  }
   if(f.phase==='APPROACHING'){
    const a=this.view.roster.get(f.target)
    if(!a)return
    this.reset();this.session=f.session;this.show(a);return
   }
   if(!this.box||this.session!==f.session)return
-  if(f.phase==='CONVERSATION_REQUEST')this.status.textContent='Đang kết nối…'
+  if(f.phase==='CONVERSATION_REQUEST'&&!this.dots)this.typing()
   if(f.phase==='CONVERSATION_ACTIVE'){
+   if(!this.input.disabled)return
    this.add(f.greeting)
    this.input.disabled=false;this.finish()
    if(!this.box.classList.contains('compact'))this.input.focus({preventScroll:true})
@@ -95,7 +128,11 @@ export class NpcDialog{
   if(f.phase==='CONVERSATION_ENDING'||f.phase==='IDLE'){this.reset();if(f.message)notice(f.message);return}
   if(!this.turn||this.turn.request!==f.request)return
   if(f.event==='delta'){
-   if(!this.turn.started){this.turn.started=true;this.turn.bubble.textContent=''}
+   if(!this.turn.started){
+    this.turn.started=true;this.dots=null
+    this.turn.bubble.classList.remove('nt-typing');this.turn.bubble.removeAttribute('aria-label')
+    this.turn.bubble.textContent=''
+   }
    this.turn.bubble.append(document.createTextNode(f.delta));this.scroll()
   }
   if(f.event==='done')this.finish()

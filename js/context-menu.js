@@ -92,7 +92,7 @@ const mapMenu=(()=>{
    if(catalog!==v.actions.catalog||v.engine.car?.getCharacter(a.assetId)!==model)return close(true)
    const active=!a.npcId&&options.find(item=>item.actionKey===a.action?.actionKey)
    status.hidden=!active
-   const label=a.npcId?(a.talkBusy?'Đang bận':a.talkReady?'AI · Sẵn sàng':a.occupation||'NPC'):active?'Đang thực hiện · '+active.displayName:''
+   const label=a.npcId?(a.talkBusy?'Đang bận':a.occupation||'NPC'):active?'Đang thực hiện · '+active.displayName:''
    if(a.npcId)status.hidden=false
    if(status.textContent!==label)status.textContent=status.title=label
    for(const {b,item} of buttons){

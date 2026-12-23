@@ -1,6 +1,6 @@
 import { CharacterEngine, loadAtlas } from './engine.js?v=e1ed677055a33fdc'
 import { CHARACTER_VISUAL_SCALE } from './character.js?v=013605594ba1a8c5'
-import { captain, makeCaptain, foreground, spawn } from './captain.js?v=54806c9308f7bb0a'
+import { captain, makeCaptain, foreground, spawn } from './captain.js?v=ba08988dd895dc1e'
 
 const counts=[0,1,10,20,50,100]
 const percentages=[100,150,200,250,300,350,400,450]
@@ -25,7 +25,7 @@ export function inspect(actor){
  list.replaceChildren()
  for(const [label,value] of [['Họ tên',profile.fullName],['Tuổi',profile.age],['Giới tính',profile.gender],
     ['Quốc tịch',profile.nationality],['Quê quán',profile.hometown],['Nghề nghiệp',npc?actor.occupation:captain.occupation],
-    ['Ngôn ngữ',profile.languages],['Sở thích',profile.interests],['Tiểu sử',profile.biography],['NPC ID',npc||captain.id]]){
+    ['Ngôn ngữ',profile.languages],['Sở thích',profile.interests],['Tiểu sử',profile.biography],['Loại nhân vật',actor?.talkReady?'NPC · Hội thoại bằng AI':'NPC'],['NPC ID',npc||captain.id]]){
   if(value==null||value==='')continue
   const dt=document.createElement('dt'),dd=document.createElement('dd')
   dt.textContent=label;dd.textContent=String(value)
@@ -111,7 +111,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(!shared&&ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js?v=9665bf46b8deee74')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=6709f318ef14bbf2')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

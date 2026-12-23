@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## ICC-NPC-04L · 23/12/2026
+
+Talk hiển thị tên, nghề và avatar, báo soạn tin bằng ba chấm. Hồ sơ nhận diện NPC. Mở lại cửa sổ và nhận lại phiên từ Multiplayer mà không gửi yêu cầu chào mới.
+
 ## [ICC-NPC-04A–I · 23/12/2026](docs/ICC-NPC.md)
 
 Giao diện production chỉ hiển thị avatar cá nhân đã gán. Owner dùng cùng Resident Controller với cư dân. Bổ sung Talk trên vòng hành động NPC và cửa sổ hội thoại riêng, nhận từng phần câu trả lời qua kết nối hiện có.
