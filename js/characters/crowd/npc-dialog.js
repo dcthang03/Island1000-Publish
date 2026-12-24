@@ -158,7 +158,13 @@ export class NpcDialog{
   this.retry=null
   this.turn={request,text,bubble:this.typing()}
   this.send.disabled=this.retryBtn.hidden=true;this.cancel.hidden=false
-  this.timer=setTimeout(()=>{if(this.turn?.request===request){this.post('cancel',{request});this.finish('Phản hồi quá hạn.')}},58000)
+  this.timer=setTimeout(()=>{if(this.turn?.request===request){this.post('cancel',{request});this.pause(islandLocale.lang==='en'?"Let's talk later.":'Chúng ta nói chuyện tiếp sau nhé.')}},58000)
+ }
+ // Lời tạm nghỉ chỉ hiển thị cục bộ, không đưa vào lịch sử hay bộ nhớ.
+ pause(message,retryable=false){
+  this.finish(message,retryable)
+  this.status.textContent=''
+  this.add(message)
  }
  finish(message,retryable=false){
   clearTimeout(this.timer)
@@ -217,6 +223,9 @@ export class NpcDialog{
    this.finish()
    if(this.view.npcOffers?.[this.view.roster.get(this.target)?.npcId]?.billing==='PAID')void globalThis.islandWallet?.refresh()
   }
-  if(f.event==='failure')this.finish(f.message,f.retryable)
+  if(f.event==='failure'){
+   if(f.pause)this.pause(f.message,f.retryable)
+   else this.finish(f.message,f.retryable)
+  }
  }
 }
