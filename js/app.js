@@ -54,6 +54,14 @@ $('#tools').innerHTML=toolbar+
  '<div class="glass" id="back" hidden>'+button('return','Quay lại','Về đảo','left')+'<strong></strong>'+button('interior','Xem nội thất','Nội thất','layers')+button('posts','Bài đăng','Wall','wall')+button('mail','Hộp thư','Mailbox','mail')+'</div>'+
  '<section id="work" class="glass" hidden><span></span><progress id="progress" value="0"></progress></section>'+
  '<dialog id="confirm"><h2></h2><p></p><div class="row">'+button('dismiss','Hủy','Hủy',null)+button('proceed','Xác nhận','Xác nhận','check')+'</div></dialog>'+blueprintUI()+journalUI()+archiveUI()+roomUI()
+// Keep the diagnostics and camera event owners on their original nodes.
+function IslandConnectionHUD(){
+ const column=document.createElement('div')
+ column.id='hudTop'
+ column.className='islandConnectionHUD'
+ column.append($('#mpBar'))
+ return column
+}
 if(desktopHUD){
  document.body.classList.add('hudPC')
  // Đồng hồ căn giữa theo viewport, tách nút ngôn ngữ.
@@ -68,9 +76,7 @@ if(desktopHUD){
  $('#brand').before(identityBar)
  identityBar.append($('#brand'))
  islandLocale.mount(identityBar)
- const column=document.createElement('div')
- column.id='hudTop'
- column.append($('#mpBar'))
+ const column=IslandConnectionHUD()
  const stops=zoomLevels.map((ratio,index)=>{
   const label=Math.round(ratio/baseCameraScale*100)+'%'
   return '<button type="button" data-zoom-level="'+(index+1)+'" title="'+label+'" aria-label="'+label+'">'+label+'</button>'
@@ -263,7 +269,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=5826aa73978276ee'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=9bb5986c72b49863'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

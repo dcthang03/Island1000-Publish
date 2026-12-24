@@ -53,7 +53,7 @@ globalThis.islandWallet=(()=>{
   panel.querySelector('footer span').textContent=String(page+1)
  }
  // Reuse the current page and any outstanding request across quick toggles.
- let loading=false,readAt=0,residentName
+ let loading=false,readAt=0,residentName,character=''
  function resetHistory(){
   stamp++;history=null;readAt=0;loading=false
  }
@@ -141,11 +141,23 @@ globalThis.islandWallet=(()=>{
  function nameplate(){
   if(!residentName)return
   const record=identity.current().record
-  const name=member&&record?.membership_id===member?record.display_name||'':''
+  const name=member&&record?.membership_id===member?character||record.display_name||'':''
   residentName.textContent=residentName.title=name
   residentName.hidden=!name
  }
+ function characterName(value){
+  character=typeof value==='string'?value.trim():''
+  nameplate()
+ }
+ function unmount(group){
+  if(!group.contains(output))return
+  close()
+  resetHistory()
+  panel=residentName=output=null
+  character=''
+ }
  function mount(group){
+  character=''
   close()
   const cluster=document.createElement('div')
   cluster.id='walletCluster';cluster.translate=false
@@ -181,7 +193,7 @@ globalThis.islandWallet=(()=>{
   close()
   if(panel)for(const node of panel.querySelectorAll('ol,dl,.walletState,footer span'))node.replaceChildren()
   clearTimeout(refreshTimer)
-  member=id;pending=null;balance=null;chat=enabled=settling=false
+  member=id;character='';pending=null;balance=null;chat=enabled=settling=false
   restore();nameplate();paint()
   if(member)schedule(0)
  }
@@ -277,6 +289,6 @@ globalThis.islandWallet=(()=>{
  document.addEventListener('keydown',e=>{
   if(e.repeat&&e.target.closest?.('.wallGift,.moneyPanel,.sendMoney')&&['Enter',' '].includes(e.key))e.preventDefault()
  },true)
- return {parse,decimal,money,short,cent,sync,mount,gift,begin,receive,paint,refresh,canSend,
+ return {parse,decimal,money,short,cent,sync,mount,unmount,characterName,gift,begin,receive,paint,refresh,canSend,
   get wall(){return wall},get chatMax(){return chatMax},get balance(){return balance},get chat(){return chat},get pending(){return !!pending}}
 })()

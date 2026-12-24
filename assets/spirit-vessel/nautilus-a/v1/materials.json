@@ -1,0 +1,15 @@
+{
+  "baked": "Cycles",
+  "opticalGlass": {
+    "ior": 1.465,
+    "thicknessMM": 1.15
+  },
+  "liquid": {
+    "ior": 1.333,
+    "swatch": "#00E5FF"
+  },
+  "gunmetal": "#39474D",
+  "bronze": "#8C7855",
+  "brass": "#B5A078",
+  "inlay": "#CDB58C"
+}

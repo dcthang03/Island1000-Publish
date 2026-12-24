@@ -118,7 +118,7 @@ async function check(browser,timezoneId,photos){
   const b=await panel.boundingBox(),d=await tip.boundingBox(),f=await flag.boundingBox()
   assert.equal(b.x+b.width/2,width/2)
   assert.equal(d.x+d.width/2,b.x+b.width/2)
-  assert.ok(d.y>b.y+b.height&&f.x+f.width<d.x)
+  assert.ok(d.y>b.y+b.height&&f.y+f.height<b.y)
   assert.equal(await tip.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
   await flag.hover()
   assert.ok(await tip.isHidden())

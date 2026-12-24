@@ -1,0 +1,42 @@
+{
+  "fps": 24,
+  "frames": 144,
+  "angleStep": 2.5,
+  "viewport": [
+    192,
+    640
+  ],
+  "cell": [
+    192,
+    256
+  ],
+  "grid": [
+    12,
+    12
+  ],
+  "y": [
+    0,
+    512
+  ],
+  "anchor": [
+    0.5,
+    0.5
+  ],
+  "layers": [
+    "liquid",
+    "particle",
+    "surface",
+    "glass",
+    "caps",
+    "coreLight",
+    "glow"
+  ],
+  "icc": {
+    "spiritLevel": 0.75,
+    "rotationSpeed": 60,
+    "glowIntensity": 1,
+    "particleIntensity": 1,
+    "liquidAnimationSpeed": 1,
+    "hoverRotationEnabled": true
+  }
+}

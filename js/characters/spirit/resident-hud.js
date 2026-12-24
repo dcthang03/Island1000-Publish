@@ -1,0 +1,137 @@
+import {mountVessel,localFile} from './vessel.js?v=19f1179a99a58769'
+import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'
+
+// Installed only for the authenticated local character, after the existing portrait.
+export function ResidentHUD(group,session){
+ const {signal}=session.life
+ const data=spiritData(session)
+ const t=(vi,en)=>islandLocale.lang==='en'?en:vi
+ group.classList.add('residentHUD')
+ islandWallet.mount(group)
+ const el=document.createElement('section')
+ el.id='spiritVessel'
+ el.translate=false
+ el.innerHTML='<div class="spiritGlass" tabindex="0" aria-describedby="spiritTip" role="img"></div>'+
+  '<div class="spiritValue"><strong></strong><span>SPIRIT</span></div>'+
+  '<div id="spiritTip" role="tooltip"><b></b><span></span><small></small></div>'
+ const glass=el.firstElementChild,tip=el.querySelector('#spiritTip'),percent=el.querySelector('strong')
+ const still=new Image()
+ still.alt=''
+ still.draggable=false
+ still.src=localFile('preview.png')
+ glass.append(still)
+ group.append(el)
+ let renderer,selected,name,active=false,pending=0,menu,failed=false,over=false
+ function refresh(){
+  const {level,source}=data.current()
+  const value=Math.round(level*100)+'%'
+  percent.textContent=value
+  el.dataset.source=source
+  glass.setAttribute('aria-label','Spirit '+value)
+  tip.children[0].textContent='Spirit · '+value
+  tip.children[1].textContent=t('Sinh khí của nhân vật.','Your character’s vitality.')
+  tip.children[2].textContent=failed?t('Chưa tải được hiệu ứng.','Animation unavailable.'):
+   source==='owner'?t('Xem thử của chủ đảo','Island Owner preview'):
+   source==='preview'?(data.owner()?t('Giá trị xem trước · Bấm để thử','Preview · Click to test'):t('Giá trị xem trước','Preview value')):''
+  still.hidden=level!==1
+  renderer?.level(level)
+  if(menu){
+   menu.querySelector('strong').textContent=t('Xem thử Spirit','Preview Spirit')
+   menu.lastElementChild.textContent=t('Kết thúc','End preview')
+   for(const b of menu.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level*100))
+  }
+ }
+ function close(){
+  pending++
+  if(menu){menu.remove();menu=null}
+  if(glass.hasAttribute('aria-expanded'))glass.setAttribute('aria-expanded','false')
+  data.preview(null)
+  refresh()
+ }
+ async function open(){
+  if(menu){close();return}
+  if(!active||!data.owner())return
+  const ticket=++pending
+  // Recheck the existing read-only membership endpoint, including demotions.
+  const row=await islandData.access(session.uid).catch(()=>null)
+  if(ticket!==pending||signal.aborted||!active||!data.owner())return
+  if(row?.id!==session.member||row.role!=='owner'||row.status!=='active'){
+   notice(t('Chưa xác nhận được quyền chủ đảo.','Island Owner access was not verified.'))
+   return
+  }
+  menu=document.createElement('section')
+  menu.id='spiritPreview'
+  menu.setAttribute('aria-labelledby','spiritPreviewTitle')
+  menu.innerHTML='<strong id="spiritPreviewTitle"></strong><div></div><button type="button"></button>'
+  for(const n of previewSteps){
+   const b=document.createElement('button')
+   b.type='button'
+   b.textContent=n+'%'
+   b.dataset.level=n
+   b.onclick=()=>{
+    if(!active||!data.owner())return close()
+    data.preview(n)
+    refresh()
+   }
+   menu.children[1].append(b)
+  }
+  menu.lastElementChild.onclick=()=>{close();glass.focus({preventScroll:true})}
+  el.append(menu)
+  glass.setAttribute('aria-expanded','true')
+  refresh()
+  menu.querySelector('button').focus({preventScroll:true})
+ }
+ if(data.owner()){
+  glass.setAttribute('role','button')
+  glass.setAttribute('aria-expanded','false')
+  glass.addEventListener('click',open,{signal})
+  glass.addEventListener('keydown',e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)void open()}
+  },{signal})
+  document.addEventListener('pointerdown',e=>{
+   if(!el.contains(e.target)){if(menu)close();else pending++}
+  },{signal,capture:true})
+  document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&menu){
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    close()
+    glass.focus({preventScroll:true})
+   }
+  },{signal,capture:true})
+ }
+ el.addEventListener('keydown',e=>e.stopPropagation(),{signal})
+ glass.addEventListener('pointerenter',()=>{over=true;renderer?.hover(true)},{signal})
+ glass.addEventListener('pointerleave',()=>{over=false;renderer?.hover(false)},{signal})
+ addEventListener('languagechange',refresh,{signal})
+ signal.addEventListener('abort',()=>{
+  pending++
+  el.remove()
+  renderer=null
+  islandWallet.unmount(group)
+ },{once:true})
+ refresh()
+ void mountVessel(glass,signal,{spiritLevel:data.current().level}).then(value=>{
+  if(signal.aborted)return
+  renderer=value
+  over=glass.matches(':hover')
+  renderer.hover(over)
+  refresh()
+ }).catch(()=>{
+  if(signal.aborted)return
+  failed=true
+  refresh()
+ })
+ return {
+  sync(actor,enabled){
+   if(active!==enabled){
+    active=enabled
+    if(!enabled){over=false;renderer?.hover(false);close()}
+   }
+   if(!active||!actor)return
+   const key=actor.instanceId??actor.id
+   if(key!==selected){selected=key;data.select(key);close()}
+   if(name!==actor.displayName){name=actor.displayName;islandWallet.characterName(name)}
+  }
+ }
+}

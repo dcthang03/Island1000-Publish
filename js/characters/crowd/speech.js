@@ -41,7 +41,7 @@ export class SpeechClouds{
  place(){
   if(!this.entries.size)return
   const owner=this.owner,v=owner.view,items=[],used=[]
-  for(const el of [owner.chat?.panel,owner.menu,owner.banner,$('#hudTime'),$('#hudTop'),$('#mapZoom'),$('.languagePicker'),$('#mpBar'),$('#captainTools'),$('#resident'),$('#zoom'),$('#clouds')]){
+  for(const el of [owner.chat?.panel,owner.menu,owner.banner,$('#hudTime'),$('#hudTop'),$('#mapZoom'),$('.languagePicker'),$('#mpBar'),$('#captainTools'),$('#spiritVessel'),$('#walletInfo:not([inert])'),$('#hudIdentity'),$('#resident'),$('#zoom'),$('#clouds')]){
    if(el&&!el.hidden)used.push(el.getBoundingClientRect())
   }
   for(const [actor,label] of v.engine.nameplates.labels){

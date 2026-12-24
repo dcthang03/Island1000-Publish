@@ -120,7 +120,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 
 /* CLOCK-03 · Keep the timer centered independently of the brand row. */
 .hudPC #hudTime:has(#gameClock[data-ready]){
- top:max(calc(var(--hud-edge) + 2px),env(safe-area-inset-top));gap:0;pointer-events:auto
+ top:60px;gap:0;pointer-events:auto
 }
 .hudPC #hudTime:not(.rulerOpen){width:364px}
 .hudPC #hudTime:not(.rulerOpen)>#gameClock.glass{
@@ -182,7 +182,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #hudTime .rulerPin[data-state=past]{color:#b7cfe2;opacity:.8}
 .rulerPin[data-state=now]:after{position:absolute;content:"";top:0;right:0;width:7px;height:7px;border-radius:50%;background:#89ffd1;border:1px solid #12364c}
 .hudPC #hudTime .rulerPin:is(:hover,[aria-pressed=true]){background:#ffda88;color:#102a43;border-color:#ffda88}
-.hudPC #clockEvents{border-top:0;border-radius:0 0 21px 21px;max-height:calc(100dvh - 205px);overflow:auto;overscroll-behavior:contain}
+.hudPC #clockEvents{border-top:0;border-radius:0 0 21px 21px;max-height:calc(100dvh - 230px);overflow:auto;overscroll-behavior:contain}
 .rulerStatus,.rulerToolbar,.rulerCard>div{display:flex;align-items:center;gap:8px}
 .rulerStatus{margin:0 18px;padding:12px 0 13px;border-top:1px solid #aac4d733}
 .rulerStatus strong,.rulerToolbar b{font-size:14px}
@@ -231,7 +231,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #clockDetails[data-phase=DAY] svg:first-of-type{display:block;color:#a86207}
 .hudPC #clockDetails[data-phase=NIGHT] svg:last-of-type{display:block;color:#ffdf91}
 .hudPC #clockDetails div:last-child{opacity:.86}
-.hudPC #hudTop{top:calc(max(var(--edge),env(safe-area-inset-top)) + 58px);left:var(--edge);right:auto}
+.hudPC #hudTop.islandConnectionHUD{top:20px;left:auto;right:max(24px,var(--hud-right));width:228px}
 .hudPC #hudTop #mapZoom{
  position:fixed;left:auto;right:max(20px,var(--hud-right));top:50%;transform:translateY(-50%);
  display:flex;flex-direction:column;align-items:stretch;gap:2px;width:63px;height:auto;
@@ -260,23 +260,23 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 }
 .hudPC #mapZoom [aria-pressed=true]::before{background:currentColor;scale:1.35}
 .hudPC #captainTools{
- position:fixed;left:auto;top:24px;right:max(24px,var(--hud-right));flex-direction:row;gap:8px
+ position:fixed;left:24px;top:20px;right:auto;flex-direction:row;gap:12px;pointer-events:none
 }
 .hudPC #captainControl{width:60px;height:60px;flex:none}
-.hudPC #captainTools #characterSwitch{left:auto;right:-3px;top:38px;width:29px;height:29px;min-width:0;min-height:0}
-.hudPC #captainTools #characterChoices{left:auto;right:0;top:76px;max-height:calc(100dvh - 132px)}
+.hudPC #captainTools #characterSwitch{left:40px;right:auto;top:38px;width:29px;height:29px;min-width:0;min-height:0}
+.hudPC #captainTools #characterChoices{left:74px;right:auto;top:76px;max-height:calc(100dvh - 132px)}
 .hudPC #walletCluster{
- position:relative;display:grid;justify-items:end;gap:1px;padding:6px 10px 4px;
+ position:relative;display:grid;justify-items:start;gap:1px;padding:4px 12px 4px 0;
  pointer-events:auto;background:var(--hud-fill);color:var(--hud-ink);border:1px solid var(--hud-edge-color);
  border-radius:15px;box-shadow:var(--hud-shadow);backdrop-filter:var(--hud-filter)
 }
 .hudPC #walletName{
- max-width:22ch;font:600 13px/18px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+ max-width:24ch;font:600 15px/21px var(--sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
 }
 .hudPC #walletBalance{
- height:24px;min-height:0;max-width:29ch;padding:0 3px;gap:9px;overflow:auto;
+ height:24px;min-height:0;max-width:40ch;padding:0 3px 0 0;gap:8px;overflow:auto;
  font:650 14px/1.3 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--hud-accent);
- justify-content:safe flex-end;border-radius:7px
+ justify-content:safe flex-start;border-radius:7px
 }
 .hudPC #walletBalance:is(:hover,:active,[aria-expanded=true]){
  background-color:var(--hud-hover);transform:none
@@ -286,7 +286,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  transform:translateY(-2px) rotate(45deg);transition:transform .16s
 }
 .hudPC #walletBalance[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
-.hudPC #hudIdentity{display:flex;align-items:center;gap:8px}
+.hudPC #hudIdentity{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px}
 .hudPC .languagePicker{
  position:relative;display:flex;align-items:center;gap:8px;pointer-events:auto;z-index:20
 }
@@ -317,7 +317,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .shared #stream section .wallGift svg{stroke:currentColor}
 
 .hudPC .walletInfo{
- position:absolute;top:calc(100% + 10px);right:-1px;width:296px;max-height:calc(100dvh - 112px);
+ position:absolute;top:calc(100% + 16px);left:-1px;right:auto;width:296px;max-height:calc(100dvh - 112px);
  overflow:auto;overscroll-behavior:contain;padding:14px 16px;border:1px solid #accfe545;border-radius:16px;
  background:linear-gradient(155deg,#15364efc,#0e2437fa);color:#f6f8f4;font:500 13px/1.35 var(--sans);
  font-variant-numeric:tabular-nums;box-shadow:0 5px 16px #071d3630;scrollbar-color:#8199aa transparent;
@@ -343,3 +343,89 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #captainTools .walletInfo button:hover:enabled{background:#deecff29;transform:none}
 #captainTools .walletInfo .walletClose{font-size:20px;padding:0}
 #captainTools .walletInfo button:disabled{opacity:.48;cursor:default;transform:none}
+/* SPIRIT-01C/D. Only the actual controls take pointer input. */
+.hudPC{
+ --naval:linear-gradient(112deg,rgba(11,28,37,.92),rgba(14,31,42,.79));
+ --naval-line:1px solid #d7c6a354;--naval-shadow:0 4px 15px #07171f30,inset 0 1px #fffffe0c;
+ --champagne:#f1d099;--ivory:#f6f5eb
+}
+.hudPC #captainTools:has(#walletCluster:not([hidden]))::before{
+ content:"";position:absolute;inset:-4px -4px -4px -4px;z-index:-1;border:var(--naval-line);
+ background:var(--naval);border-radius:36px 16px 16px 36px;box-shadow:var(--naval-shadow);backdrop-filter:var(--hud-filter)
+}
+.hudPC #walletCluster{
+ order:1;min-width:152px;border:none;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;color:var(--ivory)
+}
+.hudPC #walletBalance{color:var(--champagne);font-size:14px}
+.hudPC #walletBalance::before{content:attr(title);font:500 11px var(--sans);color:#dfd7be}
+.hudPC #captainControl{box-shadow:0 0 0 1px #ddc89cdd}
+.hudPC #captainTools #walletBalance:hover{background:#f9ead813;transform:none}
+.hudPC .walletInfo{background:linear-gradient(130deg,#122b37fc,#0a1b29f7);border:var(--naval-line);z-index:3}
+.hudPC .walletInfo dd:last-child{color:var(--champagne)}
+.hudPC #spiritVessel{
+ position:absolute;top:80px;left:30px;transform:translateX(-50%);pointer-events:none;
+ display:grid;justify-items:center;gap:7px;font:500 12px/1.5 var(--sans);color:var(--ivory)
+}
+.spiritGlass{
+ position:relative;height:220px;aspect-ratio:152/534;cursor:help;pointer-events:auto;
+ filter:drop-shadow(0 2px 3px #06161e66)
+}
+.spiritGlass[role=button]{cursor:pointer}
+.spiritGlass:focus-visible{outline:1px solid #ffedc2;outline-offset:4px;border-radius:9px}
+.spiritGlass canvas,.spiritGlass img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:auto;pointer-events:none}
+.spiritGlass canvas{height:calc(100% * 640 / 534)}
+.spiritGlass img{height:100%}
+.spiritValue{
+ display:grid;justify-items:center;gap:2px;text-shadow:0 1px 3px #02121c,0 0 4px #041a24,0 1px 1px #031521;
+ background:radial-gradient(ellipse at center,#03202c63,transparent 72%);width:86px;padding:3px 0
+}
+.spiritValue strong{font:650 18px/1.1 var(--sans);color:#abfaff;font-variant-numeric:tabular-nums}
+.spiritValue span{font-size:10px;font-weight:650;letter-spacing:.18em;padding-left:.18em}
+#spiritTip,#spiritPreview{
+ position:absolute;left:calc(100% + 4px);top:66px;display:grid;gap:3px;width:max-content;
+ background:var(--naval);backdrop-filter:var(--hud-filter);border:var(--naval-line);box-shadow:var(--naval-shadow);
+ border-radius:12px;padding:11px 15px
+}
+#spiritTip{visibility:hidden;opacity:0;transition:opacity .14s;pointer-events:none}
+#spiritTip b{color:#acfbff;font-weight:650}
+#spiritTip small{color:#ccdadb;font-size:11px}
+#spiritVessel:not(:has(#spiritPreview)) .spiritGlass:is(:hover,:focus-visible)~#spiritTip{visibility:visible;opacity:1}
+#captainTools:has(#walletBalance[aria-expanded=true]) #spiritTip{left:calc(100% + 318px)}
+#spiritPreview{top:8px;gap:9px;pointer-events:auto}
+#spiritPreview div{display:grid;grid-template-columns:repeat(4,46px);gap:4px}
+#captainTools #spiritPreview button{
+ min-height:30px;padding:4px;font:500 12px var(--sans);border-radius:6px;border:1px solid #cdc7b640;background:#ffffff08
+}
+#captainTools #spiritPreview button[aria-pressed=true]{color:#142c35;background:#ffe2b0}
+#captainTools #spiritPreview button:hover{transform:none;border-color:#efd19b}
+.hudPC #hudIdentity{
+ padding:1px 12px 1px 4px;background:var(--naval);border:var(--naval-line);border-radius:24px;
+ backdrop-filter:var(--hud-filter);box-shadow:var(--naval-shadow);pointer-events:auto
+}
+.hudPC #hudIdentity #brand{
+ height:36px;min-height:0;background:transparent;box-shadow:none;border:0;padding:0 8px 0 1px;
+ font:600 18px var(--serif);letter-spacing:-.35px;color:var(--ivory);backdrop-filter:none
+}
+.hudPC #hudIdentity #brand svg{height:29px;width:29px}
+.hudPC #hudIdentity #brand:hover{background:#fff1}
+.hudPC #hudIdentity .languagePicker{padding-left:9px}
+.hudPC #hudIdentity .languagePicker::before{content:"";position:absolute;left:0;width:1px;height:16px;background:#efdbb84f}
+.hudPC #hudTop>#mpBar{
+ --hud-green:#8bd4ac;--hud-yellow:#f0bf70;--hud-red:#a2afb6;--hud-gray:#a2afb6;--hud-accent:#e5e9e5;
+ --hud-rule:#e5dfc92e;--hud-hover:#ffffff14;
+ width:100%;padding:7px 10px 4px;background:var(--naval);border:var(--naval-line);border-radius:15px;
+ box-shadow:var(--naval-shadow);color:var(--ivory)
+}
+.hudPC #mpBar .mpStats button{flex:auto;gap:4px;font-size:11px}
+.hudPC #mpBar .mpStats svg{width:14px;height:14px}
+.hudPC #mpBar #mpPing{white-space:nowrap}
+.hudPC #mpBar .onlineLabel,.hudPC #mpPing span:first-of-type{font-size:11px;font-weight:400;color:#ccdadb}
+.hudPC #hudTop #mapZoom{
+ --hud-accent:#e4cfa8;--hud-ink:var(--ivory);--hud-hover:#fff1;
+ background:var(--naval);border:var(--naval-line);box-shadow:var(--naval-shadow);color:var(--ivory)
+}
+.hudPC:has(.npc-dialog:not([hidden])) #zoom{right:max(428px,var(--hud-right))}
+.hudPC.reading:has(.npc-dialog:not([hidden])) .npc-dialog{right:calc(var(--hud-right) + 12px)}
+.hudPC.reading:has(.npc-dialog:not(.compact,[hidden])) #hudTop #mapZoom,
+.hudPC.reading:has(.npc-dialog:not([hidden])) #zoom{right:calc(var(--hud-right) + 418px)}
+.hudPC:not(.shared):has(#captainTools) header nav.glass{position:fixed;left:24px;top:auto;bottom:80px;transform:none}

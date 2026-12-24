@@ -320,6 +320,7 @@ globalThis.islandStrings={
  "Bạn muốn xây nhà tại đây?": "Build a house here?",
  "Hãy ghé bến cảng để trở thành cư dân của đảo.": "Visit the harbour to become an island resident.",
  "Đóng văn phòng cảng": "Close harbour office",
+ "trực tuyến": "online",
  "Kết nối và chẩn đoán": "Connection and diagnostics",
  "Lô đất lấn ra biển hoặc quá sát mép bờ": "The plot reaches into the sea or is too close to the shore",
  "Mặt nước trong khu bảo tồn": "Protected water",

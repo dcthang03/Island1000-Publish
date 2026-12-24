@@ -1,3 +1,4 @@
+import {ResidentHUD} from '../spirit/resident-hud.js?v=5065ba77260b56a9'
 import {NpcDialog} from './npc-dialog.js?v=b066b0f384d52485'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
@@ -7,13 +8,13 @@ import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
 import {NavigationController} from '../owner/navigation.js?v=dfefd613cea8fbfa'
 import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=f61896fb12676d78'
-import {paintRoutes,trail} from '../owner/route-preview.js?v=4c83c38779a666b4'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=9a4b1d074d82071b'
 import {CrowdRenderer} from './renderer.js?v=73aa5ab716419245'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
-import {inspect as inspectCaptain} from '../preview.js?v=7454451793aa7336'
-import {Encounters} from './meet.js?v=663b37dadb960cc0'
+import {inspect as inspectCaptain} from '../preview.js?v=404545e761e7882b'
+import {Encounters} from './meet.js?v=870699aa77d7dff6'
 import {Link} from './link.js?v=fc3031b456050109'
 
 class RoomView{
@@ -55,7 +56,7 @@ class RoomView{
   this.empty()
   this.resident?.destroy()
   this.portrait?.destroy()
-  this.portrait=this.resident=this.key=null
+  this.hud=this.portrait=this.resident=this.key=null
   this.guest=false
   this.focusOnJoin=false
   this.diag.reset()
@@ -90,7 +91,7 @@ class RoomView{
  enableResident(actor){
   if(!this.resident?.live()||actor.appearanceId!==this.resident.appearance||actor.appearanceId==='NPC_001')throw Error('character')
   this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
-  if(desktopHUD)islandWallet.mount(this.portrait.group)
+  if(desktopHUD)this.hud=ResidentHUD(this.portrait.group,this.resident)
   this.portrait.group.hidden=true
  }
  connectResident(){
@@ -212,7 +213,9 @@ class RoomView{
  }
  renderControls(){
   const online=this.ready&&this.link?.online
-  if(this.portrait)this.portrait.group.hidden=!online||!this.link.active
+  const show=!!(online&&this.link.active)
+  if(this.portrait&&this.portrait.group.hidden===show)this.portrait.group.hidden=!show
+  this.hud?.sync(this.actor,show)
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
   this.encounters.controls()

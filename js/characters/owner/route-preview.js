@@ -93,7 +93,7 @@ function positionMenu(group,{x,y,w,h}){
  const inset=side=>margin+(parseFloat(style.getPropertyValue('--safe-'+side))||0)
  const l=inset('left'),r=w-width-inset('right'),t=inset('top'),b=h-height-inset('bottom')
  const left=clamp(x-width/2,l,r),above=y-height-16,below=y+16
- const obstacles=$$('header .glass,#hudTop,#mapZoom,.languagePicker,#mpBar,#clouds,#archive,#mpDebug,#captainTools,#tools>.bar,#releaseNotice')
+ const obstacles=$$('header .glass,#hudTop,#mapZoom,.languagePicker,#mpBar,#clouds,#archive,#mpDebug,#captainTools,#spiritVessel,#walletInfo:not([inert]),#tools>.bar,#releaseNotice')
   .map(el=>el.getBoundingClientRect()).filter(rect=>rect.width)
  for(const item of npcSystem.order){
   const {ox,oy,scale}=panels()[0]

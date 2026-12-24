@@ -1,0 +1,75 @@
+{
+  "id": "nautilus-a",
+  "version": 1,
+  "source": "Spirit_Vessel_A_Nautilus.blend",
+  "sourceSHA": "7f47f59f7344d7d63d9c400c6638b8c00a72faacd07cbb516c15146ff500264c",
+  "model": "atlas.json",
+  "format": "rgba-layers",
+  "base": "https://assets.rivebase.com/spirit-vessel/nautilus-a/v1/",
+  "textures": [
+    "Nautilus_caps.webp",
+    "liquid.png",
+    "surface.png",
+    "glass.png",
+    "particle.png",
+    "glow.png"
+  ],
+  "materials": "materials.json",
+  "logo": "Eternal_Nautilus.svg",
+  "preview": "preview.png",
+  "animation": {
+    "frames": 144,
+    "fps": 24,
+    "seconds": 6
+  },
+  "defaults": {
+    "spiritLevel": 1,
+    "rotationSpeed": 60,
+    "glowIntensity": 1,
+    "particleIntensity": 1,
+    "liquidAnimationSpeed": 1,
+    "hoverRotationEnabled": true
+  },
+  "files": {
+    "Nautilus_caps.webp": {
+      "bytes": 2693214,
+      "sha256": "5ba4dad2d87ab0ee6af719c80d00775392b1413131a83b160353b7de8a94a983"
+    },
+    "liquid.png": {
+      "bytes": 366634,
+      "sha256": "a7a84b27633693c10f06fee52417513f40041667323d19f688530d81b3d9af7c"
+    },
+    "surface.png": {
+      "bytes": 146149,
+      "sha256": "e8d7c028e177c7082b7ce471f97098225be60c7aec81671846c3f58f0e8d792f"
+    },
+    "glass.png": {
+      "bytes": 425111,
+      "sha256": "d45189efae4bac75b39a6b2feaad84ebceeddbdf59d5de3767b8d17c819ab92a"
+    },
+    "particle.png": {
+      "bytes": 2513,
+      "sha256": "47fdf0bc601a64bffea424889c7c15de25cf1f552c171cdf76a22cc08b3d1908"
+    },
+    "glow.png": {
+      "bytes": 10172,
+      "sha256": "81d829f558609c2a116e2e41e66d40744673fc98549854141026e63c23ae7ad9"
+    },
+    "Eternal_Nautilus.svg": {
+      "bytes": 13025,
+      "sha256": "6765ccfabc2146c24aa4766f3d39c58441c137c972bb3b4ea31612dbf18fb360"
+    },
+    "preview.png": {
+      "bytes": 21219,
+      "sha256": "d4566a5fcccb8e00c66f1acc22189408986c73d1cf49a06c2d55b98bbee3fb74"
+    },
+    "atlas.json": {
+      "bytes": 521,
+      "sha256": "eac34b9af34cdd54a2153be8e1eec73ac070e06e5b8376557b8f90ee485de75b"
+    },
+    "materials.json": {
+      "bytes": 244,
+      "sha256": "3fd572a94a78ba87ad03ca080956349da1431358f253f880432a9b8583e50ebb"
+    }
+  }
+}

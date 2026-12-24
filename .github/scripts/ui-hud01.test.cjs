@@ -128,7 +128,7 @@ async function run(){
   await $('#zoomOut').click()
   await level(3)
   await shot('stops',1758,390,162,312)
-  await shot('brand',0,0,572,170)
+  await shot('brand',674,0,572,170)
   console.log('PASS ground clicks, navigation, actor pixels, building selection, geometry and pace at all four stops')
   // Sample the existing flight at known fractional times, then retarget within one frame.
   const rapid=await page.evaluate(()=>{
@@ -230,7 +230,7 @@ async function run(){
   assert.equal(await panel.locator('li').count(),15)
   const box=await panel.boundingBox(),balance=await wallet.boundingBox()
   assert.ok(box.width>=260&&box.width<=300&&box.y>balance.y+balance.height)
-  assert.ok(Math.abs(box.x+box.width-balance.x-balance.width)<15)
+  assert.ok(Math.abs(box.x-balance.x)<15)
   assert.equal(await panel.evaluate(node=>getComputedStyle(node).transitionDuration),'0.22s, 0.22s, 0s')
   await panel.locator('li').first().click()
   await wallet.click()
@@ -246,7 +246,7 @@ async function run(){
   assert.deepEqual(await page.evaluate(()=>[camera,fixture.moves.length,fixture.wallet.reads]),before)
   await wallet.click()
   await panel.locator('li').first().click()
-  await shot('wallet',1490,0,430,720)
+  await shot('wallet',0,0,430,720)
   await panel.locator('footer button').last().click()
   assert.match(await panel.innerText(),/No transactions yet/)
   await panel.locator('footer button').first().click()
