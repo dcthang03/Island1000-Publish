@@ -40,7 +40,7 @@ async function check(browser,timezoneId,photos){
  assert.equal(await page.locator('html').getAttribute('data-phase'),JSON.parse(fs.readFileSync(path.join(root,'version.json'))).phase)
  await page.evaluate(()=>{
   const session={inRoom:true,values:{},total(){}}
-  for(const serverVersion of ['CLOCK-03','CLOCK-04','CLOCK-04AB']){
+  for(const serverVersion of ['CLOCK-03','CLOCK-04','CLOCK-04AB','PORT-01']){
    mpInfo.frame.call(session,{full:true,serverVersion,online:1})
    if(session.serverVersion!==serverVersion)throw Error('Unrecognized clock version')
   }

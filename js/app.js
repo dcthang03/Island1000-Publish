@@ -199,7 +199,6 @@ function hit(pt,mouse=false){
   return select(e===selected?null:e)
  }
  if(desktop&&mapMenu.visitPublic(target,npcSystem?.control))return
- if(target.kind==='harbour')return harbour.arrive()
  if(buildingInteractions.close())return
  // The first tap outside an open sheet dismisses it, even while it slides away.
  if(selected)return select(null)
@@ -260,7 +259,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=7b700f6db41421b0'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=83565b08c7017553'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

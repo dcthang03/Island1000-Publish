@@ -1,9 +1,8 @@
 import {seed,openRuns,treeCells} from '../../../data/multiplayer-terrain.js?v=db90293ec09dd450'
 import {pedestrian as cfg} from './rules.js?v=b4a4556dd647c5d0'
-import {onDeck} from '../captain.js?v=ba08988dd895dc1e'
+import {onDeck} from '../captain.js?v=99126ab917f7e6c7'
 
-// Bounds in the original quay artwork's deck units (4 per metre). The dock
-// is one image, so leave a margin inside its edges and around the equipment.
+// Surveyed paths inside the coping and the timber beams, four units per metre.
 const surfaces=[[-198,-117,203,69],[-34,66,7,248],[-171,66,-144,155]]
 
 // Canvas edge coverage differs between graphics engines. Start with exactly
@@ -33,6 +32,24 @@ const offset=i=>((i>>12)&31)*32+(i&31)
 const valid=p=>p.every(v=>Number.isFinite(v)&&Math.abs(v)<384)
 const ends=surfaces.map(([x,y,u,v])=>[...onDeck([x,y]),...onDeck([u,v])])
 const inBox=(p,b)=>p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3]
+// PORT-01. The original 0.5 m land raster also contains the obsolete cargo.
+// Replace that layer only inside the existing inset rectangles, before checking
+// live parcels. Never turn a water cell outside those three decks into land.
+const bases=[
+ [-91.2,62.8],[88.4,63.4],[200.2,-69.9],[200,65.8],
+ [-29.7,98.4],[-169.9,152.7],[-29.5,249],
+ ...[-189,-154,-131,-110,-87,-65,-43,4,107,130,153,176].map(x=>[x,72.45]),
+ ...[-50,-29,-8,13,34,55].map(y=>[201,y]),
+ ...[85,127,169,211,249].map(y=>[5,y]),[-147,90],[-147,126]
+].map(onDeck)
+const fittings=bases.map(([x,y],i)=>[x,y,radius+(i<7?.29:.47)])
+function clearDeck(p,padding){
+ for(const [x,y,r] of fittings){
+  const dx=p[0]-x,dy=p[1]-y
+  if(dx*dx+dy*dy<(r+padding)**2)return false
+ }
+ return true
+}
 // Squared projection variables are shared by all cells of a mesh strip.
 function side(a,b){
  const x=b[0]-a[0],y=b[1]-a[1]
@@ -154,7 +171,9 @@ export class LaneGrid{
   }
  }
  safe(p,padding=0){
-  if(!valid(p)||!this.terrain[broad(p)])return false
+  if(!valid(p))return false
+  const deck=ends.some(b=>inBox(p,b))
+  if(deck?!clearDeck(p,padding):!this.terrain[broad(p)])return false
   const plots=this.tiles[tile(key(p))]?.plots||this.plots
   for(const plot of plots)if(inBox(p,plot.box)&&!plot.check(p,padding))return false
   return true

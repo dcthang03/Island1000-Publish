@@ -3,7 +3,7 @@ import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5
 import {loadAtlas} from '../engine.js?v=a1b26ece7fd4ebda'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=f01162c313c95726'
-import {NavigationController} from './navigation.js?v=2c4e15da100a28cd'
+import {NavigationController} from './navigation.js?v=dfefd613cea8fbfa'
 import {preferenceStore} from './preferences.js?v=e353460ef62297e5'
 import {appearances,createPortrait} from './portrait.js?v=f61896fb12676d78'
 import {createMoveMenu,paintRoutes} from './route-preview.js?v=4c83c38779a666b4'
@@ -229,7 +229,6 @@ export class CharacterModeManager{
   buildingInteractions.close()
   if(selected)select(null)
   hoverHouse(null)
-  harbour.hover(false)
   this.camera.focus()
  }
  canPreview(){
@@ -241,7 +240,7 @@ export class CharacterModeManager{
  }
  blocked(goal){
   const pt=screen(goal),pixel=project(goal)
-  return pickHouse(pt)||harbour.contains(pt)||harbour.overShip(pt)||
+  return pickHouse(pt)||harbour.overShip(pt)||
    this.engine.occluders.some(o=>polyDist(pixel,o.outline)<=0)
  }
  route(goal){return this.navigation.route(this.actor.position,goal)}

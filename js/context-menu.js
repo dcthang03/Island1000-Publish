@@ -242,20 +242,6 @@ const mapMenu=(()=>{
   draw()
  }
  function register(kind,provider){buildings.set(kind,provider)}
- register('harbour',{
-  hit:pt=>harbour.contains(pt),
-  visit:v=>v.visitSite('port'),
-  show(v,target){
-   heading('Bến cảng','Văn phòng cảng','anchor')
-   const pt=current.pt
-   if(target.info)message('Đăng ký cư dân, quản lý hồ sơ và truy cập các dịch vụ theo quyền của bạn tại văn phòng cảng.')
-   else action('Thông tin bến cảng','info',()=>open(pt,{kind:'harbour',info:true}))
-   if(v?.canCommand())action('Đến bến cảng','walk',()=>v.visitSite('port'))
-   const guest=identity.current().phase==='visitor'
-   action(guest?'Đăng nhập':'Dịch vụ cư dân','person',()=>harbour.arrive())
-   if(guest)action('Đăng ký cư dân','book',()=>harbour.arrive(true))
-  }
- })
  function publicTarget(pt){
   for(const [kind,provider] of buildings)if(provider.hit(pt))return {kind}
  }

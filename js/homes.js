@@ -146,7 +146,7 @@ const onlineHome=(()=>{
   const pos=project([record.position_x,record.position_y]),scale=camera.scale
   const mine=()=>entries.find(e=>e.remote.id===record.house_id)
   $('#library').hidden=true
-  select(null);residentPanel.close(true);harbour.hover(false)
+  select(null);residentPanel.close(true)
   clearTimeout(highlightTimer)
   // Login at the port keeps its welcome framing. The Home button frames the sprite.
   slideCamera(()=>welcome?{pos,scale}:homeView(mine(),pos),()=>{

@@ -91,7 +91,7 @@ function mapControls(){
    tapPlayer=activePlayer()
    tapSurface=surface()
   }
-  if(shared&&!dismiss){harbour.hover(false);office.dismissInvite()}
+  if(shared&&!dismiss)office.dismissInvite()
   if(!dismiss&&(fingers.size||!npcSystem?.control?.encounters?.chatting&&cameraSlide!==npcSystem?.control?.camera.flight))stopCameraSlide()
   hoverHouse(null)
   if(e.isTrusted)view.setPointerCapture(e.pointerId)
@@ -111,7 +111,6 @@ function mapControls(){
   const cursor=target.kind==='ground'?(activePlayer()?npcSystem.control.cursor(pt):'grab'):
    target.house?undefined:'interact'
   hoverHouse(target.house||null,cursor)
-  if(shared)harbour.hover(target.kind==='harbour')
  }
  view.onpointermove=e=>{
   const now=xy(e)
@@ -139,7 +138,7 @@ function mapControls(){
   }
   fingers.set(e.pointerId,now)
  }
- view.onpointerleave=()=>{if(!right){targets()?.clear();npcSystem?.control?.highlight?.(null)}hoverHouse(null);if(shared)harbour.hover(false)}
+ view.onpointerleave=()=>{if(!right){targets()?.clear();npcSystem?.control?.highlight?.(null)}hoverHouse(null)}
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(right?.id===e.pointerId){
    const r=right

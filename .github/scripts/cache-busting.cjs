@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const assert=require('node:assert/strict')
 const {digest,publicFile,deviceRoutes}=require('./audio.cjs')
-const phase='UI-HUD-01'
+const phase='PORT-01'
 const entries=['index.html','demo.html','catalog.html',...deviceRoutes]
 const gameTemplate='<template data-device id="gameplay">'
 const prefix='https://diary.rivebase.com/'
@@ -243,6 +243,11 @@ function source(root){
   assert(!stack.has(file),'Circular import at '+file)
   stack.add(file)
   let data=text(file)
+  if(file==='js/scene.js'){
+   data=data.replace(/'(quay(?:-lights)?\.webp)(?:\?v=[a-f0-9]+)?'/g,(_,name)=>
+    "'"+name+'?v='+hash(fs.readFileSync(path.join(root,'assets/models/harbor',name)))+"'")
+   write(file,data)
+  }
   if(moduleSource(file)){
    data=data.replace(moduleLinks,(all,pre,ref,end)=>{
     const rel=ref.split('?')[0]
@@ -265,6 +270,7 @@ function source(root){
    return pre+rel+'?v='+stamp(file)+end
   })
   if(entry==='index.html'){
+   html=html.replace(/ data-phase="[^"]*"/,' data-phase="'+phase+'"')
    buildId=hash(html).slice(0,12)
    html=html.replace('<html ','<html data-build="'+buildId+'" data-release-run="0" ')
   }

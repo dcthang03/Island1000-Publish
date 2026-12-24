@@ -23,7 +23,9 @@ const camera={pos:[-321,-21],scale:4}
 // Projected rectangle of the opaque terrain sprite, including the surrounding sea.
 const terrainRect={x:-700,y:-412.5,w:1400,h:775}
 let mapViewport={w:innerWidth,h:innerHeight},cameraSlide=null
-const harborFiles=['quay','quay-lights','ship-in'].map(f=>'assets/models/harbor/'+f+'.webp')
+// Also stamp direct source deployments, where no Pages manifest is loaded.
+const harborFiles=['quay.webp?v=14051c24ac8285d6','quay-lights.webp?v=f38c9367ac362e68','ship-in.webp']
+ .map(file=>'assets/models/harbor/'+file)
 const sharedArt=[atlas,shore,land,...harborFiles]
 let c,shoreKit,portArt,runTime=0,underway=false,phase=0
 let baseItems,treeItems,rendered=false,drawn=0,rev=0,committed=0,framePending=false
@@ -128,7 +130,7 @@ function compose(){
   t.item.fall=t.shadow.fall=cleared.get(t.id)
   ground.push(t.shadow);things.push(t.item)
  }
- // Baked quay and lights are floor passes. Raised objects are cut out by CharacterEngine.
+ // The square is a floor pass. Only the perimeter lamps occlude characters.
  const q=quayBox
  ground.push({...imageAt(portArt[0],q.x/4,q.y/4,q.width/4,q.height/4),stableKey:portArt[0]})
  if(power)ground.push({...imageAt(portArt[1],q.x/4,q.y/4,q.width/4,q.height/4,power),stableKey:portArt[1]})
@@ -426,7 +428,6 @@ function overlay(ms){
  g.clearRect(0,0,mapViewport.w,mapViewport.h)
  water(ms)
  const {ox,oy,scale}=panels()[0]
- if(shared)harbour.paint()
  g.save();g.translate(ox,oy);g.scale(scale,scale)
  if(selected&&!completed(selected))paint(g,selected.parcel.polygon,'#ffe8a215','#ffefbc',1.5/scale)
  for(const e of entries)if(e.residence.constructionStatus==='building')paintWork(g,e,scale)
