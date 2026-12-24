@@ -60,7 +60,7 @@ globalThis.mpInfo=(()=>{
   },
   outside(e){const r=this.panel.getBoundingClientRect();return e.target===this.panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)},
   async config(){
-   try{this.cfg=(await import('./network.js?v=9b838a9f67a62a89')).mpConfig
+   try{this.cfg=(await import('./network.js?v=a87b4956ac68db2e')).mpConfig
     if(globalThis.islandClock)globalThis.islandClock.api=this.cfg.api
     this.poll(0)}
    catch{this.problem('MP-START')}
@@ -166,7 +166,7 @@ globalThis.mpInfo=(()=>{
   frame(f,last){
    if(!this.inRoom){this.stopPoll();this.inRoom=true;this.notBefore=0;this.backoff=0}
    if(last&&f.no>last+1)this.values.gaps+=f.no-last-1
-   if(f.full)this.serverVersion=['CF-04I','CF-04J','NPC-4I','NPC-4J','HUD-03','FIN-01','CLOCK-03'].includes(f.serverVersion)||/^NPC-(?:4E3[A-Z](?:\.\d{1,3})?|4G\+4H)$/.test(f.serverVersion)?f.serverVersion:null
+   if(f.full)this.serverVersion=['CF-04I','CF-04J','NPC-4I','NPC-4J','HUD-03','FIN-01','CLOCK-03','CLOCK-04'].includes(f.serverVersion)||/^NPC-(?:4E3[A-Z](?:\.\d{1,3})?|4G\+4H)$/.test(f.serverVersion)?f.serverVersion:null
    this.values.online=f.online;this.total(f.online)
    if(this.roster?.length!==this.count)this.roster=null
   },
@@ -217,7 +217,7 @@ globalThis.mpInfo=(()=>{
     server:ready?'Đã kết nối':this.apiOK&&this.count!=null?'Đã nhận số tổng':this.apiOK===false?'Chưa liên lạc được':'Chưa xác nhận',
     ws:l?.ws?.readyState===1?'Đã mở':l?.ws?.readyState===0?'Đang mở':l?'Đã ngắt':'Chưa mở',
     character:this.character,map:this.values.map?'Đã nhận':'Chưa nhận',grid:this.values.grid||'Chưa kiểm tra',
-    online:this.count??'—',rtt:ping(this.ping),client:'FIN-01',
+    online:this.count??'—',rtt:ping(this.ping),client:document.documentElement.dataset.phase||'CLOCK-04',
     version:this.serverVersion||(this.cfg?this.cfg.version+' · cấu hình':'Chưa biết'),
     attempts:this.values.attempts,error:this.last||'Không có',time:new Date().toLocaleString(islandLocale.locale)}
   },

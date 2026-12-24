@@ -6,19 +6,55 @@ function validLight(l,stamp){
  const times=[l.startMs,l.endMs,...l.next]
  return times.every((v,i)=>Number.isSafeInteger(v)&&v>0&&v%60000===0&&(!i||v-times[i-1]>=9000000&&v-times[i-1]<=11700000))
 }
+function cycleAfter(l,n){
+ const base=l.cycleNumber
+ if(typeof base!=='number'||!Number.isSafeInteger(base)||base<=0)return undefined
+ const current=base+Math.floor((n+(l.phase==='NIGHT'?1:0))/2)
+ return Number.isSafeInteger(current)?current:undefined
+}
+
+// Only merge an overlapping window at an exact edge, including the last known end.
+function mergeLight(old,l){
+ const next={...l,next:l.next.slice(),cycleNumber:cycleAfter(l,0)}
+ if(!old)return next
+ const edges=[old.startMs,old.endMs,...old.next],last=edges[edges.length-1]
+ if(l.startMs>last){
+  // Do not extrapolate across a gap. Reject physically impossible server claims.
+  const distance=l.startMs-last,base=cycleAfter(old,edges.length-1)
+  if(distance<9000000)return null
+  if(base!==undefined&&next.cycleNumber!==undefined){
+   const night=(old.phase==='NIGHT')!==((edges.length-1)%2===1)
+   const steps=2*(next.cycleNumber-base)+Number(l.phase==='NIGHT')-Number(night)
+   if(steps*9000000>distance||steps*11700000<distance)return null
+  }
+  return next
+ }
+ const n=edges.indexOf(l.startMs)
+ if(n<0||(l.phase===old.phase)!==(n%2===0))return null
+ const times=[l.endMs,...l.next]
+ if(edges.slice(n+1).some((t,i)=>times[i]!==t))return null
+ const known=cycleAfter(old,n)
+ if(known!==undefined&&next.cycleNumber!==undefined&&known!==next.cycleNumber)return null
+ next.cycleNumber=known??next.cycleNumber
+ return next
+}
+
 function currentLight(l,ms){
- if(!l||ms<l.startMs)return null
+ if(!l||!Number.isFinite(ms)||ms<l.startMs)return null
+ let n=0
  let {phase,startMs,endMs}=l
  for(const next of l.next){
   if(ms<endMs)break
+  n++
   startMs=endMs;endMs=next;phase=phase==='DAY'?'NIGHT':'DAY'
  }
  if(ms>=endMs)return null
  const p=Math.min(1,Math.max(0,(ms-startMs)/(endMs-startMs)))
- return {phase,startMs,endMs,remaining:endMs-ms,position:(phase==='DAY'?0:50)+50*p}
+ return {phase,startMs,endMs,cycleNumber:cycleAfter(l,n),remaining:endMs-ms,position:(phase==='DAY'?0:50)+50*p}
 }
 class IslandClockClient {
- identify(id){
+ identify(id,name){
+  this.islandName=name
   this.islandId=id
   if(this.config&&this.config.islandId!==id){
    this.config=this.light=this.lastStamp=this.offset=undefined
@@ -61,23 +97,18 @@ class IslandClockClient {
   if(stamp<this.lastStamp||config?.serverTime!=null&&config.serverTime!==stamp)return
   if(config?.light!=null){
    const l=config.light
-   if(!validLight(l,stamp)||this.light&&l.startMs<this.light.startMs)return
-   // A later packet may extend the window but must agree with every shared boundary.
-   if(this.light){
-    const prior=currentLight(this.light,stamp)
-    if(prior&&(prior.phase!==l.phase||prior.startMs!==l.startMs||prior.endMs!==l.endMs))return
-    const future=[this.light.endMs,...this.light.next].filter(t=>t>l.endMs)
-    if(future.some((t,i)=>l.next[i]!==t))return
-   }
-   this.light={...l,next:l.next.slice()}
+   if(!validLight(l,stamp))return
+   const merged=mergeLight(this.light,l)
+   if(!merged)return
+   this.light=merged
    this.delay=5000
   }
-  if(config)this.config={...config,lightingMode:'AUTO',lightingOverride:null}
+  if(config)this.config={...config,light:this.light,lightingMode:'AUTO',lightingOverride:null}
   if(!this.config)return
   const lag=Number.isFinite(ping)?Math.min(2000,Math.max(0,ping/2)):0
   const offset=stamp+lag-now,delta=offset-this.offset
   // Bù nhẹ độ trễ. Sau sleep hoặc khi đổi mốc, dùng ngay thời điểm vừa nhận.
-  if(changed||!Number.isFinite(delta)||Math.abs(delta)>1200||now-this.lastSample>60000)this.offset=offset
+  if(changed||this.light&&now+this.offset<this.light.startMs||!Number.isFinite(delta)||Math.abs(delta)>1200||now-this.lastSample>60000)this.offset=offset
   else if(Math.abs(delta)>2)this.offset+=Math.sign(delta)*Math.min(Math.abs(delta)*.2,(now-this.lastSample)*.05)
   this.lastSample=now
   this.lastStamp=stamp

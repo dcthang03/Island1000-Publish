@@ -14,7 +14,7 @@ import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
 import {inspect as inspectCaptain} from '../preview.js?v=d26e572e49a3bdf2'
 import {Encounters} from './meet.js?v=663b37dadb960cc0'
-import {Link} from './link.js?v=64d2b53dc8be8c20'
+import {Link} from './link.js?v=d887347ba11e2f69'
 
 class RoomView{
  actions=new ActionRegistry()

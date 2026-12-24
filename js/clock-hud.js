@@ -8,6 +8,73 @@ function lightCountdown(light,en){
  return en?(night?'Nightfall in ':'Daylight in ')+duration:
   duration+(night?' nữa trời tối':' nữa trời sáng')
 }
+// CLOCK-02 civil time uses the exact same compensated sample as the light bar.
+const clockCivil=(()=>{
+ const common={timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',weekday:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}
+ const vi=new Intl.DateTimeFormat('vi-VN',{...common,month:'2-digit',day:'2-digit'})
+ const en=new Intl.DateTimeFormat('en-GB',{...common,month:'long',day:'numeric'})
+ return (ms,english)=>{
+  if(!Number.isFinite(ms))return {date:'—',time:'—'}
+  const p=Object.fromEntries((english?en:vi).formatToParts(ms).map(({type,value})=>[type,value]))
+  const date=english?p.weekday+', '+p.day+' '+p.month+' '+p.year:p.weekday+', '+p.day+'/'+p.month+'/'+p.year
+  return {date,time:p.hour+':'+p.minute+' · GMT+7'}
+ }
+})()
+
+function clockDetails(panel){
+ const tip=document.createElement('div')
+ tip.id='clockDetails'
+ tip.hidden=true
+ tip.translate=false
+ tip.setAttribute('role','tooltip')
+ tip.innerHTML='<small></small><strong><span></span></strong><div></div><div></div>'
+ const [name,cycle,date,time]=tip.children
+ const site=document.querySelector('meta[property="og:site_name"]')?.content||''
+ const number=cycle.firstElementChild
+ for(const icon of panel.querySelectorAll('.lightScale svg')){
+  const svg=icon.cloneNode(true)
+  svg.setAttribute('aria-hidden','true')
+  cycle.insertBefore(svg,number)
+ }
+ panel.after(tip)
+ panel.tabIndex=0
+ panel.setAttribute('aria-describedby',tip.id)
+ const show=()=>{tip.hidden=false}
+ const hide=()=>{tip.hidden=true}
+ for(const node of [panel,tip]){
+  node.addEventListener('pointerenter',show)
+  node.addEventListener('pointerleave',e=>{
+   if(document.activeElement===panel)return
+   if(e.relatedTarget instanceof Node&&(panel.contains(e.relatedTarget)||tip.contains(e.relatedTarget)))return
+   hide()
+  })
+  // A click on the readout must not pin keyboard focus to it.
+  node.addEventListener('mousedown',e=>e.preventDefault())
+ }
+ panel.addEventListener('focus',show)
+ panel.addEventListener('blur',hide)
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!tip.hidden){
+   hide()
+   e.preventDefault()
+   e.stopPropagation()
+  }
+ },true)
+ let last
+ return (state,english)=>{
+  const light=state?.light,ms=state?.serverTime
+  const title=islandClock.islandName||site
+  if(name.textContent!==title)name.textContent=title
+  const key=[english,Math.floor(ms/60000),light?.phase,light?.cycleNumber].join('/')
+  if(last===key)return
+  last=key
+  const civil=clockCivil(ms,english)
+  tip.dataset.phase=light?.phase??''
+  number.textContent=(english?'Cycle ':'Chu kỳ ')+(light?.cycleNumber??'—')
+  date.textContent=civil.date
+  time.textContent=civil.time
+ }
+}
 function bindClockHUD(){
  const panel=$('#gameClock')
  if(!panel||panel.dataset.ready)return
@@ -23,11 +90,13 @@ function bindClockHUD(){
   '<svg viewBox="0 0 24 24"><path d="M20.9 14.4A9.3 9.3 0 0 1 9.6 3.1a9.4 9.4 0 1 0 11.3 11.3Z"/></svg></div>'+
   '<span aria-hidden="true"></span>'
  const label=panel.lastElementChild,dot=panel.querySelector('i')
+ const details=clockDetails(panel)
  let timer,position,lastLabel
  function paint(){
   clearTimeout(timer)
   if(document.hidden)return
   const state=islandClock.read(),light=state?.light
+  details(state,islandLocale.lang==='en')
   const text=lightCountdown(light,islandLocale.lang==='en')
   if(lastLabel!==text){
    label.textContent=lastLabel=text

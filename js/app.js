@@ -59,7 +59,7 @@ if(desktopHUD){
  // Đồng hồ căn giữa theo viewport, tách nút ngôn ngữ.
  $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
  bindClockHUD()
- if(!shared)void import('./characters/crowd/network.js?v=9b838a9f67a62a89').then(({mpConfig})=>{
+ if(!shared)void import('./characters/crowd/network.js?v=a87b4956ac68db2e').then(({mpConfig})=>{
   islandClock.api=mpConfig.api
   void islandClock.request()
  }).catch(()=>{})
@@ -253,7 +253,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=3216bbef422678c4'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=7b700f6db41421b0'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

@@ -142,7 +142,26 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  width:10px;height:10px;border:2px solid #173953;background:#fff;border-radius:50%;
  box-shadow:0 0 0 1.5px #ffffffc9,0 1px 4px #10294070;transition:none
 }
-.hudPC #hudTime #gameClock[hidden]{display:none}
+.hudPC #hudTime #gameClock[hidden],.hudPC #clockDetails[hidden]{display:none}
+.hudPC #gameClock:focus-visible{outline:2px solid var(--hud-accent);outline-offset:3px}
+.hudPC #clockDetails{
+ position:absolute;top:calc(100% + 8px);left:0;width:100%;box-sizing:border-box;pointer-events:auto;
+ display:grid;justify-items:center;gap:3px;padding:13px 6px 14px;border-radius:19px;
+ background:linear-gradient(135deg,#fffdf2f5,#fff9e4e6);border:1px solid #ffffffe0;color:#163b50;
+ -webkit-backdrop-filter:var(--hud-filter);backdrop-filter:var(--hud-filter);box-shadow:var(--hud-shadow);
+ text-align:center;font:600 12.5px/1.35 var(--sans);font-variant-numeric:tabular-nums;user-select:none
+}
+/* Keep pointer continuity through the visual gap without enlarging the closed HUD. */
+.hudPC #clockDetails::before{content:"";position:absolute;inset:-10px 0 auto;height:11px}
+.hudPC #clockDetails[data-phase=NIGHT]{
+ background:linear-gradient(140deg,#193452f5,#0d223ee8);color:#f6f9ff;border-color:#d6edff59
+}
+.hudPC #clockDetails small{color:inherit;font-size:10.5px;letter-spacing:.15em;font-weight:700;text-transform:uppercase;opacity:.88}
+.hudPC #clockDetails strong{display:flex;align-items:center;gap:7px;font-size:19px;line-height:1.4;margin-bottom:4px}
+.hudPC #clockDetails svg{display:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.hudPC #clockDetails[data-phase=DAY] svg:first-of-type{display:block;color:#a86207}
+.hudPC #clockDetails[data-phase=NIGHT] svg:last-of-type{display:block;color:#ffdf91}
+.hudPC #clockDetails div:last-child{opacity:.86}
 .hudPC #hudTop{top:calc(max(var(--edge),env(safe-area-inset-top)) + 58px);left:var(--edge);right:auto}
 .hudPC #hudTop #mapZoom{
  position:fixed;right:var(--hud-right);left:auto;top:var(--hud-edge)

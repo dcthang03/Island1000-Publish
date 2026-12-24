@@ -46,7 +46,9 @@ const dayNight=(()=>{
   const value=sample(state)
   if(!value)return false
   if(time!==value.key){time=value.key;timeDisplay()}
-  if(!worldLight||worldLight.tint!==value.tint||worldLight.power!==value.power||worldLight.night!==value.night){
+  // At the exact edge the new phase still has the previous phase's colors.
+  if(!worldLight||worldLight.key!==value.key||worldLight.changing!==value.changing||
+     worldLight.tint!==value.tint||worldLight.power!==value.power||worldLight.night!==value.night){
    worldLight={...value,usingLamps:worldLight?.usingLamps}
    invalidate()
   }
