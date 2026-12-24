@@ -41,27 +41,119 @@ test('Khách và cư dân không đọc giờ Windows, bù ping, refresh và sle
  assert.equal(a.client.read().minute,480)
 })
 
-test('HUD-03 · Bốn mốc, qua đêm và chuyển tiếp bỏ qua xem thử và ghi đè',()=>{
- const {sample}=session('UTC')
- const at=(m,config=settings,preview)=>sample({ms:m*60000,multiplier:4,config},preview)
- for(const [minute,key] of [[0,'moon'],[299,'moon'],[300,'dawn'],[419,'dawn'],[420,'sun'],
-  [1019,'sun'],[1020,'dusk'],[1199,'dusk'],[1200,'moon'],[1439,'moon']])assert.equal(at(minute).key,key)
- const dusk=at(1020+50/60)
- assert.ok(Math.abs(dusk.power-.09)<1e-10)
- assert.equal(dusk.tint,session('Asia/Tokyo').sample({ms:61250000,config:settings,multiplier:4}).tint)
- assert.equal(at(1022).changing,false)
- const manual={...settings,lightingMode:'MANUAL',lightingOverride:'moon'}
- assert.deepEqual(at(500,manual),at(500))
- assert.deepEqual(at(500,settings,'moon'),at(500))
- const {client,advance}=session('UTC')
- client.sync(anchor,0,manual)
- assert.equal(client.read().config.lightingMode,'AUTO')
- assert.equal(client.read().config.lightingOverride,null)
- advance(21600000)
- assert.equal(client.read().day,2)
- assert.equal(client.read().multiplier,4)
- assert.equal(at(500).key,'sun')
- assert.equal(at(500,{...settings,starts:[480,600,700,800]}).key,'dawn')
+const minute=60000
+function windowAt(startMs,phase='DAY',length=175){
+ const endMs=startMs+length*minute,next=[endMs+150*minute,endMs+345*minute]
+ return {version:1,phase,startMs,endMs,next,windowId:[1,startMs,next.at(-1)].join('/')}
+}
+const stamp=Date.parse('2026-12-21T20:00:00+07:00')
+const fixture=windowAt(stamp-10*minute)
+const clientConfig={...settings,lightingMode:'MANUAL',lightingOverride:'moon',light:fixture}
+test('CLOCK-03 · two zones, four legacy marks, pause and manual lights cannot override the server',()=>{
+ const a=session('Pacific/Honolulu'),b=session('Asia/Tokyo')
+ a.client.sync(stamp-25,50,clientConfig)
+ b.client.sync(stamp-125,250,{...clientConfig,paused:true,starts:[0,1,2,3]})
+ assert.equal(a.client.read().config.lightingMode,'AUTO')
+ assert.equal(a.client.read().config.lightingOverride,null)
+ assert.equal(a.client.read().multiplier,4)
+ assert.equal(a.client.read().light.remaining,165*minute)
+ assert.equal(b.client.read().light.remaining,165*minute)
+ assert.equal(b.sample(b.client.read()).key,'sun')
+ for(const n of [165*minute-1,1,1,11999,13000,150*minute-25001,1]){
+  a.advance(n);b.advance(n)
+  const l=a.client.read(),s=a.sample(l)
+  assert.equal(l.light.position,b.client.read().light.position)
+  assert.equal(s.power,b.sample(b.client.read()).power)
+  if(l.serverTime===fixture.endMs-1)assert.equal(l.light.remaining,1)
+  if(l.serverTime===fixture.endMs){
+   assert.equal(s.key,'moon');assert.equal(s.power,0);assert.equal(l.light.position,50)
+  }
+  if(l.serverTime===fixture.endMs+1)assert.ok(s.power>0&&s.power<1)
+  if(l.serverTime===fixture.endMs+12000){
+   const late=session('UTC')
+   late.client.sync(l.serverTime,0,{...settings,light:windowAt(fixture.endMs,'NIGHT',150)})
+   const fresh=late.sample(late.client.read())
+   assert.equal(s.tint,fresh.tint)
+   assert.equal(s.power,.48*.48*(3-2*.48))
+   for(const k of ['power','night','ship'])assert.equal(s[k],fresh[k])
+  }
+  if(l.serverTime===fixture.endMs+25000)assert.equal(s.changing,false)
+ }
+ assert.equal(a.client.read().light.position,0)
+ assert.equal(a.client.read().light.phase,'DAY')
+ assert.equal(a.sample(a.client.read()).power,1)
+ a.advance(195*minute)
+ assert.equal(a.client.read().light,null)
+ assert.equal(a.sample(a.client.read()),null)
+})
+test('CLOCK-03 · stale, cross-island, conflicting and malformed windows, reconnect and legacy server',()=>{
+ const {client}=session('GMT')
+ client.sync(stamp,0,settings)
+ assert.equal(client.read().light,null)
+ client.identify('diary')
+ client.sync(stamp,0,clientConfig)
+ for(const c of [{islandId:'elsewhere'},{light:{...fixture,phase:'NIGHT'}},{light:{...fixture,version:9}},
+  {light:windowAt(stamp-10*minute,'DAY',149)},{light:{...fixture,next:[1]}},{light:{...fixture,windowId:'bad'}}]){
+  client.sync(stamp+dayMs,0,{...clientConfig,...c})
+  assert.equal(client.read().serverTime,stamp)
+ }
+ client.sync(stamp+100,0,{...clientConfig,light:windowAt(stamp-10*minute,'NIGHT')})
+ assert.equal(client.read().light.phase,'DAY')
+ client.sync(stamp-1000,0,{...clientConfig,revision:2})
+ assert.equal(client.read().config.revision,1)
+ const later=stamp+dayMs
+ client.sync(later,0,{...settings,light:windowAt(later,'NIGHT',195)})
+ assert.equal(client.read().light.phase,'NIGHT')
+ assert.equal(client.read().light.remaining,195*minute)
+ client.identify('other')
+ assert.equal(client.read(),null)
+})
+const dayMs=86400000
+
+test('CLOCK-03 · failed refresh backs off and a wake uses only the room clock',async()=>{
+ let now=0,requests=0,online=false
+ const ctx={performance:{now:()=>now},document:{hidden:false},navigator:{onLine:true},AbortSignal,
+  fetch:async()=>{
+   requests++
+   if(!online)throw Error('timeout')
+   return {ok:true,json:async()=>({...clientConfig,serverTime:stamp})}
+  }}
+ const client=vm.runInNewContext(script('island-clock')+'\n;islandClock',ctx)
+ client.api='http://localhost'
+ await Promise.all([client.request(),client.request()])
+ for(now=500;now<10000;now+=500)await client.request()
+ assert.equal(requests,1)
+ await client.request()
+ assert.equal(requests,2)
+ assert.equal(client.read(),null)
+ online=true;now+=3001
+ await client.request(true)
+ assert.equal(requests,3)
+ assert.equal(client.read().light.phase,'DAY')
+ ctx.document.hidden=true
+ now+=2*dayMs
+ await client.request(true)
+ assert.equal(requests,3)
+ assert.equal(client.read().light,null)
+})
+test('CLOCK-03 · reference Mondays at 20:00, seconds, rounded minutes and languages',()=>{
+ const {text,at}=vm.runInNewContext(script('island-clock')+'\n'+script('clock-hud')+'\n;({text:lightCountdown,at:currentLight})')
+ const a=at(fixture,stamp)
+ assert.equal(text(a,false),'2 giờ 45 phút nữa trời tối')
+ assert.equal(text(a,true),'Nightfall in 2h 45m')
+ assert.equal(fixture.endMs,Date.parse('2026-12-21T22:45:00+07:00'))
+ const week2=stamp+7*dayMs
+ assert.equal(text(at(windowAt(week2-55*minute),week2),false),'2 giờ nữa trời tối')
+ const night=n=>({phase:'NIGHT',remaining:n})
+ assert.equal(text(night(47*minute),false),'47 phút nữa trời sáng')
+ assert.equal(text(night(46*minute+1),true),'Daylight in 47m')
+ assert.equal(text(night(minute),false),'1 phút nữa trời sáng')
+ assert.equal(text(night(minute-1),true),'Daylight in 60s')
+ assert.equal(text(night(1),false),'1 giây nữa trời sáng')
+ assert.equal(text(null,true),'Syncing…')
+ assert.equal(text(null,false),'Đang đồng bộ…')
+ const midnight=Date.parse('2026-12-31T17:00Z'),crossing=windowAt(midnight-100*minute,'NIGHT')
+ assert.ok(at(crossing,midnight).position>at(crossing,midnight-1).position)
 })
 
 test('Chỉ trang Đảo mẫu có bộ chọn thủ công, cả hai chế độ index đều không có',()=>{
@@ -87,5 +179,8 @@ test('CLOCK-02 · giờ thực 1:1 không chịu tốc độ hay tạm dừng c�
   assert.equal(client.read().serverTime,midnight)
   assert.equal(client.read().total,before.total)
  }
- assert.match(script('clock-hud'),/Asia\/Ho_Chi_Minh/)
+ const civil=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
+ assert.equal(civil.format(midnight-1),'2026-12-31')
+ assert.equal(civil.format(midnight),'2027-01-01')
+ assert.doesNotMatch(script('clock-hud'),/hhmm|realHoursPerGameDay|lightingOverride|\.starts\b/)
 })

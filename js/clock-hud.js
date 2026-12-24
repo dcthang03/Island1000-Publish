@@ -1,57 +1,66 @@
-// CLOCK-01. This bar only reflects the server clock, including for owners.
+// CLOCK-03 · The scene, dial and countdown share one server-time reading.
+function lightCountdown(light,en){
+ if(!light)return en?'Syncing…':'Đang đồng bộ…'
+ const night=light.phase==='DAY',ms=light.remaining
+ const mins=Math.ceil(ms/60000),h=Math.floor(mins/60),m=mins%60
+ const duration=ms<60000?Math.ceil(ms/1000)+(en?'s':' giây'):
+  [h?h+(en?'h':' giờ'):'',m?m+(en?'m':' phút'):''].filter(Boolean).join(' ')
+ return en?(night?'Nightfall in ':'Daylight in ')+duration:
+  duration+(night?' nữa trời tối':' nữa trời sáng')
+}
 function bindClockHUD(){
  const panel=$('#gameClock')
  if(!panel||panel.dataset.ready)return
  panel.dataset.ready='true'
  panel.classList.add('glass')
  panel.hidden=false
+ panel.translate=false
  panel.setAttribute('role','timer')
- panel.innerHTML='<strong>--:--</strong><span aria-hidden="true">·</span><small>Ngày —</small>'
- const digits=panel.firstElementChild,day=panel.lastElementChild
- const buttons=[...$('#time').querySelectorAll('button')]
- for(const b of buttons){
-  b.disabled=true
-  b.setAttribute('aria-disabled','true')
- }
- let timer,display,labels
- const fmt=m=>[Math.floor(m/60),m%60].map(x=>String(x).padStart(2,'0')).join(':')
+ panel.setAttribute('aria-live','off')
+ panel.innerHTML='<div class="lightScale" aria-hidden="true">'+
+  '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.7"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg>'+
+  '<div class="lightTrack"><i hidden></i></div>'+
+  '<svg viewBox="0 0 24 24"><path d="M20.9 14.4A9.3 9.3 0 0 1 9.6 3.1a9.4 9.4 0 1 0 11.3 11.3Z"/></svg></div>'+
+  '<span aria-hidden="true"></span>'
+ const label=panel.lastElementChild,dot=panel.querySelector('i')
+ let timer,position,lastLabel
  function paint(){
   clearTimeout(timer)
   if(document.hidden)return
-  const state=islandClock.read(),stamp=islandLocale.lang+'|'+state?.config.revision
-  if(labels!==stamp){
-   labels=stamp
-   for(const [i,b] of buttons.entries()){
-    const starts=state?.config.starts
-    b.title=islandLocale.text(hours[b.id][0])+(starts?' · '+fmt(starts[i])+' – '+fmt(starts[(i+1)%4]):'')
-    b.setAttribute('aria-label',b.title)
-   }
+  const state=islandClock.read(),light=state?.light
+  const text=lightCountdown(light,islandLocale.lang==='en')
+  if(lastLabel!==text){
+   label.textContent=lastLabel=text
+   panel.setAttribute('aria-label',text)
   }
-  let changing=false
-  if(state){
-   const {minute,day:n,config:c,multiplier}=state
-   const id=[stamp,n,minute,Math.floor(state.serverTime/60000)].join('|')
-   if(id!==display){
-    display=id
-    const en=islandLocale.lang==='en',hhmm=fmt(minute),label=(en?'Day ':'Ngày ')+n
-    digits.textContent=hhmm;day.textContent=label
-    panel.title=hhmm+' · '+label+' · ×'+multiplier.toLocaleString(islandLocale.locale)+' · '+
-     (en?'Island day in real hours · '+c.realHoursPerGameDay:'Một ngày đảo bằng '+c.realHoursPerGameDay+' giờ thực')
-    const civil=new Intl.DateTimeFormat(en?'en-GB':'vi-VN',{timeZone:'Asia/Ho_Chi_Minh',
-     weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
-    panel.title+='\n'+(en?'Real time':'Giờ thực')+' · '+civil.format(state.serverTime)+' GMT+7'
-    panel.setAttribute('aria-label',panel.title)
-   }
-   changing=dayNight.apply(state)
+  let delay=500
+  if(light){
+   if(panel.dataset.phase!==light.phase)panel.dataset.phase=light.phase
+   const next=light.position.toFixed(3)+'%'
+   if(dot.hidden)dot.hidden=false
+   if(position!==next)dot.style.left=position=next
+   const changing=dayNight.apply(state)
+   delay=Math.min(changing?50:500,light.remaining,light.remaining%1000||1000)
+  }else{
+   if(!dot.hidden)dot.hidden=true
+   void islandClock.request()
   }
-  timer=setTimeout(paint,changing?100:250)
+  timer=setTimeout(paint,Math.max(1,Math.ceil(delay)))
  }
- for(const event of ['pointerdown','pointerup','click','dblclick','contextmenu','wheel']){
-  $('#hudTime').addEventListener(event,e=>{e.stopPropagation();if(event==='contextmenu')e.preventDefault()})
+ for(const event of ['pointerdown','pointerup','pointermove','mousedown','mouseup','click','dblclick','contextmenu','wheel']){
+  $('#hudTime').addEventListener(event,e=>{
+   e.stopPropagation()
+   if(event==='contextmenu'||event==='wheel')e.preventDefault()
+  },{passive:false})
  }
- document.addEventListener('visibilitychange',paint)
+ function wake(){
+  if(!document.hidden)void islandClock.request(true)
+  paint()
+ }
+ document.addEventListener('visibilitychange',wake)
  addEventListener('pagehide',()=>clearTimeout(timer))
- addEventListener('pageshow',paint)
+ addEventListener('pageshow',wake)
+ addEventListener('online',wake)
  addEventListener('languagechange',paint)
  paint()
 }

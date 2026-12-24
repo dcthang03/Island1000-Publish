@@ -18,7 +18,7 @@ const brandArt='<svg viewBox="0 0 40 40" aria-hidden="true"><circle fill="#37657
 const brand=page==='index'&&islandData.enabled
  ?'<button class="glass" id="brand" type="button" aria-label="Diary Island · Tài khoản" aria-haspopup="dialog" aria-controls="office" disabled>'+brandArt+'</button>'
  :'<a class="glass" id="brand" href="index.html" aria-label="Diary Island">'+brandArt+'</a>'
-$('header').innerHTML=brand+'<nav class="glass">'+nav.map(([key,g,label])=>'<a href="'+key+'.html" title="'+label+'" aria-label="'+label+'" '+(page===key?'aria-current="page"':'')+'>'+icon(g)+'<span>'+label+'</span></a>').join('')+'</nav><div id="time" class="glass">'+Object.entries(hours).filter(([id])=>!preview||['sun','moon'].includes(id)).map(([id,[label]])=>button(id,label)).join('')+'</div>'
+$('header').innerHTML=brand+'<nav class="glass">'+nav.map(([key,g,label])=>'<a href="'+key+'.html" title="'+label+'" aria-label="'+label+'" '+(page===key?'aria-current="page"':'')+'>'+icon(g)+'<span>'+label+'</span></a>').join('')+'</nav>'+(page==='index'?'':'<div id="time" class="glass">'+Object.entries(hours).filter(([id])=>!preview||['sun','moon'].includes(id)).map(([id,[label]])=>button(id,label)).join('')+'</div>')
 $('nav a').href='index.html?mode=local'
 $('nav a[href="catalog.html"]').href='catalog.html?mode=local'
 timeDisplay()

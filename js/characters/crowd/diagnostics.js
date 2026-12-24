@@ -60,7 +60,9 @@ globalThis.mpInfo=(()=>{
   },
   outside(e){const r=this.panel.getBoundingClientRect();return e.target===this.panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)},
   async config(){
-   try{this.cfg=(await import('./network.js?v=9b838a9f67a62a89')).mpConfig;this.poll(0)}
+   try{this.cfg=(await import('./network.js?v=9b838a9f67a62a89')).mpConfig
+    if(globalThis.islandClock)globalThis.islandClock.api=this.cfg.api
+    this.poll(0)}
    catch{this.problem('MP-START')}
   },
   island(key){
@@ -164,7 +166,7 @@ globalThis.mpInfo=(()=>{
   frame(f,last){
    if(!this.inRoom){this.stopPoll();this.inRoom=true;this.notBefore=0;this.backoff=0}
    if(last&&f.no>last+1)this.values.gaps+=f.no-last-1
-   if(f.full)this.serverVersion=['CF-04I','CF-04J','NPC-4I','NPC-4J','HUD-03','FIN-01'].includes(f.serverVersion)||/^NPC-(?:4E3[A-Z](?:\.\d{1,3})?|4G\+4H)$/.test(f.serverVersion)?f.serverVersion:null
+   if(f.full)this.serverVersion=['CF-04I','CF-04J','NPC-4I','NPC-4J','HUD-03','FIN-01','CLOCK-03'].includes(f.serverVersion)||/^NPC-(?:4E3[A-Z](?:\.\d{1,3})?|4G\+4H)$/.test(f.serverVersion)?f.serverVersion:null
    this.values.online=f.online;this.total(f.online)
    if(this.roster?.length!==this.count)this.roster=null
   },

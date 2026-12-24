@@ -56,10 +56,13 @@ $('#tools').innerHTML=toolbar+
  '<dialog id="confirm"><h2></h2><p></p><div class="row">'+button('dismiss','Hủy','Hủy',null)+button('proceed','Xác nhận','Xác nhận','check')+'</div></dialog>'+blueprintUI()+journalUI()+archiveUI()+roomUI()
 if(desktopHUD){
  document.body.classList.add('hudPC')
- // Giữ nguyên hai hàng khi mở bảng nhà để camera đo đúng phần trống.
+ // Đồng hồ căn giữa theo viewport, tách nút ngôn ngữ.
  $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
- $('#hudTime').prepend($('#time'))
- if(shared)bindClockHUD()
+ bindClockHUD()
+ if(!shared)void import('./characters/crowd/network.js?v=9b838a9f67a62a89').then(({mpConfig})=>{
+  islandClock.api=mpConfig.api
+  void islandClock.request()
+ }).catch(()=>{})
  islandLocale.mount($('#hudTime'))
  const column=document.createElement('div')
  column.id='hudTop'

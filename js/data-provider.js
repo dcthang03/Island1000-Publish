@@ -75,6 +75,7 @@ const islandData=(()=>{
     cfg.unit!=='m'||cfg.wild_seed!==wildSeed||cfg.rotation_step!==22.5||
     cfg.rotation_zero!=='N'||cfg.clockwise!==true||cfg.origin!=='parcel.center')throw Error('map')
   island=info
+  globalThis.islandClock?.identify(info.id)
   return info
  }
  function scope(){

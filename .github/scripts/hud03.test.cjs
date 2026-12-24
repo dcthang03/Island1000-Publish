@@ -19,8 +19,9 @@ async function makePage(browser,context){
   await page.routeWebSocket('**/*',ws=>ws.close())
   await page.goto('http://localhost:18983/index.html?mode=supabase')
   await page.evaluate(async()=>{
-   const now=Date.now()
-   islandClock.sync(now,0,{islandId:'test',revision:5,realAnchorAt:now,gameAnchorMs:28800000,
+   const now=Date.now(),startMs=Math.floor(now/60000)*60000-3600000,endMs=startMs+180*60000
+   const light={phase:'DAY',version:1,startMs,endMs,next:[],windowId:[1,startMs,endMs].join('/')}
+   islandClock.sync(now,0,{islandId:'test',revision:5,light,realAnchorAt:now,gameAnchorMs:28800000,
     realHoursPerGameDay:6,paused:false,lightingMode:'MANUAL',lightingOverride:'moon',
     starts:[300,420,1020,1200],transitionDuration:1})
    document.querySelector('#busy').hidden=true
@@ -154,13 +155,15 @@ async function run(){
   const {page,errors}=await makePage(browser)
   for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
    await page.setViewportSize({width,height})
-   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#time','#gameClock','.languagePicker','#walletBalance','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
+   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#gameClock','.languagePicker','#walletBalance','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
    console.log(width,Object.values(rect).map(r=>[r.x,r.y,r.width,r.height].map(Math.round).join(',')).join(' '))
    const mid=r=>r.top+r.height/2
    assert.equal(rect['#brand'].left,rect['#mpBar'].left)
    assert.ok(rect['#mpBar'].top>rect['#brand'].bottom)
    assert.equal(rect['#gameClock'].left+rect['#gameClock'].width/2,width/2)
-   assert.ok(rect['.languagePicker'].left>rect['#time'].right)
+   assert.equal(rect['.languagePicker'].left-rect['#gameClock'].right,8)
+   assert.equal(rect['#gameClock'].width,208)
+   assert.equal(await page.locator('#time').count(),0)
    assert.equal(mid(rect['#walletBalance']),mid(rect['#captainControl']))
    assert.ok(rect['#walletBalance'].right<rect['#captainControl'].left)
    assert.ok(rect['#captainControl'].bottom<rect['#mapZoom'].top)

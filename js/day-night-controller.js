@@ -1,22 +1,16 @@
-// Trộn các preset gốc. Tiến độ lấy từ giờ đảo, kể cả khi vào phòng giữa buổi chiều.
+// CLOCK-03 · Blend from the absolute transition instant, including late arrivals.
 const dayNight=(()=>{
- const keys=['dawn','sun','dusk','moon']
- function sample({config:c,ms,multiplier}){
-  const idx=c.starts.findLastIndex(m=>m*60000<=ms)
-  const i=idx<0?3:idx
-  const key=keys[i],prev=keys[(i+3)%4]
-  const elapsed=ms-c.starts[i]*60000+(idx<0?86400000:0)
-  const length=((c.starts[(i+1)%4]-c.starts[i]+1440)%1440)*60000
-  const duration=Math.min(length,c.transitionDuration*1000*multiplier)
-  const x=!duration?1:Math.min(1,elapsed/duration)
+ function sample({light,serverTime}){
+  if(!light)return null
+  const key=light.phase==='DAY'?'sun':'moon',prev=key==='sun'?'moon':'sun'
+  const x=Math.min(1,Math.max(0,(serverTime-light.startMs)/25000))
   const blend=x*x*(3-2*x)
   const mix=(a,b)=>a+(b-a)*blend
   const a=hours[prev],b=hours[key]
   let tint=0
   for(const bit of [0,8,16])tint|=Math.round(mix(a[1]>>bit&255,b[1]>>bit&255))<<bit
   return {key,tint,power:mix(a[2],b[2]),night:mix(+(prev==='moon'),+(key==='moon')),
-   ship:mix(+['moon','dawn'].includes(prev),+['moon','dawn'].includes(key)),
-   changing:!c.paused&&x<1}
+   ship:mix(+(prev==='moon'),+(key==='moon')),changing:x<1}
  }
 
  let pending=false,retryAt=0,lastScene=-1
@@ -50,6 +44,7 @@ const dayNight=(()=>{
  }
  function apply(state){
   const value=sample(state)
+  if(!value)return false
   if(time!==value.key){time=value.key;timeDisplay()}
   if(!worldLight||worldLight.tint!==value.tint||worldLight.power!==value.power||worldLight.night!==value.night){
    worldLight={...value,usingLamps:worldLight?.usingLamps}
@@ -58,5 +53,5 @@ const dayNight=(()=>{
   void lamps()
   return value.changing
  }
- return {keys,sample,apply}
+ return {sample,apply}
 })()
