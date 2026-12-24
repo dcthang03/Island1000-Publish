@@ -50,7 +50,7 @@ const mapMenu=(()=>{
   if(actor)avatar(head,actor)
   else glyph(make(head,'div','miAvatar'),icon)
   const info=make(head,'div','miInfo')
-  make(info,'strong','',title)
+  make(info,'strong','',title).translate=!actor&&icon!=='home'
   return make(info,'small','',detail)
  }
  function action(label,icon,run,parent=panel){
@@ -89,8 +89,9 @@ const mapMenu=(()=>{
    const range=!own&&v.player?' · '+dist(v.player.position,a.position).toFixed(1).replace('.',',')+' m':''
    const state=a.action?'Đang thực hiện động tác':contact?.state==='chat'?'Đang trò chuyện':
     contact?.state==='busy'?'Đang bận':a.trip?(a.trip.run?'Đang chạy':'Đang đi bộ'):'Đang đứng nghỉ'
-   if(status.textContent!==tag+range)status.textContent=tag+range
-   if(motion.textContent!==state)motion.textContent=state
+   const label=islandLocale.text(tag)+(islandLocale.lang==='en'?range.replace(',','.'):range)
+   if(status.textContent!==label)status.textContent=label
+   if(motion.textContent!==islandLocale.text(state))motion.textContent=islandLocale.text(state)
   }
   current.update()
  }
@@ -99,7 +100,7 @@ const mapMenu=(()=>{
   const {ticket,pt}=menu
   const catalog=v.actions.catalog,model=actor&&v.engine.car?.getCharacter(actor.assetId)
   const options=v.actions.list(v.engine.car,actor)
-  const slots=8,perPage=slots-1,pages=Math.max(1,Math.ceil(options.length/perPage))
+  const dynamic=[1,2,3,5,6,7],slots=8,perPage=dynamic.length,pages=Math.max(1,Math.ceil(options.length/perPage))
   const diameter=36,gap=6,radius=(diameter+gap)/(2*Math.sin(Math.PI/slots))
   const size=Math.ceil(2*radius+diameter)
   panel.classList.add('miWheel')
@@ -143,7 +144,12 @@ const mapMenu=(()=>{
    if(target.npcId)return v.chat.availability(target)
    return v.encounters.greeting(target,ticket)
   }
-  // Ô số 0 được tạo một lần, nằm ngoài bảy ô phân trang.
+  // Capture the world coordinate before the ring is fitted or the camera moves.
+  const goal=!target&&v.cursor(pt)==='move'?[...worldAt(pt)]:null
+  const runner=action('Chạy','run',()=>v.runTo(target,goal),ring)
+  runner.caption.remove()
+  position(runner.b,4)
+  bind(runner.b)
   const talk=action('Nói chuyện','talk',()=>{
    if(conversation()[0]!=='available')return
    if(target.npcId)v.chat.start(target)
@@ -156,7 +162,11 @@ const mapMenu=(()=>{
   bind(bubble)
   function update(){
    if(actor!==v.player||catalog!==v.actions.catalog||actor&&v.engine.car?.getCharacter(actor.assetId)!==model)return close(true)
-   const [state,text]=conversation()
+   const enabled=v.canRun(target,goal)
+   runner.b.disabled=!enabled
+   runner.b.setAttribute('aria-label',islandLocale.text(enabled?(target?'Chạy đến gần nhân vật':'Chạy đến điểm đã chọn'):'Chạy · Chưa có đích hợp lệ hoặc quyền điều khiển'))
+   if(described===runner.b)describe(runner.b)
+   const [state,source]=conversation(),text=islandLocale.text(source)
    if(bubble.dataset.state!==state||bubble.getAttribute('aria-label')!==text){
     bubble.dataset.state=state
     bubble.disabled=state!=='available'
@@ -176,14 +186,14 @@ const mapMenu=(()=>{
   }
   function draw(){
    buttons.length=0
-   if(described!==bubble&&described!==face)describe(null)
-   for(const prior of ring.querySelectorAll('[data-slot]:not([data-slot="0"])'))prior.remove()
+   if(described!==runner.b&&described!==bubble&&described!==face)describe(null)
+   for(const prior of ring.querySelectorAll('[data-slot]:not([data-slot="0"]):not([data-slot="4"])'))prior.remove()
    for(let i=1;i<=perPage;i++){
     const item=options[page*perPage+i-1]
     if(!item){
      const vacant=make(ring,'span','miVacant')
      vacant.setAttribute('aria-hidden','true')
-     position(vacant,i)
+     position(vacant,dynamic[i-1])
      continue
     }
     const {b,caption}=action(item.displayName,item.icon==='wave'?'greet':item.icon,
@@ -192,7 +202,7 @@ const mapMenu=(()=>{
     b.setAttribute('aria-label',item.displayName)
     bind(b)
     buttons.push({b,item})
-    position(b,i)
+    position(b,dynamic[i-1])
    }
    if(count){
     count.textContent=(page+1)+'/'+pages

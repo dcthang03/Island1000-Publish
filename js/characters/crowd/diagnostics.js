@@ -60,7 +60,7 @@ globalThis.mpInfo=(()=>{
   },
   outside(e){const r=this.panel.getBoundingClientRect();return e.target===this.panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)},
   async config(){
-   try{this.cfg=(await import('./network.js?v=ecc0183a4cc49f8d')).mpConfig;this.poll(0)}
+   try{this.cfg=(await import('./network.js?v=9bbca98101ab656c')).mpConfig;this.poll(0)}
    catch{this.problem('MP-START')}
   },
   island(key){
@@ -164,7 +164,7 @@ globalThis.mpInfo=(()=>{
   frame(f,last){
    if(!this.inRoom){this.stopPoll();this.inRoom=true;this.notBefore=0;this.backoff=0}
    if(last&&f.no>last+1)this.values.gaps+=f.no-last-1
-   if(f.full)this.serverVersion=['CF-04I','CF-04J','NPC-4I','NPC-4J'].includes(f.serverVersion)||/^NPC-(?:4E3[A-Z](?:\.\d{1,3})?|4G\+4H)$/.test(f.serverVersion)?f.serverVersion:null
+   if(f.full)this.serverVersion=['CF-04I','CF-04J','NPC-4I','NPC-4J','HUD-03'].includes(f.serverVersion)||/^NPC-(?:4E3[A-Z](?:\.\d{1,3})?|4G\+4H)$/.test(f.serverVersion)?f.serverVersion:null
    this.values.online=f.online;this.total(f.online)
    if(this.roster?.length!==this.count)this.roster=null
   },
@@ -215,15 +215,15 @@ globalThis.mpInfo=(()=>{
     server:ready?'Đã kết nối':this.apiOK&&this.count!=null?'Đã nhận số tổng':this.apiOK===false?'Chưa liên lạc được':'Chưa xác nhận',
     ws:l?.ws?.readyState===1?'Đã mở':l?.ws?.readyState===0?'Đang mở':l?'Đã ngắt':'Chưa mở',
     character:this.character,map:this.values.map?'Đã nhận':'Chưa nhận',grid:this.values.grid||'Chưa kiểm tra',
-    online:this.count??'—',rtt:ping(this.ping),client:'NPC-4J',
+    online:this.count??'—',rtt:ping(this.ping),client:'HUD-03',
     version:this.serverVersion||(this.cfg?this.cfg.version+' · cấu hình':'Chưa biết'),
-    attempts:this.values.attempts,error:this.last||'Không có',time:new Date().toLocaleString('vi-VN')}
+    attempts:this.values.attempts,error:this.last||'Không có',time:new Date().toLocaleString(islandLocale.locale)}
   },
   paint(){
    if(this.list)return this.people()
    const fields=this.fields()
    for(const [id,node] of Object.entries(this.nodes)){
-    const value=String(fields[id])
+    const value=islandLocale.text(String(fields[id]))
     if(node.textContent!==value)node.textContent=value
    }
    el('mpDetail').hidden=!this.note||this.inRoom
@@ -233,7 +233,7 @@ globalThis.mpInfo=(()=>{
   async copy(){
    // Only named, normalized fields. No DOM, account, server response or exception dump.
    const fields=this.fields()
-   const text=Object.entries(labels).map(([k,v])=>v+' · '+fields[k]).join('\n')
+   const text=Object.entries(labels).map(([k,v])=>islandLocale.text(v)+' · '+islandLocale.text(String(fields[k]))).join('\n')
    try{await navigator.clipboard.writeText(text);put('mpNote','Đã sao chép.')}
    catch{
     const box=el('mpText');box.value=text;box.hidden=false;box.focus();box.select()

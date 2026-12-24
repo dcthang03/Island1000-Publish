@@ -1,0 +1,189 @@
+// Run with PLAYWRIGHT_CORE pointing at the installed playwright-core package.
+// All HTTP requests are intercepted. Never use real identities or payments.
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path')
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
+const root=path.resolve(__dirname,'../..')
+async function run(){
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+ try{
+  const page=await browser.newPage({viewport:{width:1920,height:1080},serviceWorkers:'block'})
+  const errors=[]
+  page.setDefaultTimeout(4500)
+  page.on('pageerror',e=>{console.error(e.message,e.stack?.split('\n')[1]);errors.push(e.message)})
+  await page.route('**/*',route=>{
+   const u=new URL(route.request().url())
+   if(u.origin!=='http://localhost:18983')return route.abort()
+   const file=path.resolve(root,'.'+decodeURIComponent(u.pathname))
+   if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort()
+   return route.fulfill({path:file})
+  })
+  await page.routeWebSocket('**/*',ws=>ws.close())
+  await page.goto('http://localhost:18983/index.html?mode=supabase')
+  await page.evaluate(async()=>{
+   const now=Date.now()
+   islandClock.sync(now,0,{islandId:'test',revision:5,realAnchorAt:now,gameAnchorMs:28800000,
+    realHoursPerGameDay:6,paused:false,lightingMode:'MANUAL',lightingOverride:'moon',
+    starts:[300,420,1020,1200],transitionDuration:1})
+   document.querySelector('#busy').hidden=true
+   globalThis.sent=[]
+   globalThis.funds='1.23456789'
+   globalThis.receipts=new Map()
+   islandData.wallet=async(name,member,fields={})=>{
+    if(name==='wallet_send'){
+     sent.push(fields)
+     receipts.set(fields.p_request,'sent')
+     funds=islandWallet.decimal(islandWallet.parse(funds)-islandWallet.parse(fields.p_amount))
+     throw Error('lost response')
+    }
+    return {member,balance:funds,chat:true,enabled:true,status:receipts.get(fields.p_resolve)}
+   }
+   identity.current=()=>({phase:'ready',record:{membership_id:'a',user_id:'a'}})
+   const {createPortrait}=await import('./js/characters/owner/portrait.js')
+   const portrait=createPortrait(()=>{},null,null,'RES_F001')
+   islandWallet.mount(portrait.group)
+   islandWallet.sync('a')
+   const {Encounters}=await import('./js/characters/crowd/meet.js')
+   const link={social:true,online:true,active:true,seat:'seat',ws:{readyState:1},seq:0,chatPayments:true,
+    packet:(op,fields)=>({op,...fields}),send(op,fields){
+     sent.push({op,...fields})
+     return ++this.seq
+    },intent:{clear(){}},outdoors:true}
+   const actor={id:'a',position:[1,0],displayName:'A',instanceId:'aa',appearanceId:'RES_F001',height:1.75,visualScale:1}
+   const target={id:'b',position:[3,0],displayName:'Hủy',instanceId:'bb',appearanceId:'RES_M001'}
+   const v=globalThis.testView={link,portrait,actor,player:actor,engine:{entities:[actor,target]},
+    camera:{free(){},releaseFollow(){}},roster:new Map([['a',actor],['b',target]]),renderControls(){},
+    cursor:()=>'move',canCommand:()=>true,canRun:t=>t!==actor,runTo:(t,g)=>sent.push({t:t?.id,g}),portraitURL:()=>null,
+    actions:{available:()=>true,list:()=>Array.from({length:9},(_,i)=>({displayName:'CAR '+i,actionKey:i}))}}
+   npcSystem={control:v}
+   v.encounters=new Encounters(v)
+   v.encounters.contacts.set('b',{ticket:'123',state:'free'})
+   globalThis.openChat=()=>v.encounters.receive({seat:'seat',event:'meeting',meeting:'m',phase:'chat',
+    target:'b',ticket:'123',name:'Hủy',model:'RES_M001',side:'sender'})
+  })
+  await page.waitForFunction(()=>document.querySelector('#walletBalance')?.textContent==='$1.23456789')
+  for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
+   await page.setViewportSize({width,height})
+   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#time','#gameClock','.languagePicker','#walletBalance','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
+   console.log(width,Object.values(rect).map(r=>[r.x,r.y,r.width,r.height].map(Math.round).join(',')).join(' '))
+   const mid=r=>r.top+r.height/2
+   assert.equal(rect['#brand'].left,rect['#mpBar'].left)
+   assert.ok(rect['#mpBar'].top>rect['#brand'].bottom)
+   assert.equal(rect['#gameClock'].left+rect['#gameClock'].width/2,width/2)
+   assert.ok(rect['.languagePicker'].left>rect['#time'].right)
+   assert.equal(mid(rect['#walletBalance']),mid(rect['#captainControl']))
+   assert.ok(rect['#walletBalance'].right<rect['#captainControl'].left)
+   assert.ok(rect['#captainControl'].bottom<rect['#mapZoom'].top)
+  }
+  const click=q=>page.locator(q).click()
+  const at=await page.evaluate(()=>{mapMenu.open([680,520],{kind:'ground'});return worldAt([680,520])})
+  for(const n of [1,2]){
+   assert.equal(await page.locator('[data-slot]').count(),8)
+   assert.equal(await page.locator('[data-slot="0"]').isDisabled(),true)
+   assert.equal(await page.locator('[data-slot="4"]').isEnabled(),true)
+   if(n===1)await click('.miPages button:last-child')
+  }
+  assert.equal(await page.locator('.miVacant').count(),3)
+  await click('[data-slot="4"]')
+  assert.deepEqual(await page.evaluate(()=>sent.pop().g),at)
+  await page.evaluate(()=>mapMenu.open([650,600],{kind:'character',actor:testView.roster.get('b')}))
+  assert.equal(await page.locator('[data-slot="0"]').getAttribute('aria-label'),'Xin chào')
+  await click('[data-slot="4"]')
+  assert.equal(await page.evaluate(()=>sent.pop().t),'b')
+  await page.evaluate(()=>openChat())
+  await page.locator('.ghComposer textarea').fill('Xin chào')
+  await click('.sendMoney')
+  const field=page.locator('.moneyPanel input'),confirm=page.locator('.moneyPanel .ghPrimary')
+  for(const n of ['','-1','0.00999999','1.23456790','0.250000001','0,2.5','1 000']){
+   await field.fill(n)
+   assert.ok(await confirm.isDisabled(),n)
+  }
+  for(const n of ['0.01','1.23456789','0.25','0,25']){
+   await field.fill(n)
+   assert.ok(await confirm.isEnabled(),n)
+  }
+  await field.press('Enter')
+  await page.locator('.languagePicker>button').press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.locator('html').getAttribute('lang'),'en')
+  assert.equal(await confirm.innerText(),'Confirm sending $0.25')
+  assert.match(await page.locator('.moneyPanel').innerText(),/Remaining balance\s+\$0\.98456789/)
+  assert.equal(await page.locator('.ghInfo strong').innerText(),'Hủy')
+  assert.equal(await field.inputValue(),'0,25')
+  await field.press('Escape')
+  assert.equal(await page.locator('.ghComposer textarea').inputValue(),'Xin chào')
+  await click('.sendMoney')
+  await field.fill('0.01')
+  await click('.moneyPanel button:not(.ghPrimary)')
+  assert.equal(await page.evaluate(()=>sent.length),0)
+  await click('.sendMoney')
+  await field.fill('0.25')
+  await confirm.dblclick()
+  await page.waitForFunction(()=>sent.length===1)
+  const sent=await page.evaluate(()=>globalThis.sent)
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].amount,'0.25000000')
+  assert.deepEqual(Object.keys(sent[0]).sort(),['amount','meeting','op','request'])
+  await page.evaluate(()=>{
+   const {request}=sent[0]
+   receipts.set(request,'sent');funds='0.98456789'
+   testView.encounters.receive({seat:'seat',event:'payment',request,status:'sent'})
+  })
+  await page.waitForFunction(()=>document.querySelector('#walletBalance').textContent==='$0.98456789')
+  await page.locator('.ghComposer textarea').press('Enter')
+  assert.equal(await page.evaluate(()=>sent.at(-1).op),'say')
+  await page.evaluate(()=>{
+   testView.encounters.reset()
+   residentPanel.bind()
+   community.bind()
+   islandData.community=async()=>({items:[{id:'post',display_name:'Xin chào',content:'Chạy',comments:0,mine:false,created_at:new Date().toISOString()}]})
+   residentPanel.show({remote:{id:'home',name:'Hủy'},parcel:{ownerId:'shared',parcelId:'p1',createdAt:'2026-12-23T12:00:00Z',size:'S',directionIndex:0},residence:{modelId:'S01'}},'wall')
+  })
+  await page.locator('.wallGift').waitFor()
+  assert.equal(await page.locator('.wallGift').getAttribute('title'),'Give $0.01 to Xin chào')
+  assert.equal(await page.locator('#stream article>p').innerText(),'Chạy')
+  assert.equal(await page.locator('#houseTitle').innerText(),'Hủy')
+  assert.match(await page.locator('#address').innerText(),/House no. 001.*Since/)
+  await page.evaluate(()=>islandLocale.select('vi'))
+  assert.match(await page.locator('#address').innerText(),/Nhà số 001.*Từ/)
+  await page.evaluate(()=>islandLocale.select('en'))
+  await page.locator('.wallGift').dblclick()
+  await page.waitForFunction(()=>document.querySelector('#walletBalance').textContent==='$0.97456789')
+  assert.equal(await page.evaluate(()=>sent.filter(x=>x.p_channel==='wall').length),1)
+  assert.equal(await page.evaluate(()=>time),'sun')
+  assert.equal(await page.locator('#time button:enabled').count(),0)
+  await page.evaluate(()=>islandWallet.sync(null))
+  assert.equal(await page.locator('#walletBalance').textContent(),'')
+  await page.evaluate(async()=>{
+   residentPanel.close(true)
+   identity.current=()=>({phase:'visitor'})
+   identity.bind=()=>{}
+   office.bind()
+   office.open()
+  })
+  await page.locator('#officeEmail').fill('test@example.invalid')
+  assert.equal(await page.locator('#officeForm .primary').innerText(),'Sign in')
+  await click('#register')
+  assert.equal(await page.locator('#officeHeading').innerText(),'Create account')
+  await click('dialog[open] .languagePicker>button')
+  await click('[data-language=vi]')
+  assert.equal(await page.locator('#officeHeading').innerText(),'Tạo tài khoản')
+  assert.equal(await page.locator('#officeEmail').inputValue(),'test@example.invalid')
+  await click('#officeClose')
+  await click('.languagePicker>button')
+  await click('[data-language=en]')
+  await page.evaluate(async()=>{
+   const {NpcDialog}=await import('./js/characters/crowd/npc-dialog.js')
+   const dialog=new NpcDialog(testView)
+   dialog.show(testView.roster.get('b'))
+  })
+  assert.equal(await page.locator('.npc-dialog .nt-memory,.npc-dialog .sendMoney').count(),0)
+  assert.equal(await page.locator('.npc-dialog textarea').getAttribute('placeholder'),'Write a message…')
+  await page.reload()
+  assert.equal(await page.locator('html').getAttribute('lang'),'en')
+  assert.deepEqual(errors,[])
+  console.log('OK PC, clock, CAR slots, draft, Esc, Cancel, Enter, confirmation, double-click, lost response, language, logout')
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

@@ -130,6 +130,61 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #gameClock small{font-size:12px;white-space:nowrap;font-weight:600}
 .hudPC #hudTime #time button[aria-disabled=true]{cursor:help;scale:1}
 .hudPC #hudTime #time button[aria-disabled=true]:not([aria-pressed=true]){background:transparent}
-.hudPC #hudTime>#time:has(#clockAuto:not([hidden])){grid-template-columns:repeat(4,1fr) 61px}
-.hudPC #hudTime #clockAuto{font-size:11px;color:var(--hud-accent);background:var(--hud-hover)}
-.hudPC #hudTime #clockAuto[hidden],.hudPC #hudTime #gameClock[hidden]{display:none}
+.hudPC #hudTime #gameClock[hidden]{display:none}
+.hudPC #hudTime #time button:disabled{opacity:1;cursor:default}
+.hudPC #hudTop{top:calc(max(var(--edge),env(safe-area-inset-top)) + 58px);left:var(--edge);right:auto}
+.hudPC #hudTop #mapZoom{
+ position:fixed;right:var(--hud-right);left:auto;top:var(--hud-edge)
+}
+.hudPC:has(#captainTools:not([hidden])) #hudTop #mapZoom{top:calc(var(--hud-edge) + 94px)}
+.hudPC #captainTools{
+ position:fixed;left:auto;top:var(--hud-edge);right:var(--hud-right);flex-direction:row;gap:12px
+}
+.hudPC #captainControl{width:78px;height:78px;flex:none}
+.hudPC #captainTools #characterSwitch{left:auto;right:-4px;top:50px;width:32px;height:32px}
+.hudPC #captainTools #characterChoices{left:auto;right:0;top:144px;max-height:calc(100dvh - 240px)}
+.hudPC #walletBalance{
+ background:var(--hud-fill);box-shadow:var(--hud-shadow);backdrop-filter:var(--hud-filter);
+ color:var(--hud-ink);border:1px solid var(--hud-edge-color);border-radius:22px;
+ padding:11px 16px;box-sizing:content-box;width:17ch;overflow:auto;text-align:right;
+ font:600 15px/1.4 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:auto
+}
+.hudPC .languagePicker{
+ position:absolute;left:calc(100% + 8px);top:0;pointer-events:auto;z-index:20
+}
+.hudPC dialog .languagePicker{position:fixed;left:calc(50vw + 112px);top:var(--hud-edge)}
+.hudPC .languagePicker .glass{
+ border:1px solid var(--hud-edge-color);color:var(--hud-ink);background:var(--hud-fill);
+ box-shadow:var(--hud-shadow);backdrop-filter:var(--hud-filter);border-radius:18px
+}
+.hudPC .languagePicker>button.glass{
+ position:static;display:grid;width:44px;height:44px;place-items:center;padding:0
+}
+.hudPC .languagePicker [role=menu]:not([hidden]){
+ position:absolute;left:0;top:51px;display:grid;gap:3px;padding:6px;width:156px
+}
+.hudPC .languagePicker [role=menu][hidden]{display:none}
+.hudPC .languagePicker [role=menu] button{
+ display:flex;justify-content:flex-start;gap:10px;align-items:center;font:600 14px var(--sans);
+ border-radius:12px;padding:9px 10px;color:inherit;white-space:nowrap
+}
+.hudPC .languagePicker [role=menu] button:is(:hover,[aria-checked=true]){background:var(--hud-hover)}
+.hudPC :is(#hudTime,dialog) .languagePicker svg{width:25px;height:15px;border-radius:2px;stroke:none;stroke-width:0}
+.hudPC .ghInvite{top:120px}
+.hudPC .chatPerson{display:grid;justify-items:center;gap:6px}
+.hudPC .gh .sendMoney{font-size:.84em;background:#d2e9de;min-height:2.2em;padding:0 .8em;white-space:nowrap}
+.hudPC .ghMini .sendMoney{display:none}
+.moneyPanel{display:grid;gap:10px;padding:16px 20px 20px;font-variant-numeric:tabular-nums;overflow:auto;max-height:55vh}
+.moneyPanel label{display:grid;gap:6px;font-weight:600}
+.moneyPanel label .ghRow{background:white;border:1px solid #598a8059;border-radius:12px;padding:0 12px}
+.moneyPanel label .ghRow:focus-within{outline:2px solid var(--sea)}
+.moneyPanel input{width:100%;min-width:0;outline:none;border:0;background:none;font:600 16px/2.5 var(--sans);color:inherit}
+.moneyPanel .amountError{color:#933e31;min-height:1.5em}
+.moneyPanel .ghRow button.ghPrimary{flex:1;overflow-wrap:anywhere}
+.hudPC .gh button:disabled,.shared #stream section .wallGift:disabled{cursor:default;opacity:.55}
+.shared #stream section .wallGift{color:#17664d;font-weight:650;background:#e0f1e5}
+.shared #stream section .wallGift svg{stroke:currentColor}
+@media(max-width:1100px){
+ .hudPC #walletBalance{width:14ch;padding:9px;font-size:13px}
+ .hudPC #captainControl{width:65px;height:65px}
+}

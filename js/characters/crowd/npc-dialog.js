@@ -1,4 +1,3 @@
-import {memoryNotice} from './memory.js?v=40c79accfda90839'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export class NpcDialog{
  constructor(view){this.view=view}
@@ -30,7 +29,7 @@ export class NpcDialog{
   v.link.intent.clear()
   v.camera.releaseFollow()
   const pin=v.link.hud===2?{targetInstance:a.instanceId,targetVersion:a.npcVersion}:{}
-  if(v.link.send('npcTalk',{task:'start',target:a.id,language:navigator.language,...pin}))this.starting=a.id
+  if(v.link.send('npcTalk',{task:'start',target:a.id,language:islandLocale.lang,...pin}))this.starting=a.id
  }
  post(task,extra={}){
   return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})
@@ -65,10 +64,6 @@ export class NpcDialog{
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
    box.addEventListener(event,e=>e.stopPropagation())
   document.body.append(box)
-  const notice=document.createElement('aside')
-  notice.className='nt-memory'
-  notice.textContent=memoryNotice
-  find('.nt-body').prepend(notice)
   this.typing()
   this.send.disabled=this.input.disabled=true
  }

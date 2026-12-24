@@ -1,7 +1,7 @@
 import {desktop,outdoors} from './social-ui.js?v=cee67bf9e6481b5f'
-import {Intent} from './intent.js?v=06b18ed33be9e57b'
+import {Intent} from './intent.js?v=6d2a9aa34a51fc07'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
-import {mpConfig} from './network.js?v=ecc0183a4cc49f8d'
+import {mpConfig} from './network.js?v=9bbca98101ab656c'
 
 // UI messages never interpolate credentials, exception strings or server payloads.
 const faults={
@@ -86,7 +86,7 @@ export class Link{
   this.diag.state(this,description,this.online?'':this.problem||text)
  }
  disconnect(logout=false){
-  this.hud=null
+  this.hud=null;this.pace=this.chatPayments=false
   this.intent.clear();this.pointNow=this.social=this.pointer=this.facing=false
   this.request?.abort()
   this.request=null
@@ -245,6 +245,11 @@ export class Link{
    if(!current()||this.failed)return
    try{
     const f=JSON.parse(e.data)
+    if(f.code&&Object.hasOwn(islandStrings.messages,f.code)){
+     const message=islandStrings.messages[f.code]
+     if(f.final)f.text=islandLocale.text(message)
+     else if(f.message)f.message=message
+    }
     this.seen=Date.now()
     if(f.type==='beat')return
     if(f.type==='social'){
@@ -319,7 +324,7 @@ export class Link{
     if(this.last&&(f.seat!==this.seat||f.own!==this.own||f.epoch!==this.epoch||this.active&&!f.active)){
      this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
     }
-    if(f.full){this.hud=f.hud;this.pointNow=f.pointNow===true;this.facing=f.face===true}
+    if(f.full){this.hud=f.hud;this.pace=f.pace===1;this.chatPayments=f.chatPayments===true;this.pointNow=f.pointNow===true;this.facing=f.face===true}
     this.diag.frame(f,this.last)
     globalThis.islandClock?.sync(f.time,this.diag.ping,f.clock)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
@@ -351,6 +356,7 @@ export class Link{
   this.view.chat.reset()
   if(!keepCancel)this.intent.clear()
   this.online=this.active=false
+  this.view.encounters.chat?.money?.render()
   this.view.renderControls()
   this.status(text)
  }

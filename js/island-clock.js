@@ -14,7 +14,7 @@ class IslandClockClient {
   if(!Number.isSafeInteger(stamp)||stamp<=0||config&&!this.accept(config))return
   const now=this.now(),changed=config&&config.revision!==(this.config?.revision??0)
   if(!changed&&stamp<this.lastStamp)return
-  if(config)this.config=config
+  if(config)this.config={...config,lightingMode:'AUTO',lightingOverride:null}
   if(!this.config)return
   const lag=Number.isFinite(ping)?Math.min(2000,Math.max(0,ping/2)):0
   const offset=stamp+lag-now,delta=offset-this.offset

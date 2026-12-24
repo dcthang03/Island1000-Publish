@@ -30,7 +30,7 @@ button#brand{touch-action:manipulation}
 @keyframes port-enter{from{opacity:.2;transform:translateX(44px)}}
 @keyframes port-up{from{opacity:.55;transform:translateY(100%)}}
 #officeGrip{display:none}
-.officeHead,.portTitle,.officePair,.officeCounts,.officeCounts span,.residentCard{display:flex;align-items:center}
+.officeHead,.portTitle,.officePair,.residentCard{display:flex;align-items:center}
 .officeHead,.officePair{justify-content:space-between}
 .portTitle{color:var(--deep);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.13em;gap:10px}
 .portTitle svg{width:23px;height:23px;stroke-width:1.6}
@@ -66,14 +66,9 @@ button#brand{touch-action:manipulation}
 #office .residentCard strong{font-size:13px;font-weight:500;color:var(--deep)}
 #office .face{width:64px;height:64px;border-radius:50%;stroke:none;box-shadow:0 0 0 3px #fff}
 #office #residentBio{white-space:pre-wrap;max-height:9em;overflow:auto;margin:17px 0}
-.officeDetails,.officeCounts{border-top:1px solid var(--divider);margin:0;padding:13px 0;font-size:13px}
+.officeDetails{border-top:1px solid var(--divider);margin:0;padding:13px 0;font-size:13px}
 .officeDetails{display:grid;grid-template-columns:auto 1fr;gap:10px}
 .officeDetails dd{text-align:right;font-weight:500;margin:0}
-.officeCounts{justify-content:space-between;border-bottom:1px solid var(--divider)}
-.officeCounts span{gap:6px}
-.officeCounts b{font-weight:600}
-.officeCounts svg{stroke:var(--star);fill:#ffefc3}
-.officeCounts span+span svg{stroke:var(--shell);fill:#ffead8}
 #office #accountEmail{color:var(--muted);text-align:center;margin:15px 0}
 .officePair{border-top:1px solid var(--divider);margin-top:8px;padding-top:9px}
 #office #logout{color:#964634}

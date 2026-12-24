@@ -384,7 +384,7 @@ const islandAudio=(()=>{
   }
   document.addEventListener('click',e=>{
    const b=e.target.closest('button,a')
-   if(!e.isTrusted||!b||b.disabled||b.matches('.orbit,[data-dir],#left,#right,.star,.shell,#giveShell,.thread button[type=submit],.thread form button,#posts,#wallBack,#homeMarker,.thought'))return
+   if(!e.isTrusted||!b||b.disabled||b.matches('.orbit,[data-dir],#left,#right,.wallGift,.thread button[type=submit],.thread form button,#posts,#wallBack,#homeMarker,.thought'))return
    effect('ui-click')
   },true)
   document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume())

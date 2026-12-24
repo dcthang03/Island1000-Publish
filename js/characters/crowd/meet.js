@@ -1,7 +1,7 @@
 import {button,disclosure,node,outdoors,portrait} from './social-ui.js?v=cee67bf9e6481b5f'
 
-import {Conversation} from './conversation.js?v=194f41ddb785c1e7'
-import {SpeechClouds} from './speech.js?v=3dd529116ed32893'
+import {Conversation} from './conversation.js?v=55126915e73ba55e'
+import {SpeechClouds} from './speech.js?v=66202c1a4ab456cf'
 
 export class Encounters{
  clouds=new SpeechClouds(this)
@@ -12,7 +12,7 @@ export class Encounters{
   const {signal}=this.life
   document.addEventListener('keydown',e=>{
    if(e.key!=='Escape'||e.isComposing||$('dialog[open]'))return
-   if(this.chat?.escape(e))e.stopPropagation()
+   if(!e.target.closest('.languagePicker')&&this.chat?.escape(e))e.stopPropagation()
   },{capture:true,signal})
  }
  get link(){return this.view.link}
@@ -39,6 +39,7 @@ export class Encounters{
   if(!this.link.social||!f.active){if(this.contacts.size||this.current)this.reset();return}
   this.contacts=new Map((f.contacts||[]).map(([id,ticket,state])=>[id,{ticket,state}]))
   this.scene()
+  if(this.chat?.money&&!this.chat.money.valid())this.chat.money.render()
   this.clouds.prune()
   if(this.trackNext&&this.current?.phase==='approach'&&this.view.actor.trip){
    this.view.camera.track();this.trackNext=false
@@ -57,7 +58,7 @@ export class Encounters{
  hideMenu(){mapMenu.close(true)}
  refresh(){mapMenu.refresh()}
  place(){this.clouds.place()}
- // Dùng cùng điều kiện cho tooltip và thời điểm nhấn. Chỉ máy chủ chuyển từ chạy sang mời.
+ // Dùng cùng điều kiện cho tooltip và thời điểm nhấn. Chỉ máy chủ chuyển từ đi bộ sang mời.
  greeting(a,ticket){
   const v=this.view,contact=this.contacts.get(a.id)
   if(!this.enabled||!this.link.online||!this.link.outdoors||v.roster.get(a.id)!==a)
@@ -67,7 +68,7 @@ export class Encounters{
   if(this.pending||this.current||v.player.action||v.chat?.session||v.chat?.starting)return ['busy','Bạn đang bận']
   if(a.action||contact&&contact.state!=='free')return ['busy','Người chơi đang bận']
   if(!ticket||contact?.ticket!==ticket)return ['disabled',a.controllerMode==='None'?'Người chơi ngoại tuyến':'Chưa thể giao tiếp']
-  return ['available',dist(v.player.position,a.position)<=12?'Xin chào':'Chạy đến nói chuyện']
+  return ['available',dist(v.player.position,a.position)<=12?'Xin chào':'Đi đến nói chuyện']
  }
  invite(a,ticket){
   if(this.greeting(a,ticket)[0]!=='available')return
@@ -102,7 +103,7 @@ export class Encounters{
   if(mode){
    button.hidden=mode==='chat'&&!!this.chat
    button.textContent=mode==='invite'?'✕ Hủy lời chào':mode==='chat'?'Kết thúc trò chuyện':'✕ Hủy gặp'
-  }else if(button.textContent!=='✕ Hủy lệnh')button.textContent='✕ Hủy lệnh'
+  }else if(button.textContent!==islandLocale.text('✕ Hủy lệnh'))button.textContent=islandLocale.text('✕ Hủy lệnh')
  }
  showInvite(f){
   const panel=this.banner=node(document.body,'section','gh ghInvite')
@@ -122,6 +123,7 @@ export class Encounters{
  }
  receive(f){
   if(f.seat!==this.link.seat||!this.link.social)return
+  if(f.event==='payment'||f.event==='credit')return islandWallet.receive(f,this.current)
   if(f.event==='problem'||f.event==='blocked'){
    if(f.event==='blocked')this.link.intent.clear()
    this.chat?.settle(f.seq)

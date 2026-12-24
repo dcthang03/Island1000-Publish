@@ -68,9 +68,6 @@
 .islandAction [role=status]{font-size:13px;color:#9d4223;margin:12px 0 0}
 .islandAction dl{display:grid;grid-template-columns:1fr auto;gap:10px;padding:16px;background:#fff9;border-radius:15px;margin:10px 0}
 .islandAction dd{margin:0;text-align:right;font-weight:600}
-.giftSteps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 16px}
-.giftSteps button{white-space:nowrap;padding:0 3px;background:var(--mist);color:var(--deep);font-size:12px}
-.giftSteps button:hover{background:var(--active)}
 .shared #totals{justify-content:flex-start;gap:30px;padding:15px 0 12px}
 .shared #stream .byline>div{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;flex:1}
 .shared #stream .byline>div>div{margin-left:auto}
@@ -78,8 +75,6 @@
 .shared #stream time{font-size:11px;font-weight:400;color:var(--muted)}
 .shared #stream .replies>div{margin:10px 0;background:#ffffff85;padding:10px 14px;border-radius:14px;overflow-wrap:anywhere}
 .shared #stream .replies strong{font-size:12px;font-weight:600;margin-right:10px}
-.shared #stream section .star svg{stroke:#d5a642}
-.shared #stream section .shell svg{stroke:#c88170}
 .shared #stream section button:disabled{cursor:default;background:transparent}
 .shared #stream section{gap:6px;flex-wrap:wrap}
 .shared #stream form button{white-space:nowrap;flex:none;padding:0 9px;min-width:46px}

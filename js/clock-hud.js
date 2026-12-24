@@ -1,4 +1,4 @@
-// HUD-01B đã dành hàng thứ hai cho đồng hồ. Chỉ cập nhật phần chữ có thay đổi.
+// CLOCK-01. This bar only reflects the server clock, including for owners.
 function bindClockHUD(){
  const panel=$('#gameClock')
  if(!panel||panel.dataset.ready)return
@@ -8,60 +8,47 @@ function bindClockHUD(){
  panel.setAttribute('role','timer')
  panel.innerHTML='<strong>--:--</strong><span aria-hidden="true">·</span><small>Ngày —</small>'
  const digits=panel.firstElementChild,day=panel.lastElementChild
- const bar=$('#time'),buttons=[...bar.querySelectorAll('button')]
- const back=document.createElement('button')
- back.type='button'
- back.id='clockAuto'
- back.textContent='Tự động'
- back.title='Trở lại ánh sáng chung của đảo'
- back.hidden=true
- bar.append(back)
- let preview=null,timer,display,labels
+ const buttons=[...$('#time').querySelectorAll('button')]
+ for(const b of buttons){
+  b.disabled=true
+  b.setAttribute('aria-disabled','true')
+ }
+ let timer,display,labels
  const fmt=m=>[Math.floor(m/60),m%60].map(x=>String(x).padStart(2,'0')).join(':')
- const owner=()=>{const {record,phase}=identity.current();return phase==='ready'&&record?.role==='owner'}
  function paint(){
   clearTimeout(timer)
   if(document.hidden)return
-  const state=islandClock.read(),canPreview=owner()
-  if(!canPreview)preview=null
-  if(back.hidden===!!preview)back.hidden=!preview
-  const revision=state?.config.revision,stamp=revision+'|'+canPreview
+  const state=islandClock.read(),stamp=islandLocale.lang+'|'+state?.config.revision
   if(labels!==stamp){
    labels=stamp
    for(const [i,b] of buttons.entries()){
     const starts=state?.config.starts
-    b.title=hours[b.id][0]+(starts?' · '+fmt(starts[i])+' – '+fmt(starts[(i+1)%4]):'')+
-      (canPreview?' · Xem thử trên máy này':'')
+    b.title=islandLocale.text(hours[b.id][0])+(starts?' · '+fmt(starts[i])+' – '+fmt(starts[(i+1)%4]):'')
     b.setAttribute('aria-label',b.title)
-    b.setAttribute('aria-disabled',String(!canPreview))
    }
   }
   let changing=false
   if(state){
    const {minute,day:n,config:c,multiplier}=state
-   const id=[revision,n,minute].join('|')
+   const id=[stamp,n,minute].join('|')
    if(id!==display){
     display=id
-    const hhmm=fmt(minute),label='Ngày '+n
-    if(digits.textContent!==hhmm)digits.textContent=hhmm
-    if(day.textContent!==label)day.textContent=label
-    panel.title=hhmm+' · '+label+' · ×'+multiplier.toLocaleString('vi-VN')+
-     ' · Một ngày đảo bằng '+c.realHoursPerGameDay+' giờ thực'+(c.paused?' · Đã tạm dừng':'')+
-     (c.lightingMode==='MANUAL'?' · Ánh sáng cố định':'')
+    const en=islandLocale.lang==='en',hhmm=fmt(minute),label=(en?'Day ':'Ngày ')+n
+    digits.textContent=hhmm;day.textContent=label
+    panel.title=hhmm+' · '+label+' · ×'+multiplier.toLocaleString(islandLocale.locale)+' · '+
+     (en?'Island day in real hours · '+c.realHoursPerGameDay:'Một ngày đảo bằng '+c.realHoursPerGameDay+' giờ thực')
     panel.setAttribute('aria-label',panel.title)
    }
-   changing=dayNight.apply(state,preview)
+   changing=dayNight.apply(state)
   }
   timer=setTimeout(paint,changing?100:250)
  }
- for(const b of buttons)b.onclick=()=>{if(owner()&&islandClock.config){preview=b.id;paint()}}
- back.onclick=()=>{preview=null;paint()}
  for(const event of ['pointerdown','pointerup','click','dblclick','contextmenu','wheel']){
-  $('#hudTime').addEventListener(event,e=>e.stopPropagation())
+  $('#hudTime').addEventListener(event,e=>{e.stopPropagation();if(event==='contextmenu')e.preventDefault()})
  }
- const pause=()=>clearTimeout(timer)
  document.addEventListener('visibilitychange',paint)
- addEventListener('pagehide',pause)
+ addEventListener('pagehide',()=>clearTimeout(timer))
  addEventListener('pageshow',paint)
+ addEventListener('languagechange',paint)
  paint()
 }

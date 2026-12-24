@@ -22,7 +22,7 @@ $('header').innerHTML=brand+'<nav class="glass">'+nav.map(([key,g,label])=>'<a h
 $('nav a').href='index.html?mode=local'
 $('nav a[href="catalog.html"]').href='catalog.html?mode=local'
 timeDisplay()
-const angleText=i=>bearing(i).toLocaleString('vi-VN',{minimumFractionDigits:1})+'°'
+const angleText=i=>bearing(i).toLocaleString(islandLocale.locale,{minimumFractionDigits:1})+'°'
 const axisLabel=i=>winds[i]+' · '+angleText(i)
 const sizeTabs=()=>'<div class="tabs" id="sizes">'+Object.keys(sizes).map(s=>button('size'+s,"Cỡ "+s,s,null)).join('')+'</div>'
 function compass(){

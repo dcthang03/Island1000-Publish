@@ -4,11 +4,11 @@
 const community=(()=>{
  const me=()=>identity.current().record
  const livesHere=e=>!!e&&me()?.house_id===e.remote.id
- const amount=n=>n==null?'Ẩn':BigInt(n).toLocaleString('vi-VN')
+ const amount=n=>n==null?'Ẩn':BigInt(n).toLocaleString(islandLocale.locale)
  const action=(parent,label,run,cls='')=>{
   const b=element(parent,'button',label);b.type='button';b.className=cls;b.onclick=run;return b
  }
- let epoch=0,focus=null,wall=null,modal,timer,balanceVersion=0,confirming=false
+ let epoch=0,focus=null,wall=null,modal,timer,confirming=false
  const active=w=>!!w&&wall===w&&residentPanel.entry===w.e&&w.epoch===epoch
  function reset(){
   epoch++;wall=null;focus=null;modal?.close();clearTimeout(timer);timer=0
@@ -27,49 +27,34 @@ const community=(()=>{
   $('#owner').textContent=$('#owner').title=who
   $('.portrait').innerHTML=office.face(profile.avatar_key)
   const totals=$('#totals')
-  totals.hidden=false;totals.replaceChildren()
-  for(const [kind,label,count] of [['star','Star',profile.stars],['shell','Shell',profile.balance]]){
-   const stat=element(totals,'span');stat.className=kind;stat.innerHTML=icon(kind)
-   element(stat,'strong',amount(count));element(stat,'span',label)
-  }
- }
- async function wallet(){
-  const el=$('#myShell'),id=me()?.membership_id,version=++balanceVersion
-  if(!el||!id)return
-  try{
-   const data=await islandData.community('self')
-   if(el.isConnected&&data.member===id&&me()?.membership_id===id&&version===balanceVersion)el.textContent=amount(data.balance)
-  }catch{if(el.isConnected)el.textContent='—'}
+  totals.hidden=true;totals.replaceChildren()
  }
  function changed(house,preview){
   if(preview)thoughts.change(house) // post changes affect only the respective roof
-  if(!active(wall)&&!$('#myShell')&&!$('#giveShell')?.isConnected)return
+  if(!active(wall))return
   if(timer)return
   timer=setTimeout(()=>{
    timer=0
    if(active(wall))load(wall)
-   if($('#myShell'))identity.refreshProfile()
-   if(modal.open&&$('#giveShell'))readBalance()
   },220)
  }
  function feedback(e){
-  return ({insufficient_shell:'Số dư Shell không đủ.',missing_post:'Bài viết không còn công khai.',
+  return ({missing_post:'Bài viết không còn công khai.',
     home_required:'Hãy xây nhà trước khi tham gia.',not_author:'Bạn không phải tác giả.',
     invalid_text:'Hãy kiểm tra nội dung và độ dài.',self_gift:'Bạn không thể tự tặng cho mình.'
   })[e?.message]||'Chưa thể lưu. Hãy kiểm tra kết nối và thử lại.'
  }
- async function save(btn,cmd,id,content=null,qty=null){
+ async function save(btn,cmd,id,content=null){
   if(!btn||btn.disabled||!me()?.house_id)return false
-  const start=epoch,signature=JSON.stringify([cmd,id,content,qty])
+  const start=epoch,signature=JSON.stringify([cmd,id,content])
   if(btn.signature!==signature){btn.signature=signature;btn.key=crypto.randomUUID()}
   btn.disabled=true
   const sending=cmd==='comment'&&active(wall)?wall:null
   if(sending)sending.sending.add(id)
   try{
-   await islandData.send(cmd,id,content,qty,btn.key)
+   await islandData.send(cmd,id,content,btn.key)
    if(start!==epoch)return false
    btn.key=null;btn.signature=null
-   if(cmd==='star'||cmd==='gift')islandAudio.effect(cmd==='gift'?'shell':'star')
    if(cmd==='comment'){
     islandAudio.effect('comment')
     sending?.counts.delete(id)
@@ -105,10 +90,9 @@ const community=(()=>{
    const text=modal.querySelector('textarea')?.value.trim()
    if(text===''){$('#actionError').textContent='Nhập nội dung bài viết.';return}
    confirming=true
-   const done=await save(submit,command,id,text,command==='gift'?Number($('#giftAmount').value):null)
+   const done=await save(submit,command,id,text)
    confirming=false
-   if(done){modal.close();notice(({gift:'Đã tặng Shell.',edit:'Đã lưu bài viết.'})[command]||'Đã xóa.')}
-   else if(command==='gift'&&modal.open)readBalance()
+   if(done){modal.close();notice(({edit:'Đã lưu bài viết.'})[command]||'Đã xóa.')}
   }
   return modal.querySelector('.fields')
  }
@@ -121,35 +105,6 @@ const community=(()=>{
  }
  function remove(id,comment=false){
   if(dialog(comment?'Xóa bình luận này?':'Xóa bài viết này?','Xóa',comment?'delete_comment':'delete',id))modal.showModal()
- }
- function calculate(){
-  const field=$('#giftAmount'),qty=Number(field.value),valid=Number.isSafeInteger(qty)&&qty>0
-  const balance=field.dataset.balance
-  const enough=valid&&balance!==undefined&&BigInt(qty)<=BigInt(balance)
-  $('#giving').textContent=valid?amount(qty):'—'
-  $('#leftOver').textContent=enough?amount(BigInt(balance)-BigInt(qty)):'—'
-  $('#actionError').textContent=!valid?'Hãy nhập số nguyên dương.':balance!==undefined&&!enough?'Số dư Shell không đủ.':''
-  $('#giveShell').disabled=confirming||!enough
- }
- async function readBalance(){
-  const field=$('#giftAmount'),id=me()?.membership_id,version=++balanceVersion
-  if(!field||!id)return
-  try{
-   const data=await islandData.community('self')
-   if(!field.isConnected||id!==data.member||version!==balanceVersion)return
-   field.dataset.balance=data.balance
-   $('#available').textContent=amount(data.balance)
-   calculate()
-  }catch{if(field.isConnected){$('#actionError').textContent='Chưa tải được số dư.';$('#giveShell').disabled=true}}
- }
- function gift(row){
-  const wrap=dialog('Tặng Shell cho '+row.display_name,'Xác nhận tặng','gift',row.id)
-  if(!wrap)return
-  modal.querySelector('.primary').id='giveShell'
-  wrap.innerHTML='<div class="giftSteps"></div><label for="giftAmount">Số lượng tùy chọn</label><input id="giftAmount" type="number" min="1" step="1" value="1" inputmode="numeric" required><dl><dt>Số dư hiện tại</dt><dd id="available">…</dd><dt>Sẽ tặng</dt><dd id="giving"></dd><dt>Còn lại</dt><dd id="leftOver"></dd></dl>'
-  for(const n of [1,5,10,50])action($('.giftSteps'),n+' Shell',()=>{$('#giftAmount').value=n;calculate()})
-  $('#giftAmount').oninput=calculate
-  calculate();modal.showModal();readBalance()
  }
  function dateLine(el,row){
   const d=new Date(row.created_at)
@@ -212,9 +167,14 @@ const community=(()=>{
    if(kind!=='comment')b.disabled=!me()?.house_id||row.mine
    return b
   }
-  const star=reaction('star',row.starred?'Thu hồi Star':'Tặng Star',row.stars,e=>save(e.currentTarget,row.starred?'unstar':'star',row.id))
-  pressed(star,row.starred)
-  reaction('shell','Tặng Shell',row.shells,()=>gift(row))
+  if(me()&&!row.mine){
+   const gift=action(bar,'',e=>islandWallet.gift(e,row.id),'wallGift')
+   gift.innerHTML=icon('gift')+'<span>$0.01</span>'
+   gift.dataset.recipient=row.display_name
+   gift.title='Tặng $0.01 cho '+row.display_name
+   gift.setAttribute('aria-label',gift.title)
+   gift.disabled=!islandWallet.canSend()||islandWallet.balance<islandWallet.cent
+  }
   const reply=reaction('comment','Bình luận',row.comments,()=>{
    thread.hidden=!thread.hidden;reply.setAttribute('aria-expanded',String(!thread.hidden))
    if(!thread.hidden)replies(w,a,row)
@@ -292,5 +252,5 @@ const community=(()=>{
   if(e.remote&&livesHere(e))return me().display_name
   return wall?.e===e&&wall.epoch===epoch?wall.publicName:null
  }
- return {ownerName,bind,show,profileChanged,publish,configure,reset,changed,wallet,openPost(e,id){focus={house:e.remote.id,post:id};select(e)}}
+ return {ownerName,bind,show,profileChanged,publish,configure,reset,changed,openPost(e,id){focus={house:e.remote.id,post:id};select(e)}}
 })()

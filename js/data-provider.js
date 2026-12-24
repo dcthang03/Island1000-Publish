@@ -117,10 +117,10 @@ const islandData=(()=>{
     .abortSignal(AbortSignal.timeout(12000))
   if(error)throw error
  }
- async function send(action,target,text=null,amount=null,key=crypto.randomUUID()){
+ async function send(action,target,text=null,key=crypto.randomUUID()){
   if(!identity.current().record)throw Error('resident_required')
   const {data,error}=await (action==='rename'?api.rpc('rename_home',{p_island:island.id,p_house:target,p_name:text}):
-   api.rpc('community_write',{p_island:island.id,p_action:action,p_target:target,p_text:text,p_amount:amount,p_request:key}))
+   api.rpc('community_write',{p_island:island.id,p_action:action,p_target:target,p_text:text,p_amount:null,p_request:key}))
    .abortSignal(AbortSignal.timeout(12000))
   if(error)throw error
   return data
@@ -222,7 +222,14 @@ const islandData=(()=>{
    if(channel)api.removeChannel(channel)
   }
  }
- return {enabled,open,homes,community,access,managementList,moderate:(...args)=>trackWrite(moderate,...args),
+ async function wallet(name,member,fields={}){
+  if(!member||identity.current().record?.membership_id!==member)throw Error('resident_required')
+  const {data,error}=await api.rpc(name,{...fields,p_island:island.id,p_member:member})
+   .abortSignal(AbortSignal.timeout(11000))
+  if(error)throw error
+  return data
+ }
+ return {enabled,open,homes,community,wallet,access,managementList,moderate:(...args)=>trackWrite(moderate,...args),
   send:(...args)=>trackWrite(send,...args),
   build:spec=>trackWrite(build,spec),choices:member=>trackWrite(choices,member),watch,get client(){return api}}
 })()

@@ -1,20 +1,20 @@
-import {NpcDialog} from './npc-dialog.js?v=db6d7aba69df985a'
+import {NpcDialog} from './npc-dialog.js?v=f2e1b6c33bc77f0b'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=a1b26ece7fd4ebda'
 import {captain,foreground,makeCaptain} from '../captain.js?v=ba08988dd895dc1e'
 import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
-import {NavigationController} from '../owner/navigation.js?v=837f7f4dd770bca8'
-import {groundPace} from '../owner/rules.js?v=a63f8939ce8e462f'
+import {NavigationController} from '../owner/navigation.js?v=2c4e15da100a28cd'
+import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=f61896fb12676d78'
-import {paintRoutes,trail} from '../owner/route-preview.js?v=f75cafb77332dded'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=4c83c38779a666b4'
 import {CrowdRenderer} from './renderer.js?v=73aa5ab716419245'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
-import {inspect as inspectCaptain} from '../preview.js?v=bc745dc0a46bbef0'
-import {Encounters} from './meet.js?v=3a9a2028b54a38a8'
-import {Link} from './link.js?v=ddcbc9257624e393'
+import {inspect as inspectCaptain} from '../preview.js?v=d26e572e49a3bdf2'
+import {Encounters} from './meet.js?v=0a62ff426924f2e1'
+import {Link} from './link.js?v=8d686292ae57b4ff'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -90,6 +90,7 @@ class RoomView{
  enableResident(actor){
   if(!this.resident?.live()||actor.appearanceId!==this.resident.appearance||actor.appearanceId==='NPC_001')throw Error('character')
   this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
+  if(desktopHUD)islandWallet.mount(this.portrait.group)
   this.portrait.group.hidden=true
  }
  connectResident(){
@@ -277,10 +278,23 @@ class RoomView{
   }
   this.release();this.link.intent.push('point',{goal:p})
  }
+ canRun(target,goal){
+  if(!this.canCommand()||!this.link.pace||!this.link.pointer||!this.link.outdoors||interiorActive()||
+   this.chat.session||this.chat.starting||this.encounters.current||this.encounters.pending||
+   this.player.action?.interruptible===false)return false
+  if(target)return target!==this.player&&!!target.instanceId&&this.roster.get(target.id)===target
+  return !!goal&&!this.navigation.stale()&&this.navigation.walkable(goal)&&groundPace(dist(goal,this.actor.position))!=='idle'
+ }
+ runTo(target,goal){
+  if(!this.canRun(target,goal))return
+  this.release()
+  const destination=target?{target:target.id,targetInstance:target.instanceId}:{goal}
+  this.link.intent.push('pointNow',{...destination,pace:'run'})
+ }
  approachSite(site){
   const p=this.navigation.door(site)
   const plan=p&&this.navigation.grid.plan(this.actor.position,p,false)
-  this.approach=plan?{...plan,run:plan.length>12,site}:null
+  this.approach=plan?{...plan,run:false,site}:null
   invalidate();return this.approach
  }
  visitSite(site){

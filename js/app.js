@@ -60,6 +60,7 @@ if(desktopHUD){
  $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
  $('#hudTime').prepend($('#time'))
  if(shared)bindClockHUD()
+ islandLocale.mount($('#hudTime'))
  const column=document.createElement('div')
  column.id='hudTop'
  column.append($('#mpBar'))
@@ -200,7 +201,6 @@ function hit(pt,mouse=false){
 }
 function controls(){
  mapControls();journalControls();roomControls()
- if(!shared)for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
  islandAudio.bind()
  bindBlueprint()
  $('#build').onclick=()=>{select(null);openLibrary()}
@@ -248,7 +248,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=1e8ebc122eb61641'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=c8544e04dd2949c7'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

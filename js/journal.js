@@ -1,8 +1,7 @@
 Object.assign(icons,{
  wall:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
  mail:'M2 5h20v14H2zM3 6l9 7 9-7',
- star:'M12 2l3.1 6.4 7 .9-5.1 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-5 7-.9z',
- shell:'M8.2 18.1 2.55 12a3.4 3.4 0 0 1 .56-4.7A3.45 3.45 0 0 1 6.9 4.6a3.46 3.46 0 0 1 5.1-1 3.46 3.46 0 0 1 5.1 1 3.45 3.45 0 0 1 3.79 2.7 3.4 3.4 0 0 1 .56 4.7L15.8 18.1l.5 1.5c.4 1.3-.7 1.75-1.6 1.5L12 20.4l-2.7.7c-.9.25-2-.2-1.6-1.5zM6 9l4 7M12 7v9m6-7-4 7',
+ gift:'M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C4 8 5 0 9 3l3 5 3-5c4-3 5 5-3 5',
  comment:'M21 11a9 8 0 0 1-12 7.55L3 21l1.65-5.4A9 8 0 1 1 21 11Z',
  more:'M5 12a.8.8 0 1 0 0 .1M12 12a.8.8 0 1 0 0 .1M19 12a.8.8 0 1 0 0 .1',
  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
@@ -10,7 +9,6 @@ Object.assign(icons,{
 })
 let channel='wall',bubbles=[],puffTimer
 const journalUI=()=>residentUI()
-const isStarred=msg=>!!(msg.starred??msg.liked)
 function element(parent,tag,text=''){
  const el=document.createElement(tag)
  el.textContent=text;parent.append(el);return el
@@ -106,8 +104,8 @@ function renderFeed(){
   batch()
  }catch{failure()}
 }
-const postDate=new Intl.DateTimeFormat('vi-VN',{day:'numeric',month:'short',year:'numeric'})
-const postTime=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit'})
+const postDate={format:d=>d.toLocaleDateString(islandLocale.locale,{day:'numeric',month:'short',year:'numeric'})}
+const postTime={format:d=>d.toLocaleTimeString(islandLocale.locale,{hour:'2-digit',minute:'2-digit'})}
 function postItem(feed,e,msg,wall){
  const post=element(feed,'article')
  const byline=element(post,'div')
@@ -127,26 +125,6 @@ function postItem(feed,e,msg,wall){
  }
  if(channel==='mail')return
  const bar=element(post,'section')
- for(const [key,label] of [['starred','Star'],['shelled','Shell']]){
-  const b=element(bar,'button')
-  b.className=label.toLowerCase()
-  b.title=label
-  b.innerHTML=icon(b.className)
-  const count=element(b,'span')
-  function reflect(){
-   const on=key==='starred'?isStarred(msg):!!msg.shelled
-   pressed(b,on)
-   count.textContent=Number(on)
-   b.setAttribute('aria-label',label+' · '+count.textContent)
-  }
-  b.onclick=()=>{
-   msg[key]=b.getAttribute('aria-pressed')!=='true'
-   if(key==='starred')delete msg.liked
-   reflect();renderStats(wall);save()
-   if(msg[key])islandAudio.effect(b.className)
-  }
-  reflect()
- }
  const reply=element(bar,'button')
  reply.innerHTML=icon('comment')
  const count=element(reply,'span',msg.comments?.length||0)

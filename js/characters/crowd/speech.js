@@ -29,7 +29,7 @@ export class SpeechClouds{
   if(this.entries.get(id)?.f.messageId===f.messageId)return
   this.remove(id)
   const el=node(document.body,'div','ghCloud')
-  el.setAttribute('aria-label',f.name)
+  el.translate=false;el.setAttribute('aria-label',f.name)
   const body=node(el,'div','ghWords',f.text)
   body.title=f.text
   const duration=5000+Math.min(3000,Array.from(glyphs.segment(f.text)).length*32)
@@ -41,7 +41,7 @@ export class SpeechClouds{
  place(){
   if(!this.entries.size)return
   const owner=this.owner,v=owner.view,items=[],used=[]
-  for(const el of [owner.chat?.panel,owner.menu,owner.banner,$('#hudTime'),$('#hudTop')??$('#mpBar'),$('#resident'),$('#zoom'),$('#clouds')]){
+  for(const el of [owner.chat?.panel,owner.menu,owner.banner,$('#hudTime'),$('#hudTop'),$('#mapZoom'),$('.languagePicker'),$('#mpBar'),$('#captainTools'),$('#resident'),$('#zoom'),$('#clouds')]){
    if(el&&!el.hidden)used.push(el.getBoundingClientRect())
   }
   for(const [actor,label] of v.engine.nameplates.labels){

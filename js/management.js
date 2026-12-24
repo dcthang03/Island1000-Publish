@@ -10,7 +10,6 @@ const islandManagement=(()=>{
  const actions={appoint:'Bổ nhiệm Manager',dismiss:'Bãi nhiệm',suspend:'Đình chỉ',restore:'Khôi phục',approve:'Duyệt gia nhập',
   hide:'Ẩn khỏi Wall',publish:'Hiện lại trên Wall'}
  const titles={manageResidents:'Manage Residents',manageManagers:'Manage Managers',reviewWall:'Kiểm duyệt Wall'}
- const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short'})
  const canManage=role=>role==='owner'||role==='manager'
  const me=()=>identity.current().record
  let view
@@ -105,7 +104,10 @@ const islandManagement=(()=>{
   const tag=element(text,'div')
   tag.innerHTML=badge(item.role)
   element(tag,'span',states[item.status]).className='memberState '+item.status
-  element(text,'small','#'+item.number.padStart(4,'0')+' · Gia nhập '+date.format(new Date(item.joined_at)))
+  const joined=element(text,'small')
+  joined.dataset.joined=item.joined_at
+  joined.dataset.number=item.number.padStart(4,'0')
+  joined.textContent='#'+joined.dataset.number+(islandLocale.lang==='en'?' · Joined ':' · Gia nhập ')+new Date(item.joined_at).toLocaleDateString(islandLocale.locale)
   if(item.mine||item.role==='owner'||item.status==='left'||v.role==='manager'&&item.role!=='resident')return
   if(item.status==='pending'){
    if(item.role==='resident')action('approve')
@@ -148,7 +150,7 @@ const islandManagement=(()=>{
   const who=item.display_name+(v.wall?'':' · #'+item.number.padStart(4,'0'))
   const note={appoint:'Người này có thể duyệt và đình chỉ Resident, cùng kiểm duyệt Wall.',
    dismiss:'Người này sẽ trở về cấp Resident và mất quyền quản lý.',
-   suspend:'Quyền cư dân sẽ tạm dừng. Nhà, bài viết, Star và Shell vẫn được giữ nguyên.',
+   suspend:'Quyền cư dân sẽ tạm dừng. Nhà và bài viết vẫn được giữ nguyên.',
    restore:'Người này sẽ được truy cập lại với cấp bậc '+labels[item.role]+'.',
    approve:'Người này sẽ trở thành cư dân đang hoạt động.'}
   const params=v.wall?{p_kind:v.kind.value,p_item:item.id,p_hide:key==='hide'}:{p_member:item.id,p_action:key}

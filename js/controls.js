@@ -46,7 +46,7 @@ function mapControls(){
   window.addEventListener('pointerdown',e=>{
    if(e.button!==0)return
    swallow=false
-   if(!mapMenu.active||mapMenu.panel.contains(e.target))return
+   if(!mapMenu.active||mapMenu.panel.contains(e.target)||e.target.closest('.languagePicker'))return
    mapMenu.close()
    if(e.target===view)dismiss=true
    else{
@@ -59,7 +59,7 @@ function mapControls(){
    swallow=false;e.preventDefault();e.stopImmediatePropagation()
   },true)
   window.addEventListener('keydown',e=>{
-   if(e.key==='Escape'&&!e.isComposing&&mapMenu.close()){
+   if(e.key==='Escape'&&!e.isComposing&&!e.target.closest('.languagePicker')&&mapMenu.close()){
     e.stopImmediatePropagation();e.preventDefault()
    }
   },true)

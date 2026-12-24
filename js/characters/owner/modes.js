@@ -3,14 +3,14 @@ import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5
 import {loadAtlas} from '../engine.js?v=a1b26ece7fd4ebda'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=f01162c313c95726'
-import {NavigationController} from './navigation.js?v=837f7f4dd770bca8'
+import {NavigationController} from './navigation.js?v=2c4e15da100a28cd'
 import {preferenceStore} from './preferences.js?v=e353460ef62297e5'
 import {appearances,createPortrait} from './portrait.js?v=f61896fb12676d78'
-import {createMoveMenu,paintRoutes} from './route-preview.js?v=f75cafb77332dded'
+import {createMoveMenu,paintRoutes} from './route-preview.js?v=4c83c38779a666b4'
 import {OUTDOOR,RUN} from '../character.js?v=013605594ba1a8c5'
-import {ARRIVAL_TOLERANCE,groundPace,EPS,CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=a63f8939ce8e462f'
-import {NavigationDebug} from './debug.js?v=d1cf30feef2f9540'
-export {CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=a63f8939ce8e462f'
+import {ARRIVAL_TOLERANCE,groundPace,EPS} from './rules.js?v=b4a4556dd647c5d0'
+import {NavigationDebug} from './debug.js?v=b78cbf92550f349a'
+export {CHARACTER_DIRECT_MOVE_RADIUS} from './rules.js?v=b4a4556dd647c5d0'
 
 // identity publishes a ready profile only after active island membership
 // and my_residence have both been checked by the existing auth flow.
@@ -262,8 +262,7 @@ export class CharacterModeManager{
   const route=site?this.navigation.grid.plan(from,click,false):this.navigation.plan(from,click)
   if(!route)return null
   const distance=dist(from,click),adjusted=dist(from,route.goal)
-  const run=this.actor.environment===OUTDOOR&&
-   (site?Math.max(distance,adjusted,route.length)>CHARACTER_DIRECT_MOVE_RADIUS+EPS:groundPace(distance)==='run')
+  const run=false
   return {...route,distance,adjusted,run,site,origin:[...from]}
  }
  destination(pt,target=mapTarget(pt)){

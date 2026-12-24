@@ -252,7 +252,7 @@ function homeView(e,fallback){
  let upper=$('header').getBoundingClientRect().bottom
  let lower=$('#places').getBoundingClientRect().top||h
  const overlaps=box=>box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth
- for(const bar of $$('#hudTime,#hudTop,#mpBar,#captainTools')){
+ for(const bar of $$('#hudTime,#hudTop,#mpBar,#captainTools,#mapZoom,.languagePicker')){
   const box=bar.getBoundingClientRect()
   if(overlaps(box))upper=Math.max(upper,box.bottom)
  }

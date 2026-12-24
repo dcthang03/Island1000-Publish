@@ -31,6 +31,7 @@ export function inspect(actor){
   if(value==null||value==='')continue
   const dt=document.createElement('dt'),dd=document.createElement('dd')
   dt.textContent=label;dd.textContent=String(value)
+  dd.translate=['Ghi nhớ','Loại nhân vật'].includes(label)
   list.append(dt,dd)
  }
  dialog.style.overflowWrap='anywhere'
@@ -113,7 +114,7 @@ export async function start(value,ownerControl){
  if(!shared&&new URLSearchParams(location.search).get('debug')==='1')debug(count)
  await change(shared&&count?1:count)
  if(!shared&&ownerControl&&npcSystem){
-  const {CharacterModeManager}=await import('./owner/modes.js?v=834697ccf764223d')
+  const {CharacterModeManager}=await import('./owner/modes.js?v=10c8f8bdc91adf54')
   npcSystem.control=new CharacterModeManager(npcSystem,npcSystem.entities[0])
  }
  // Keep bfcache snapshots usable. Release GPU resources on a full unload.

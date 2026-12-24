@@ -25,9 +25,14 @@ export class Conversation{
   try{
    panel.setAttribute('aria-label','Trò chuyện với '+f.name)
    const head=node(panel,'div','ghRow ghChatTop')
-   portrait(head,f.model)
+   const person=node(head,'div','chatPerson')
+   const avatar=portrait(person,f.model)
+   const target=owner.view.roster.get(f.target)
+   const car=owner.view.engine.car,model=car?.getCharacter(target?.assetId)
+   if(model?.avatarUrl)car.avatar(model).then(url=>{if(avatar.isConnected)avatar.src=url},()=>{})
+   if(!target?.npcId)this.money=new Payment(this,person,avatar,f)
    const info=node(head,'div','ghInfo')
-   node(info,'strong','',f.name)
+   node(info,'strong','',f.name).translate=false
    node(info,'small','','Công khai trong 20 m')
    this.fold=button(head,'−',()=>this.toggle(),'ghClose')
    this.fold.setAttribute('aria-label','Thu nhỏ')
@@ -80,6 +85,7 @@ export class Conversation{
   if(this.flight&&this.flight===cameraSlide)stopCameraSlide()
  }
  escape(e){
+  if(this.money?.box){this.money.dismiss();e.preventDefault();return true}
   if(this.composing||e.keyCode===229||e.target.matches('input,textarea,[contenteditable=true]')&&e.target!==this.input)return false
   if(e.target===this.input){this.input.blur();return true}
   if(this.mini)return false
@@ -87,6 +93,7 @@ export class Conversation{
   return true
  }
  toggle(){
+  this.money?.dismiss()
   this.mini=!this.mini
   this.body.hidden=this.mini
   this.panel.classList.toggle('ghMini',this.mini)
@@ -147,8 +154,8 @@ export class Conversation{
    this.final=f.name+' · '+f.text
    line.textContent=this.final
   }else{
-   node(line,'small','',mine?'Bạn':f.name)
-   node(line,'div','',f.text)
+   node(line,'small','',mine?'Bạn':f.name).translate=mine
+   node(line,'div','',f.text).translate=false
   }
   if(log.childElementCount>100){
    const removed=log.firstElementChild,adjust=removed.offsetHeight+10,scroll=log.scrollTop
@@ -159,6 +166,7 @@ export class Conversation{
   else{this.unread++;this.badge()}
  }
  close(){
+  this.money?.close()
   for(const entry of this.pending.values())clearTimeout(entry.timer)
   if(this.pending.size)notice('Chưa xác nhận được tin nhắn trước khi đóng.')
   this.pending.clear()
@@ -177,4 +185,101 @@ export class Conversation{
    slideCamera(()=>saved,null,620)
   }
  }
+}
+
+class Payment{
+ life=new AbortController()
+ constructor(chat,parent,avatar,f){
+  Object.assign(this,{chat,avatar,f})
+  this.action=button(parent,'Gửi tiền',()=>this.open(),'sendMoney')
+  const {signal}=this.life
+  for(const event of ['walletchange','languagechange','online','offline'])
+   addEventListener(event,()=>this.render(),{signal})
+  addEventListener('walletsettled',e=>{
+   if(this.request!==e.detail.request)return
+   this.request=null
+   if(e.detail.sent)this.dismiss()
+   this.render()
+  },{signal})
+  this.render()
+ }
+ valid(){
+  const {owner}=this.chat,l=owner.link
+  return owner.current===this.f&&owner.enabled&&!owner.pending&&navigator.onLine&&l.active&&l.online&&l.ws?.readyState===1&&
+   l.chatPayments&&owner.contacts.get(this.f.target)?.ticket===this.f.ticket
+ }
+ open(){
+  if(this.box||!this.valid()||!islandWallet.canSend()||!islandWallet.chat)return
+  const panel=this.box=node(this.chat.panel,'div','moneyPanel')
+  panel.setAttribute('role','group')
+  const recipient=node(panel,'div','ghRow')
+  const face=this.avatar.cloneNode()
+  recipient.append(face)
+  node(recipient,'strong','',this.f.name).translate=false
+  this.funds=node(panel,'div')
+  const label=node(panel,'label')
+  this.label=node(label,'span')
+  const row=node(label,'div','ghRow')
+  node(row,'strong','','$')
+  const field=this.field=node(row,'input')
+  field.type='text';field.inputMode='decimal';field.autocomplete='off'
+  field.oninput=()=>this.render()
+  field.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
+  this.error=node(panel,'small','amountError')
+  this.error.id='amountError'
+  this.error.setAttribute('aria-live','polite')
+  field.setAttribute('aria-describedby',this.error.id)
+  this.rest=node(panel,'div')
+  const tools=node(panel,'div','ghRow')
+  this.cancel=button(tools,'Hủy',()=>this.dismiss())
+  this.confirm=button(tools,'',e=>{if(e.detail<=1)this.submit()},'ghPrimary')
+  this.chat.body.hidden=true
+  this.render()
+  field.focus()
+ }
+ render(){
+  const w=islandWallet
+  const t=(vi,en)=>islandLocale.lang==='en'?en:vi
+  const label=t('Gửi tiền','Send money')
+  if(this.action.textContent!==label)this.action.textContent=label
+  this.action.disabled=!!this.box||!this.valid()||!w.canSend()||!w.chat
+  if(!this.box)return
+  if(!this.valid()&&!this.request)return this.dismiss()
+  const value=this.field.value,n=w.parse(value),balance=w.balance
+  const error=!value?t('Nhập số tiền gửi.','Enter an amount.'):
+   n==null?t('Dùng một dấu phẩy hoặc chấm và tối đa 8 số lẻ.','Use a decimal comma or point and up to 8 decimal places.'):
+   n<w.cent?t('Tối thiểu $0.01.','Minimum $0.01.'):
+   balance==null?t('Chưa tải được số dư.','Balance unavailable.'):
+   n>balance?t('Số dư không đủ.','Insufficient balance.'):
+   !w.chat&&!this.request?t('Chưa thể giao dịch.','Payments unavailable.'):''
+  this.funds.textContent=t('Số dư khả dụng','Available balance')+'  '+w.money(balance)
+  this.label.textContent=t('Số tiền gửi','Amount')
+  this.field.setAttribute('aria-label',this.label.textContent)
+  this.field.setAttribute('aria-invalid',String(!!error))
+  this.rest.textContent=t('Số dư còn lại','Remaining balance')+'  '+w.money(error?null:balance-n)
+  this.error.textContent=this.request?t('Đang đối soát…','Checking transfer…'):error
+  this.cancel.textContent=t('Hủy','Cancel')
+  this.confirm.textContent=n==null?t('Xác nhận','Confirm'):t('Xác nhận gửi ','Confirm sending ')+w.short(n)
+  this.confirm.disabled=!!error||!w.canSend()||!this.valid()||!!this.request
+  this.field.disabled=this.cancel.disabled=!!this.request
+ }
+ submit(){
+  this.render()
+  if(!this.box||this.confirm.disabled)return
+  const w=islandWallet,field=this.field,n=w.parse(field.value)
+  w.begin(n,(request,amount)=>{
+   this.request=request
+   this.render()
+   this.chat.owner.link.send('payment',{meeting:this.f.meeting,request,amount})
+  },()=>this.box&&this.field===field&&field.isConnected&&w.parse(field.value)===n&&this.valid()&&w.chat)
+ }
+ dismiss(){
+  if(!this.box)return
+  this.box.remove()
+  this.field.value=''
+  this.box=null
+  this.chat.body.hidden=this.chat.mini
+  this.render()
+ }
+ close(){this.life.abort();this.dismiss()}
 }

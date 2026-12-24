@@ -63,7 +63,7 @@ const buildingInteractions=(()=>{
   if(!group)mount()
   press=null
   target=e
-  title.textContent=nameOf(e)
+  title.translate=false;title.textContent=nameOf(e)
   address.textContent='Nhà số '+e.parcel.parcelId.slice(1).padStart(3,'0')
   highlightHouse(e)
   const control=npcSystem?.control
@@ -82,7 +82,7 @@ const buildingInteractions=(()=>{
   const control=npcSystem?.control
   go.hidden=!control?.canCommand()
   if(!go.hidden){
-   const label=control.approach?.run?'Chạy đến cửa':'Đi đến cửa'
+   const label=islandLocale.text('Đi đến cửa')
    if(go.title!==label){
     go.title=label
     go.setAttribute('aria-label',label)

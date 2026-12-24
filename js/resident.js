@@ -153,9 +153,10 @@ function renderResident(e,tab){
  $('#remove').hidden=p.ownerId!=='visitor'
  $('#openMail').hidden=shared||!wall
  $('#dimensions').textContent=e.residence.modelId+' · '+axisLabel(p.directionIndex)+' · '+dimensions(p.size)
- const date=new Date(p.createdAt)
- $('#address').textContent='Nhà số '+p.parcelId.slice(1).padStart(3,'0')
-   +(p.createdAt&&Number.isFinite(+date)?'  ·  Từ '+date.toLocaleDateString('vi-VN'):'')
+ const date=new Date(p.createdAt),address=$('#address')
+ address.dataset.house=p.parcelId.slice(1).padStart(3,'0')
+ address.dataset.since=p.createdAt&&Number.isFinite(+date)?date.toISOString():''
+ islandLocale.houseAddress(address)
  $('#houseTitle').textContent=nameOf(e)
  $('#owner').textContent=$('#owner').title=residentName(e)
  portrait($('.portrait'),p.ownerId)
@@ -173,8 +174,7 @@ function renderResident(e,tab){
 function renderStats(posts){
  const stats=$('#totals')
  stats.replaceChildren()
- for(const [glyph,label,n] of [['star','Star',posts.filter(isStarred).length],
-    ['shell','Shell',posts.filter(p=>p.shelled).length],['wall','bài viết',posts.length]]){
+ for(const [glyph,label,n] of [['wall','bài viết',posts.length]]){
   const stat=element(stats,'span')
   stat.className=glyph
   stat.innerHTML=icon(glyph)

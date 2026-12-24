@@ -1,4 +1,4 @@
-import {CHARACTER_DIRECT_MOVE_RADIUS,pedestrian} from './rules.js?v=a63f8939ce8e462f'
+import {CHARACTER_DIRECT_MOVE_RADIUS,pedestrian} from './rules.js?v=b4a4556dd647c5d0'
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
 const colors=['#fc425d69','#00000000','#14beb188','#d8ef4385','#ff8912d9','#1bbdc44f']
 // Build only while inspecting. The regular game never allocates this layer.

@@ -1,4 +1,4 @@
-import {ARRIVAL_TOLERANCE} from '../owner/rules.js?v=a63f8939ce8e462f'
+import {ARRIVAL_TOLERANCE} from '../owner/rules.js?v=b4a4556dd647c5d0'
 // Old servers reply with a frame followed by {seat,cmd}, without echoing seq.
 // Serialize until that acknowledgement. Only the latest queued destination survives.
 export class Intent{
@@ -28,7 +28,7 @@ export class Intent{
   if(!a)return
   if(op==='point'&&l.pointNow)op='pointNow'
   this.flight={op,data,follow,tries,ws:l.ws,epoch:l.epoch,map:l.map,id:l.own,seat:l.seat,seq:l.seq+1,no:l.last,
-   previous:a.command,moving:op!=='point'&&op!=='pointNow'||dist(a.position,data.goal)>=ARRIVAL_TOLERANCE}
+   previous:a.command,moving:!!data.target||op!=='point'&&op!=='pointNow'||dist(a.position,data.goal)>=ARRIVAL_TOLERANCE}
   this.timer=setTimeout(()=>this.uncertain(),7000)
   l.send(op,data)
   l.view.renderControls()

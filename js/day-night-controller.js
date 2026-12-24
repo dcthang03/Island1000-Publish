@@ -1,15 +1,14 @@
 // Trộn các preset gốc. Tiến độ lấy từ giờ đảo, kể cả khi vào phòng giữa buổi chiều.
 const dayNight=(()=>{
  const keys=['dawn','sun','dusk','moon']
- function sample({config:c,ms,multiplier},preview){
-  const manual=preview||c.lightingOverride
+ function sample({config:c,ms,multiplier}){
   const idx=c.starts.findLastIndex(m=>m*60000<=ms)
   const i=idx<0?3:idx
-  const key=manual||keys[i],prev=manual||keys[(i+3)%4]
+  const key=keys[i],prev=keys[(i+3)%4]
   const elapsed=ms-c.starts[i]*60000+(idx<0?86400000:0)
   const length=((c.starts[(i+1)%4]-c.starts[i]+1440)%1440)*60000
   const duration=Math.min(length,c.transitionDuration*1000*multiplier)
-  const x=manual||!duration?1:Math.min(1,elapsed/duration)
+  const x=!duration?1:Math.min(1,elapsed/duration)
   const blend=x*x*(3-2*x)
   const mix=(a,b)=>a+(b-a)*blend
   const a=hours[prev],b=hours[key]
@@ -49,8 +48,8 @@ const dayNight=(()=>{
   }catch{retryAt=performance.now()+15000}
   finally{textures.bind(scope,[]);pending=false}
  }
- function apply(state,preview){
-  const value=sample(state,preview)
+ function apply(state){
+  const value=sample(state)
   if(time!==value.key){time=value.key;timeDisplay()}
   if(!worldLight||worldLight.tint!==value.tint||worldLight.power!==value.power||worldLight.night!==value.night){
    worldLight={...value,usingLamps:worldLight?.usingLamps}

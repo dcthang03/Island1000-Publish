@@ -65,7 +65,7 @@ function timeDisplay(){
  for(const b of $$('#time button'))pressed(b,b.id===time)
  document.body.classList.toggle('night',time==='moon')
 }
-const num=n=>n.toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2})
+const num=n=>n.toLocaleString(islandLocale.locale,{minimumFractionDigits:2,maximumFractionDigits:2})
 const deg=n=>String(n).padStart(3,'0')+'°'
 const formatSize=n=>n>=1048576?num(n/1048576)+' MiB':num(n/1024)+' KiB'
 function board(w,h){

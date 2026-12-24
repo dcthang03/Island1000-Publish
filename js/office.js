@@ -37,10 +37,9 @@ const office=(()=>{
    '<div class="switchMode">'+(register?'Đã có tài khoản? '+action('login','Đăng nhập'):'Chưa có tài khoản? '+action('register','Tạo tài khoản'))+'</div>'
  }
  function card(r){
-  const date=new Date(r.joined_at).toLocaleDateString('vi-VN')
+  const date=new Date(r.joined_at).toLocaleDateString(islandLocale.locale)
   return '<div class="residentCard">'+face(r.avatar_key)+'<div><h2 id="officeHeading" dir="auto"></h2>'+islandManagement.badge(r.role)+'<strong id="residentNumber"></strong></div></div>'+
    '<p id="residentBio" dir="auto"></p><dl class="officeDetails"><dt>Ngày gia nhập</dt><dd>'+date+'</dd><dt>Nhà ở</dt><dd>'+(r.house_id?'Đã có nhà':'Chưa có nhà')+'</dd></dl>'+
-   '<div class="officeCounts"><span>'+icon('star')+' Star <b id="myStars"></b></span><span>'+icon('shell')+' Shell <b id="myShell">…</b></span></div>'+
    '<p id="accountEmail"></p>'+action('editProfile','Chỉnh sửa hồ sơ',true)+(r.house_id?'':action('browseHomes','Bộ sưu tập kiến trúc'))+
    islandManagement.menu(r.role)+
    '<div class="officePair">'+action('changePassword','Đổi mật khẩu')+action('logout','Đăng xuất')+'</div>'
@@ -85,14 +84,14 @@ const office=(()=>{
    content.innerHTML=card(r)
    if(!fromLogo&&npcSystem?.control?.hasControl()){
     const route=npcSystem.control.approachSite('port')
-    if(route)content.insertAdjacentHTML('beforeend',action('portWalk',route.run?'Chạy đến cửa cảng':'Đi đến cửa cảng'))
+    if(route)content.insertAdjacentHTML('beforeend',action('portWalk','Đi đến cửa cảng'))
    }
    $('#officeHeading').textContent=r.display_name
    $('#residentNumber').textContent='Cư dân #'+String(r.resident_number).padStart(4,'0')
+   $('.officeDetails dd').dataset.date=r.joined_at
+   $('#residentBio').translate=!r.bio
    $('#residentBio').textContent=r.bio||'Chưa có tiểu sử.'
    $('#accountEmail').textContent=r.email
-   $('#myStars').textContent=String(r.stars)
-   community.wallet()
   }
   if($('#officeEmail'))$('#officeEmail').value=prevEmail
   if($('#officeForm'))$('#officeForm').onsubmit=save
