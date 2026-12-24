@@ -15,7 +15,7 @@ body:not(.hudPC) #mpBar .mpStats svg{display:none}
 body:not(.hudPC) #mpTotal::after{content:' người online'}
 body:not(.hudPC) #mpLatency::before{content:'Ping '}
 
-/* Một cột tự giãn khi xuất hiện Thử lại hoặc Tiếp quản. */
+/* Một cột tự giãn khi xuất hiện Thử lại. */
 .hudPC{
  --hud-right-width:208px;--hud-control-height:44px;--hud-edge:16px;--hud-gap:8px;--hud-radius:20px;
  --hud-right:max(var(--hud-edge),env(safe-area-inset-right));
@@ -102,12 +102,12 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #mpBar[data-state=guest] #mpStatus::before{background:var(--hud-gray)}
 .hudPC #mpBar[data-state=offline] #mpStatus::before,.hudPC #mpBar #connection:is([data-state=error],[data-state=stale],[data-state=setup])::before{background:var(--hud-red)}
 .hudPC #mpBar .mpStats{margin-top:3px;border-top:1px solid var(--hud-rule)}
-.hudPC #mpBar .mpStats button,.hudPC #mpBar :is(#mpTake,#mpRetry){
+.hudPC #mpBar .mpStats button,.hudPC #mpBar #mpRetry{
  min-height:26px;flex:1;font-variant-numeric:tabular-nums;font-weight:600;color:var(--hud-accent)
 }
 .hudPC #mpBar #mpPing{color:var(--hud-accent)}
 .hudPC #mpBar .mpStats svg{width:16px;height:16px}
-.hudPC #mpBar :is(#mpTake,#mpRetry){border-top:1px solid var(--hud-rule);justify-content:center}
+.hudPC #mpBar #mpRetry{border-top:1px solid var(--hud-rule);justify-content:center}
 .hudPC #mpBar button:hover,.hudPC #mpBar #connection:hover{background:var(--hud-hover)}
 @media(prefers-reduced-motion:reduce){
  .hudPC :is(#hudTop,#hudTime) button,.hudPC #zoom button{transition:none}

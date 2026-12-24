@@ -1,5 +1,5 @@
 #mpBar,#mpCancel,#mpDebug,.mpAccess{font:500 13px/1.42 var(--sans);color:#183e47;touch-action:manipulation}
-#mpBar[hidden],#mpCancel[hidden],#mpBar [hidden],#mpDebug [hidden],#mpDebug:not([open]){display:none!important}
+#mpBar[hidden],#mpTake[hidden],#mpCancel[hidden],#mpBar [hidden],#mpDebug [hidden],#mpDebug:not([open]){display:none!important}
 #mpBar{
  position:fixed;z-index:13;top:calc(max(var(--edge,14px),env(safe-area-inset-top)) + 58px);
  right:max(var(--edge,14px),env(safe-area-inset-right));width:226px;max-width:calc(100vw - 113px);
@@ -17,7 +17,17 @@
 #mpBar .mpStats{display:flex;border-top:1px solid #183e4729;justify-content:space-between}
 #mpBar .mpStats button{width:auto;font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:-.15px}
 #mpBar #mpPing{color:#395864;justify-content:flex-end}
-#mpBar :is(#mpTake,#mpRetry){justify-content:center;border-top:1px solid #183e4729;color:#096052}
+#mpBar #mpRetry{justify-content:center;border-top:1px solid #183e4729;color:#096052}
+#mpTake{
+ position:fixed;z-index:16;left:50%;top:50%;transform:translate(-50%,-50%);
+ min-width:10.5em;min-height:3.25em;padding:0 1.5em;border-radius:2em;
+ font:700 clamp(16px,.9vw,22px)/1.3 var(--sans);white-space:nowrap;
+ color:#102d3c;background:#ffd47b;border:2px solid #fff3cf;
+ box-shadow:0 0 0 2px #102d3cdb,0 6px 22px #04141766
+}
+#mpTake:hover{background:#ffe4a6}
+#mpTake:active{background:#f4bd58}
+#mpTake:focus-visible{outline:3px solid white;outline-offset:4px}
 #mpCancel{
  position:fixed;z-index:16;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
  min-height:46px;border:1px solid #ffffff70;border-radius:28px;padding:0 21px;backdrop-filter:blur(14px);
