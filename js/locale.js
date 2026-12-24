@@ -150,6 +150,6 @@ globalThis.islandLocale=(()=>{
  }
  document.documentElement.lang=lang
  watch()
- document.addEventListener('DOMContentLoaded',()=>select(lang),{once:true})
+ document.addEventListener('island:ready',()=>select(lang),{once:true})
  return {mount,text,select,houseAddress,get lang(){return lang},get locale(){return locale()}}
 })()

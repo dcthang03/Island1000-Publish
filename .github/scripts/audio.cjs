@@ -2,6 +2,7 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const {createHash}=require('node:crypto')
+const deviceRoutes=['login','register','game','play','auth/callback'].map(route=>route+'/index.html')
 const root=path.resolve(__dirname,'../..')
 const audio=path.join(root,'assets/audio')
 const name='audio-manifest.json'
@@ -68,7 +69,7 @@ function stage(output,source=root){
     if(/^assets\/(?:houses\/[SML]\/|lighting\/)[^/]+\.webp$/i.test(key))return false
     return publicFile(src)
   }
-  for(const file of ['assets','css','data','js','vendor','index.html','demo.html','catalog.html']){
+  for(const file of ['assets','css','data','js','vendor','index.html','demo.html','catalog.html',...deviceRoutes]){
     fs.cpSync(path.join(source,file),path.join(output,file),{recursive:true,filter:publish})
   }
   const cname=path.join(source,'CNAME')
@@ -81,7 +82,7 @@ function stage(output,source=root){
   }
   return revision
 }
-module.exports={scan,generate,stage,group,digest,publicFile}
+module.exports={scan,generate,stage,group,digest,publicFile,deviceRoutes}
 if(require.main===module){
   const pages=process.argv[2]==='--pages'
   console.log('Audio revision',pages?stage(path.join(root,'_site')):generate())

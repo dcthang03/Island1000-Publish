@@ -22,6 +22,7 @@ const office=(()=>{
  const eyeClosed='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M3 9l-1 3q8 11 16 5M7 6q8-4 15 6l-2 3M10 10a3 3 0 0 0 4 4"/></svg>'
  let dialog,content,invite,mode,returnFocus,pending=false,revision=0,selectedAvatar
  let priorProfile,arrival
+ const entry=new URLSearchParams(location.search).get('entry')
  let fromLogo=false,afterAuth=null,restoring=true,buildRequested=false
  function message(text='',good=false){
   const el=$('#officeMessage')
@@ -100,6 +101,7 @@ const office=(()=>{
   if(!reduceMotion.matches)content.animate([{opacity:.25,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:185})
  }
  function onIdentity({record,phase},background){
+  const requested=restoring&&!record&&(phase==='visitor'||phase==='expired')&&(entry==='login'||entry==='register')
   const key=residentRole(record)?record.user_id+':'+record.membership_id+':'+record.role:null
   const entering=key&&key!==arrival
   arrival=key
@@ -129,6 +131,7 @@ const office=(()=>{
    if(phase==='visitor'||phase==='expired')content.replaceChildren()
    show()
   }
+  if(requested&&!dialog.open)open(entry==='register','logo')
   invalidate()
  }
  function failText(error){

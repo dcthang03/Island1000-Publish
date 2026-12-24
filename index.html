@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="c8f38966da2f" data-release-run="0" data-phase="CLOCK-04" lang="vi"><head>
+<html data-build="82930eb88fee" data-release-run="0" data-phase="CLOCK-04" lang="vi"><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://assets.rivebase.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https://assets.rivebase.com https://bgzvenfmrekzcovhkjjw.supabase.co wss://bgzvenfmrekzcovhkjjw.supabase.co https://diary-island-server.onrender.com wss://diary-island-server.onrender.com/mp">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -20,8 +20,14 @@
 <meta property="og:image:alt" content="Toàn cảnh Diary Island với thương cảng, nhà ven biển, rừng và hồ giữa đảo.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
+<script defer src="js/device-access.js?v=0cb11107eba86ae3"></script>
+<script defer src="js/device-entry.js?v=49e063b75888dd6c"></script>
+</head>
+<body class="index" data-entry="index">
+<template data-device id="exclusive"><link rel="stylesheet" href="css/desktop-exclusive.css?v=5851762d9fe3d969"></template>
+<template data-device id="gameplay">
 <link rel="stylesheet" href="css/island.css?v=cf8a9a09f2b64eed">
-<script defer src="js/release.js?v=375c6ddc06afccfd"></script>
+<script defer src="js/release.js?v=b46fb188d8bff544"></script>
 <script defer src="data/models.js?v=2d78a91117818a93"></script>
 <script defer src="data/trees.js?v=cdd9b69031ca611e"></script>
 <script defer src="data/wilderness.js?v=b4a6104f6a3c96ff"></script>
@@ -29,7 +35,7 @@
 <script defer src="js/geometry.js?v=42a2d49e8dbcfc95"></script>
 <script defer src="js/parcels.js?v=d818f6e0ce38ce8a"></script>
 <script defer src="js/translations.js?v=e3726964d42a5fc6"></script>
-<script defer src="js/locale.js?v=f2bcf10c5842d66e"></script>
+<script defer src="js/locale.js?v=46d5d8029c2166c2"></script>
 <script defer src="js/common.js?v=fa0baedae849fe88"></script>
 <script defer src="data/r2-1f.js?v=9cd3d0daaac780b2"></script>
 <script defer src="js/r2-1f.js?v=cd239ed16b085e68"></script>
@@ -66,7 +72,7 @@
 <script defer src="js/controls.js?v=42473a19007c2078"></script>
 <script defer src="js/shared-map.js?v=6fef49834b204209"></script>
 <script defer src="js/identity.js?v=0be47a9c5f7cd1b1"></script>
-<script defer src="js/office.js?v=8a52bcaac4b77148"></script>
+<script defer src="js/office.js?v=ffec4ff443804310"></script>
 <script defer src="js/management.js?v=51fb6c8a2570600f"></script>
 <script defer src="js/harbour.js?v=5679ccf4891783a3"></script>
 <script defer src="js/community.js?v=c27b5366e1840c69"></script>
@@ -88,13 +94,10 @@
 <link rel="stylesheet" href="css/context-menu.css?v=2073e4da322a6ab9">
 <link rel="stylesheet" href="css/multiplayer.css?v=5803175126a16fe4">
 <link rel="stylesheet" href="css/hud.css?v=e7f65fb4ef170360">
-</head>
-<body class="index">
 <main id="stage"><canvas id="view" aria-label="Đảo của tôi"></canvas><canvas id="guide"></canvas></main>
 <header></header>
 <section id="tools"></section>
 <div id="busy" role="status">Đang mở Diary Island…</div><div id="toast" hidden role="status"></div>
-<noscript>Hãy bật JavaScript để xem ngôi làng.</noscript>
 <aside id="mpBar" class="glass" aria-label="Kết nối đảo" hidden>
  <button type="button" id="connection" aria-haspopup="dialog"><span>Đảo chung</span><span id="islandStatus">Đang kết nối</span></button>
  <button type="button" id="mpStatus" aria-haspopup="dialog"><span>Nhân vật</span><span id="mpCharacter">Chưa đăng nhập</span></button>
@@ -117,4 +120,6 @@
  <p id="mpNote" role="status"></p><textarea readonly id="mpText" aria-label="Nội dung chẩn đoán" hidden></textarea></section>
  <section id="mpList" hidden></section>
 </dialog>
+</template>
+<noscript>Hãy bật JavaScript để xem Diary Island.</noscript>
 </body></html>

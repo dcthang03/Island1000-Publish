@@ -3,9 +3,10 @@
 const fs=require('node:fs')
 const path=require('node:path')
 const assert=require('node:assert/strict')
-const {digest,publicFile}=require('./audio.cjs')
-const phase='CLOCK-04'
-const entries=['index.html','demo.html','catalog.html']
+const {digest,publicFile,deviceRoutes}=require('./audio.cjs')
+const phase='DEVICE-01'
+const entries=['index.html','demo.html','catalog.html',...deviceRoutes]
+const gameTemplate='<template data-device id="gameplay">'
 const prefix='https://diary.rivebase.com/'
 const cssLinks=/(@import\s+["']|url\(\s*["']?)([^"')\r\n]+?)(["']?\s*\)|["'])/gi
 // Relative module imports do not inherit the importing script's URL query.
@@ -162,8 +163,13 @@ function build(root,{sha=process.env.GITHUB_SHA,run=process.env.GITHUB_RUN_NUMBE
     const html=read(file).replace(/ data-build="[^"]*" data-release-run="\d+"/,'')
       .replace(/<script defer src="js\/release\.js(?:\?v=[0-9a-f]+)?"><\/script>\s*/,'')
     assert(html.includes('<script defer ')&&html.includes('<html '),'Missing entry point in '+file)
-    const next=html.replace('<html ','<html data-build="'+buildId+'" data-release-run="'+sequence+'" ')
-      .replace('<script defer ','<script defer src="asset-manifest.js"></script>\n<script defer src="js/release.js"></script>\n<script defer ')
+    const entry=html.replace('<html ','<html data-build="'+buildId+'" data-release-run="'+sequence+'" ')
+    // Manifest and release polling are gameplay dependencies. The preload scanner must not see them.
+    if(!deviceRoutes.includes(file))assert(entry.includes(gameTemplate),'Missing gameplay template in '+file)
+    const next=entry.replace(gameTemplate,gameTemplate+'\n<script defer src="asset-manifest.js"></script>\n<script defer src="js/release.js"></script>')
+    const early=next.split(gameTemplate)[0]
+    assert.deepEqual([...early.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m=>path.basename(m[1].split('?')[0])),
+      ['device-access.js','device-entry.js'],'Unexpected eager script on '+file)
     write(file,rewrite(next,htmlLinks,file))
   }
   write('version.json',JSON.stringify({buildId,sequence,phase,builtAt:new Date().toISOString(),assetManifest:manifest})+'\n')
@@ -249,14 +255,21 @@ function source(root){
   cache.set(file,id)
   return id
  }
- let html=text('index.html').replace(/ data-build="[^"]*" data-release-run="\d+"/,'')
- html=html.replace(htmlLinks,(all,pre,ref,end)=>{
-  const file=ref.split('?')[0]
-  if(!/^(js\/|css\/|data\/|vendor\/)[\w./-]+\.(js|css)$/.test(file))return all
-  return pre+file+'?v='+stamp(file)+end
- })
- const buildId=hash(html).slice(0,12)
- write('index.html',html.replace('<html ','<html data-build="'+buildId+'" data-release-run="0" '))
+ let buildId
+ for(const entry of entries){
+  let html=text(entry).replace(/ data-build="[^"]*" data-release-run="\d+"/,'')
+  html=html.replace(htmlLinks,(all,pre,ref,end)=>{
+   const rel=ref.split('?')[0]
+   const file=path.posix.join(path.posix.dirname(entry),rel)
+   if(!/^(js\/|css\/|data\/|vendor\/)[\w./-]+\.(js|css)$/.test(file))return all
+   return pre+rel+'?v='+stamp(file)+end
+  })
+  if(entry==='index.html'){
+   buildId=hash(html).slice(0,12)
+   html=html.replace('<html ','<html data-build="'+buildId+'" data-release-run="0" ')
+  }
+  write(entry,html)
+ }
  const record={buildId,sequence:0,phase}
  write('version.json',JSON.stringify(record)+'\n')
  return record

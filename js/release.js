@@ -115,5 +115,5 @@
  document.addEventListener('visibilitychange',()=>document.hidden?stop():start())
  addEventListener('pagehide',stop)
  addEventListener('pageshow',event=>{if(event.persisted)start()})
- addEventListener('DOMContentLoaded',()=>start(true),{once:true})
+ document.addEventListener('island:ready',()=>start(true),{once:true})
 })()
