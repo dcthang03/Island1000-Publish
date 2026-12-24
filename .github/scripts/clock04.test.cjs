@@ -37,10 +37,10 @@ async function check(browser,timezoneId,photos){
   globalThis.mapInputs=[]
   for(const type of ['pointerdown','pointerup','contextmenu','click'])document.getElementById('view').addEventListener(type,()=>mapInputs.push(type))
  })
- assert.equal(await page.locator('html').getAttribute('data-phase'),'CLOCK-04')
+ assert.equal(await page.locator('html').getAttribute('data-phase'),'CLOCK-04AB')
  await page.evaluate(()=>{
   const session={inRoom:true,values:{},total(){}}
-  for(const serverVersion of ['CLOCK-03','CLOCK-04']){
+  for(const serverVersion of ['CLOCK-03','CLOCK-04','CLOCK-04AB']){
    mpInfo.frame.call(session,{full:true,serverVersion,online:1})
    if(session.serverVersion!==serverVersion)throw Error('Unrecognized clock version')
   }
@@ -79,7 +79,7 @@ async function check(browser,timezoneId,photos){
    assert.equal(await tip.locator('svg:visible circle').count(),phase==='DAY'?1:0)
    assert.deepEqual(await panel.boundingBox(),rect)
    await photo(id+'-open')
-   await page.mouse.move(960,82,{steps:4})
+   await page.mouse.move(960,110,{steps:4})
    await page.mouse.move(960,130,{steps:6})
    assert.ok(await tip.isVisible())
    const before=await page.evaluate(()=>JSON.stringify(camera))

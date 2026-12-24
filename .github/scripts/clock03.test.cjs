@@ -36,17 +36,17 @@ async function run(){
   await page.waitForFunction(()=>rendered)
   await page.evaluate(()=>document.fonts.ready)
   const verify=async(name,label,phase)=>{
-   await page.waitForFunction(label=>document.querySelector('#gameClock').textContent===label,label)
+   await page.waitForFunction(label=>document.querySelector('#gameClock .rulerWait').textContent===label,label)
    assert.equal(await panel.getAttribute('role'),'timer')
    assert.equal(await panel.getAttribute('aria-live'),'off')
    assert.equal(await panel.getAttribute('aria-label'),label)
    assert.equal(await panel.getAttribute('title'),null)
    assert.equal(await panel.getAttribute('data-phase'),phase)
-   assert.equal(await page.locator('#time, #gameClock button').count(),0)
-   const dimensions=await bar.evaluate(el=>[el,...el.querySelectorAll('.lightScale svg,.lightTrack,.lightTrack i,.languagePicker>button')].map(n=>{
+   assert.equal(await page.locator('#time, #gameClock button:visible').count(),0)
+   const dimensions=await bar.evaluate(el=>[el,...el.querySelectorAll('.rulerTrack canvas,.rulerNow,.languagePicker>button')].map(n=>{
     const b=n.getBoundingClientRect();return [b.width,b.height,b.x,b.y].map(Math.round)
    }))
-   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[208,60],[17,17],[130,6],[10,10],[17,17],[44,44]])
+   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[208,88],[182,23],[3,33],[44,44]])
    assert.equal(dimensions[0][3],18)
    assert.equal(dimensions.at(-1)[2]-dimensions[0][2],216)
    if(process.env.CLOCK_SHOTS){
@@ -68,6 +68,7 @@ async function run(){
   await page.mouse.wheel(0,-150)
   await page.mouse.click(960,40,{button:'right'})
   await page.mouse.click(960,40)
+  await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(()=>JSON.stringify(camera)),cameraBefore)
   assert.equal(await page.evaluate(()=>islandClock.read().light.endMs),clock.light.endMs)
   const night=clock.light.endMs
@@ -90,9 +91,9 @@ async function run(){
    islandClock.now=()=>monotonic()+600*60000
    document.dispatchEvent(new Event('visibilitychange'))
   })
-  await page.getByText('Đang đồng bộ…',{exact:true}).first().waitFor()
+  await panel.locator('.rulerWait').filter({hasText:'Đang đồng bộ…'}).waitFor()
   assert.equal(await page.evaluate(()=>worldLight.power),1)
-  assert.ok(await panel.locator('i').isHidden())
+  assert.ok(await panel.locator('.rulerNow').isHidden())
   const calls=count
   offline=false
   const restart=base+2*86400000

@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const assert=require('node:assert/strict')
 const {digest,publicFile,deviceRoutes}=require('./audio.cjs')
-const phase='DEVICE-01'
+const phase='CLOCK-04AB'
 const entries=['index.html','demo.html','catalog.html',...deviceRoutes]
 const gameTemplate='<template data-device id="gameplay">'
 const prefix='https://diary.rivebase.com/'
