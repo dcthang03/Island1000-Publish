@@ -3,10 +3,9 @@ import assert from 'node:assert/strict'
 import {groundPace} from '../js/characters/owner/rules.js'
 import {SmartTargets,canHighlight} from '../js/characters/crowd/targets.js'
 
-test('Bấm mặt đất chỉ dừng trong dung sai, đi bộ tới 12 m rồi chạy',()=>{
+test('HUD-03 · Bấm đất chỉ dừng trong dung sai, đi bộ ở mọi khoảng cách',()=>{
  for(const d of [0,.1,.179])assert.equal(groundPace(d),'idle')
- for(const d of [.18,.5,2.99,3,3.01,12])assert.equal(groundPace(d),'walk')
- assert.equal(groundPace(12.01),'run')
+ for(const d of [.18,.3,.5,2.99,3,3.01,12,12.01,58,300])assert.equal(groundPace(d),'walk')
 })
 
 // Mô phỏng vùng alpha đặc hình chữ nhật, trong suốt ở phần còn lại của khung.

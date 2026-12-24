@@ -201,6 +201,8 @@ function hit(pt,mouse=false){
 }
 function controls(){
  mapControls();journalControls();roomControls()
+ // Only the separate demo gallery has lighting controls.
+ if(isDemo)for(const b of $$('#time button'))b.onclick=()=>{time=b.id;timeDisplay();update()}
  islandAudio.bind()
  bindBlueprint()
  $('#build').onclick=()=>{select(null);openLibrary()}

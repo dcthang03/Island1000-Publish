@@ -41,7 +41,7 @@ test('Khách và cư dân không đọc giờ Windows, bù ping, refresh và sle
  assert.equal(a.client.read().minute,480)
 })
 
-test('Bốn mốc, qua đêm, chuyển tiếp dùng chung, xem thử cá nhân và ghi đè',()=>{
+test('HUD-03 · Bốn mốc, qua đêm và chuyển tiếp bỏ qua xem thử và ghi đè',()=>{
  const {sample}=session('UTC')
  const at=(m,config=settings,preview)=>sample({ms:m*60000,multiplier:4,config},preview)
  for(const [minute,key] of [[0,'moon'],[299,'moon'],[300,'dawn'],[419,'dawn'],[420,'sun'],
@@ -50,16 +50,28 @@ test('Bốn mốc, qua đêm, chuyển tiếp dùng chung, xem thử cá nhân v
  assert.ok(Math.abs(dusk.power-.09)<1e-10)
  assert.equal(dusk.tint,session('Asia/Tokyo').sample({ms:61250000,config:settings,multiplier:4}).tint)
  assert.equal(at(1022).changing,false)
- assert.equal(at(500,{...settings,lightingMode:'MANUAL',lightingOverride:'moon'}).power,1)
- assert.equal(at(500,settings,'moon').power,1)
+ const manual={...settings,lightingMode:'MANUAL',lightingOverride:'moon'}
+ assert.deepEqual(at(500,manual),at(500))
+ assert.deepEqual(at(500,settings,'moon'),at(500))
+ const {client,advance}=session('UTC')
+ client.sync(anchor,0,manual)
+ assert.equal(client.read().config.lightingMode,'AUTO')
+ assert.equal(client.read().config.lightingOverride,null)
+ advance(21600000)
+ assert.equal(client.read().day,2)
+ assert.equal(client.read().multiplier,4)
  assert.equal(at(500).key,'sun')
  assert.equal(at(500,{...settings,starts:[480,600,700,800]}).key,'dawn')
 })
 
-test('Trang thiết kế vẫn cho chọn các preset thủ công',()=>{
+test('Chỉ trang Đảo mẫu có bộ chọn thủ công, cả hai chế độ index đều không có',()=>{
  const code=script('app').split('\n').find(line=>line.includes("button'))b.onclick=()=>{time=b.id"))
  const buttons=['sun','moon'].map(id=>({id}))
- const ctx=vm.createContext({time:null,$$:()=>buttons,shared:false,timeDisplay(){},update(){}})
+ for(const shared of [false,true]){
+  vm.runInNewContext(code,{isDemo:false,shared,$$:()=>buttons})
+  assert.ok(buttons.every(b=>!b.onclick))
+ }
+ const ctx=vm.createContext({time:null,$$:()=>buttons,isDemo:true,shared:false,timeDisplay(){},update(){}})
  vm.runInContext(code,ctx)
  buttons[1].onclick()
  assert.equal(ctx.time,'moon')
