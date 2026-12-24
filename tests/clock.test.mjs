@@ -76,3 +76,16 @@ test('Chỉ trang Đảo mẫu có bộ chọn thủ công, cả hai chế độ
  buttons[1].onclick()
  assert.equal(ctx.time,'moon')
 })
+
+test('CLOCK-02 · giờ thực 1:1 không chịu tốc độ hay tạm dừng của đảo',()=>{
+ const midnight=Date.parse('2026-12-31T17:00Z')
+ for(const zone of ['Pacific/Honolulu','Asia/Tokyo']){
+  const {client,advance}=session(zone)
+  client.sync(midnight-1000,0,{...settings,paused:true})
+  const before=client.read()
+  advance(1000)
+  assert.equal(client.read().serverTime,midnight)
+  assert.equal(client.read().total,before.total)
+ }
+ assert.match(script('clock-hud'),/Asia\/Ho_Chi_Minh/)
+})

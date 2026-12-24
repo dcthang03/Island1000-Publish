@@ -27,10 +27,10 @@ class IslandClockClient {
  read(){
   const c=this.config
   if(!c)return null
-  const multiplier=24/c.realHoursPerGameDay
-  const total=Math.max(0,c.gameAnchorMs+(c.paused?0:Math.floor((this.now()+this.offset-c.realAnchorAt)*24/c.realHoursPerGameDay)))
+  const serverTime=this.now()+this.offset,multiplier=24/c.realHoursPerGameDay
+  const total=Math.max(0,c.gameAnchorMs+(c.paused?0:Math.floor((serverTime-c.realAnchorAt)*24/c.realHoursPerGameDay)))
   const ms=total%86400000
-  return {config:c,total,ms,day:Math.floor(total/86400000)+1,minute:Math.floor(ms/60000),multiplier}
+  return {config:c,serverTime,total,ms,day:Math.floor(total/86400000)+1,minute:Math.floor(ms/60000),multiplier}
  }
 }
 globalThis.islandClock=new IslandClockClient()

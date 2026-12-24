@@ -1,3 +1,7 @@
+## CLOCK-02 · 24/12/2026
+
+Di chuột lên đồng hồ để xem thứ, ngày và giờ thực GMT+7 từ mốc máy chủ. Giờ mô phỏng và ánh sáng vẫn theo CLOCK-01. NPC nhận lịch qua Talk tại Tokyo.
+
 ## ICC-NPC-05 · 24/12/2026
 
 Talk theo quyền từng NPC. Hiển thị giá bán, xác nhận lượt trả phí, chi phí phiên và số dư khả dụng riêng. PAID bị chặn khi thiếu FIN-01. Giữ quyền mặc định OWNER_ONLY.

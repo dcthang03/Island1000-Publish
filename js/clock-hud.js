@@ -30,13 +30,16 @@ function bindClockHUD(){
   let changing=false
   if(state){
    const {minute,day:n,config:c,multiplier}=state
-   const id=[stamp,n,minute].join('|')
+   const id=[stamp,n,minute,Math.floor(state.serverTime/60000)].join('|')
    if(id!==display){
     display=id
     const en=islandLocale.lang==='en',hhmm=fmt(minute),label=(en?'Day ':'Ngày ')+n
     digits.textContent=hhmm;day.textContent=label
     panel.title=hhmm+' · '+label+' · ×'+multiplier.toLocaleString(islandLocale.locale)+' · '+
      (en?'Island day in real hours · '+c.realHoursPerGameDay:'Một ngày đảo bằng '+c.realHoursPerGameDay+' giờ thực')
+    const civil=new Intl.DateTimeFormat(en?'en-GB':'vi-VN',{timeZone:'Asia/Ho_Chi_Minh',
+     weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+    panel.title+='\n'+(en?'Real time':'Giờ thực')+' · '+civil.format(state.serverTime)+' GMT+7'
     panel.setAttribute('aria-label',panel.title)
    }
    changing=dayNight.apply(state)
