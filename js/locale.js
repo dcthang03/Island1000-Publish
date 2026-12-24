@@ -121,7 +121,7 @@ globalThis.islandLocale=(()=>{
   const paint=()=>{
    trigger.title=(lang==='en'?'Language':'Ngôn ngữ')+' · '+names[lang]
    trigger.setAttribute('aria-label',trigger.title)
-   trigger.innerHTML=icon(lang)
+   trigger.textContent=lang.toUpperCase()
    for(const b of menu.children)b.setAttribute('aria-checked',String(b.dataset.language===lang))
   }
   paint()

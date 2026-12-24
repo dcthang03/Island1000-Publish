@@ -100,7 +100,7 @@ const buildingInteractions=(()=>{
   const x=clamp((box.left+box.right-width)/2,left,right)
   const y=clamp((box.top+box.bottom-height)/2,top,bottom)
   const above=box.top-height-gap,below=box.bottom+gap
-  const obstacles=$$('header .glass,#captainTools,#tools>.bar,#work,#portKey,#releaseNotice')
+  const obstacles=$$('header .glass,#captainTools,#mapZoom,#walletInfo:not([inert]),#tools>.bar,#work,#portKey,#releaseNotice')
    .map(el=>el.getBoundingClientRect()).filter(r=>r.width)
   const fits=([u,v])=>u>=left&&u<=right&&v>=top&&v<=bottom&&!obstacles.some(r=>
    u<r.right+margin&&u+width>r.left-margin&&v<r.bottom+margin&&v+height>r.top-margin)

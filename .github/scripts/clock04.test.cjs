@@ -27,7 +27,7 @@ async function check(browser,timezoneId,photos){
  page.setDefaultTimeout(18000)
  await page.goto(origin+'/index.html?mode=local&artSource=local')
  const panel=page.locator('#gameClock'),tip=page.locator('#hudTime > [role=tooltip]')
- const flag=page.locator('#hudTime .languagePicker>button')
+ const flag=page.locator('#hudIdentity .languagePicker>button')
  await page.waitForFunction(()=>rendered&&document.querySelector('#gameClock')?.dataset.phase==='DAY')
  await page.evaluate(()=>document.fonts.ready)
  await page.evaluate(()=>{
@@ -37,7 +37,7 @@ async function check(browser,timezoneId,photos){
   globalThis.mapInputs=[]
   for(const type of ['pointerdown','pointerup','contextmenu','click'])document.getElementById('view').addEventListener(type,()=>mapInputs.push(type))
  })
- assert.equal(await page.locator('html').getAttribute('data-phase'),'CLOCK-04AB')
+ assert.equal(await page.locator('html').getAttribute('data-phase'),JSON.parse(fs.readFileSync(path.join(root,'version.json'))).phase)
  await page.evaluate(()=>{
   const session={inRoom:true,values:{},total(){}}
   for(const serverVersion of ['CLOCK-03','CLOCK-04','CLOCK-04AB']){
@@ -102,7 +102,7 @@ async function check(browser,timezoneId,photos){
   }
  }
  await flag.click()
- await page.locator('#hudTime [data-language=vi]').click()
+ await page.locator('#hudIdentity [data-language=vi]').click()
  await panel.focus()
  await page.evaluate(n=>{ticks=n},next[0]-packet.serverTime)
  await page.waitForFunction(()=>document.querySelector('#clockDetails strong').textContent==='Chu kỳ 2')
@@ -118,7 +118,7 @@ async function check(browser,timezoneId,photos){
   const b=await panel.boundingBox(),d=await tip.boundingBox(),f=await flag.boundingBox()
   assert.equal(b.x+b.width/2,width/2)
   assert.equal(d.x,b.x)
-  assert.ok(d.y>b.y+b.height&&d.x+d.width<f.x)
+  assert.ok(d.y>b.y+b.height&&f.x+f.width<d.x)
   assert.equal(await tip.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
   await flag.hover()
   assert.ok(await tip.isHidden())

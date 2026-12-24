@@ -144,8 +144,8 @@ async function run(){
   await page.setViewportSize({width,height})
   for(const lang of ['vi','en']){
    await page.evaluate(l=>islandLocale.select(l),lang)
-   const a=await panel.boundingBox(),flag=await $('#hudTime .languagePicker').boundingBox()
-   assert.equal(a.x+a.width/2,width/2);assert.equal(a.width,560);assert.equal(flag.x-a.x-560,8)
+   const a=await panel.boundingBox(),flag=await $('#hudIdentity .languagePicker').boundingBox(),brand=await $('#brand').boundingBox()
+   assert.equal(a.x+a.width/2,width/2);assert.equal(a.width,560);assert.equal(flag.x-brand.x-brand.width,8);assert.ok(flag.x+flag.width<a.x)
    assert.ok(await $('.rulerAgenda').evaluate(el=>el.scrollWidth<=el.clientWidth))
   }
  }

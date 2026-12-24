@@ -8,18 +8,21 @@ globalThis.islandWallet=(()=>{
   refund:['Hoàn tiền','Refund'],service:['Phí dịch vụ AI','AI service fee'],test_credit:['Số dư thử','Test credit']
  }
  function clearPrivate(){
+  resetHistory()
   booked=held=balance=chatMax=null;wall=chat=enabled=locked=false
  }
  function apply(data){
+  const previousBalance=balance,previousBooked=booked,previousHeld=held
   balance=parse(data.balance);enabled=data.enabled===true;chat=data.chat===true
   booked=parse(data.booked??data.balance);held=parse(data.held);locked=!!data.locked
+  if(previousBalance!=null&&(previousBalance!==balance||previousBooked!==booked||previousHeld!==held))resetHistory()
   chatMax=parse(data.chatMax)
   wall=enabled&&data.wall!==false
   if(data.wallReceipt&&latest!==undefined&&latest!==data.wallReceipt)notice(t('Đã nhận $0.01','Received $0.01'))
   latest=data.wallReceipt??null
  }
  function details(){
-  if(!panel?.open)return
+  if(!expanded())return
   panel.querySelector('h2').textContent=t('Ví của tôi','My wallet')
   panel.querySelector('.walletClose').setAttribute('aria-label',t('Đóng','Close'))
   panel.querySelector('p').textContent=t('Số dư chỉ dùng trong Diary Island, không thể rút hoặc đổi thành tiền thật.','This balance is for use in Diary Island only and cannot be withdrawn or exchanged for real money.')
@@ -49,35 +52,64 @@ globalThis.islandWallet=(()=>{
   next.textContent=t('Trang sau','Next');next.disabled=!(history?.length>15)
   panel.querySelector('footer span').textContent=String(page+1)
  }
+ // Reuse the current page and any outstanding request across quick toggles.
+ let loading=false,readAt=0,residentName
+ function resetHistory(){
+  stamp++;history=null;readAt=0;loading=false
+ }
  async function loadHistory(replace=false){
-  if(!member||!panel?.open)return
+  if(!member||!expanded())return
+  if(replace){resetHistory();details()}
+  if(loading||history&&Date.now()-readAt<6000)return
   const seq=++stamp
-  if(replace){history=null;details()}
+  loading=true
   try{
    const data=await islandData.wallet('wallet_history',member,{p_page:page})
-   if(seq!==stamp||!panel?.open||data.member!==member)return
-   history=data.items
+   if(seq!==stamp||data.member!==member)return
+   history=data.items;readAt=Date.now()
   }catch{if(seq!==stamp)return;history=false}
+  finally{if(seq===stamp)loading=false}
   details()
  }
- function open(){
-  if(!member||panel?.open)return
-  panel=document.createElement('dialog')
-  panel.className='walletInfo glass';panel.translate=false
-  panel.innerHTML='<header><h2 id="walletTitle"></h2><button class="walletClose" type="button">×</button></header><dl></dl><div class="walletState"></div><p></p><h3></h3><ol></ol><footer><button type="button"></button><span></span><button type="button"></button></footer>'
-  panel.setAttribute('aria-labelledby','walletTitle')
-  const modal=panel
-  modal.querySelector('.walletClose').onclick=()=>modal.close()
-  const [prev,next]=modal.querySelectorAll('footer button')
+ const expanded=()=>panel?.isConnected&&!panel.inert&&!panel.closest('[hidden]')
+ function close(returnFocus=false){
+  if(!panel)return
+  panel.inert=true
+  output.setAttribute('aria-expanded','false')
+  if(returnFocus)output.focus({preventScroll:true})
+ }
+ function toggle(){
+  if(!member)return
+  if(expanded())return close()
+  output.setAttribute('aria-expanded','true')
+  panel.inert=false
+  details()
+  void loadHistory()
+ }
+ function dropdown(){
+  const box=document.createElement('section')
+  box.className='walletInfo';box.id='walletInfo';box.inert=true
+  box.innerHTML='<div class="walletHeading"><h2 id="walletTitle"></h2><button class="walletClose" type="button">×</button></div><dl></dl><div class="walletState"></div><p></p><h3></h3><ol></ol><footer><button type="button"></button><span></span><button type="button"></button></footer>'
+  box.setAttribute('aria-labelledby','walletTitle')
+  box.querySelector('.walletClose').onclick=()=>close(true)
+  const [prev,next]=box.querySelectorAll('footer button')
   prev.onclick=()=>{page--;void loadHistory(true)}
   next.onclick=()=>{page++;void loadHistory(true)}
-  modal.onclose=()=>{
-   if(panel===modal){panel=null;history=null;stamp++}
-   modal.remove()
-  }
-  for(const type of ['click','pointerdown','pointerup','wheel','keydown'])modal.addEventListener(type,e=>e.stopPropagation())
-  document.body.append(modal);page=0;modal.showModal();void loadHistory(true);void refresh()
+  return box
  }
+ function outside(e){
+  if(!expanded()||output.contains(e.target)||panel.contains(e.target))return
+  close()
+  // Consume a map press used for dismissal before it starts a tap, pan or move.
+  if(e.target.id==='view'){e.preventDefault();e.stopImmediatePropagation()}
+ }
+ addEventListener('pointerdown',outside,true)
+ addEventListener('click',outside,true)
+ addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.isComposing&&expanded()){
+   e.preventDefault();e.stopImmediatePropagation();close(true)
+  }
+ },true)
  const t=(vi,en)=>islandLocale.lang==='en'?en:vi
  let member,balance=null,enabled=false,chat=false,output,version=0,reading=0,refreshTimer,lockedUntil=0
  let pending=null,settling=false,unavailable=false
@@ -96,20 +128,40 @@ globalThis.islandWallet=(()=>{
  }
  function paint(){
   if(output){
+   output.parentElement.hidden=!member
    output.hidden=!member
    output.textContent=member?money(balance):''
-   output.title=t('Số dư ví','Wallet balance')
+   output.title=t('Ví của tôi','My wallet')
+   output.setAttribute('aria-label',output.title+' · '+output.textContent)
   }
   details()
   for(const b of document.querySelectorAll('button.wallGift'))b.disabled=!wall||!canSend()||balance<cent
   dispatchEvent(new Event('walletchange'))
  }
+ function nameplate(){
+  if(!residentName)return
+  const record=identity.current().record
+  const name=member&&record?.membership_id===member?record.display_name||'':''
+  residentName.textContent=residentName.title=name
+  residentName.hidden=!name
+ }
  function mount(group){
+  close()
+  const cluster=document.createElement('div')
+  cluster.id='walletCluster';cluster.translate=false
+  residentName=document.createElement('span')
+  residentName.id='walletName';residentName.dir='auto'
   output=document.createElement('button')
-  output.type='button';output.onclick=open
+  output.type='button';output.onclick=toggle
   output.id='walletBalance'
-  output.setAttribute('translate','no')
-  group.prepend(output)
+  output.setAttribute('aria-expanded','false')
+  output.setAttribute('aria-controls','walletInfo')
+  panel=dropdown()
+  cluster.append(residentName,output,panel)
+  // Portrait already isolates pointer events. Keep keyboard actions in the wallet.
+  cluster.addEventListener('keydown',e=>e.stopPropagation())
+  group.prepend(cluster)
+  nameplate()
   paint()
  }
  // Local storage holds only an opaque ID and its deadline. Other tabs read
@@ -123,13 +175,14 @@ globalThis.islandWallet=(()=>{
   }catch{unavailable=true}
  }
  function sync(id){
-  if(id===member)return
-  version++;reading++;stamp++;latest=undefined
-  history=null;clearPrivate()
-  if(panel){panel.close();panel.querySelector('ol').replaceChildren();panel.querySelector('dl').replaceChildren()}
+  if(id===member)return nameplate()
+  version++;reading++;latest=undefined
+  page=0;clearPrivate()
+  close()
+  if(panel)for(const node of panel.querySelectorAll('ol,dl,.walletState,footer span'))node.replaceChildren()
   clearTimeout(refreshTimer)
   member=id;pending=null;balance=null;chat=enabled=settling=false
-  restore();paint()
+  restore();nameplate();paint()
   if(member)schedule(0)
  }
  function schedule(ms){

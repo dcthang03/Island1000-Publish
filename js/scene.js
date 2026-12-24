@@ -4,6 +4,13 @@ let npcSystem=null
 const guide=$('#guide'),g=guide.getContext('2d')
 const desktopHUD=page==='index'&&matchMedia('(any-pointer: fine)').matches
 const maxCameraZoom=44
+// The existing overview is 100%. Keep equal thirds at full precision.
+const zoomLevels=[4,25/3,38/3,17]
+const zoomDuration=450
+function cameraLimit(){
+ // 4K needs more than 44 pixels per projected unit for 1700%. Pan still uses the terrain bounds.
+ return desktopHUD?Math.max(maxCameraZoom,cameraZoom.overview()*zoomLevels.at(-1)):maxCameraZoom
+}
 function gameCursor(kind='default'){
  if(!desktopHUD){
   // Trang đảo mẫu không nạp CSS dành cho HUD máy tính.
@@ -148,7 +155,7 @@ function minZoom(){
  return Math.max((w+2)/terrainRect.w,(h+2)/terrainRect.h)
 }
 function boundedCamera(pos,zoom){
- const scale=clamp(zoom,minZoom(),maxCameraZoom)
+ const scale=clamp(zoom,minZoom(),cameraLimit())
  const {x,y,w,h}=terrainRect
  const dx=Math.max(0,(w-(mapViewport.w+2)/scale)/2)
  const dy=Math.max(0,(h-(mapViewport.h+2)/scale)/2)
@@ -161,29 +168,44 @@ function setCamera(pos,scale=camera.scale){
  Object.assign(camera,boundedCamera(pos,scale))
  invalidate()
 }
-function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt,duration=0){
+function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt){
  const scale=clamp(camera.scale*f,minZoom(),maxCameraZoom)
- if(duration){
-  // Giữ tâm nhìn. Khi bấm liên tiếp, tính nấc kế từ đích đang chạy.
-  const pos=camera.pos.slice()
-  slideCamera(()=>({pos,scale}),null,duration)
-  cameraSlide.manualZoom=true
-  return
- }
  // Keep the projected point under the moving midpoint of a pinch.
  const anchor=project(worldAt(previousPt))
  setCamera(plus(anchor,[mapViewport.w/2-pt[0],mapViewport.h/2-pt[1]],1/scale),scale)
 }
+function zoomLevelAt(scale){
+ const ratio=scale/cameraZoom.overview()
+ return zoomLevels.findIndex(value=>Math.abs(value-ratio)<1e-8)+1
+}
+function nextZoomLevel(direction){
+ if(cameraSlide?.level)return cameraSlide.level+direction
+ // Find, overview and other camera presets may land between or outside the stops.
+ const ratio=camera.scale/cameraZoom.overview()
+ return direction>0?zoomLevels.filter(value=>value<=ratio+1e-8).length+1
+  :zoomLevels.filter(value=>value<ratio-1e-8).length
+}
+function zoomToLevel(level){
+ if(!zoomLevels[level-1]||cameraSlide?.level===level||!cameraSlide&&zoomLevelAt(camera.scale)===level)return
+ const pos=camera.pos.slice()
+ slideCamera(()=>({pos,scale:zoomLevels[level-1]*cameraZoom.overview()}),null,zoomDuration)
+ cameraSlide.level=level
+ syncCameraHUD()
+}
+let shownZoom
 function syncCameraHUD(){
  if(!desktopHUD)return
- const percent=Math.round(camera.scale/cameraZoom.overview()*100)+'%'
- const level=$('#zoomLevel')
- if(level.textContent!==percent)level.textContent=percent
- const goal=cameraSlide?.manualZoom?cameraSlide.to.scale:camera.scale
- const out=$('#zoomOut'),inside=$('#zoomIn')
- const low=goal<=minZoom()+1e-8,high=goal>=maxCameraZoom-1e-8
- if(out.disabled!==low)out.disabled=low
- if(inside.disabled!==high)inside.disabled=high
+ const goal=cameraSlide?.level?cameraSlide.to.scale:camera.scale
+ const ratio=goal/cameraZoom.overview()
+ if(ratio===shownZoom)return
+ shownZoom=ratio
+ const level=cameraSlide?.level??zoomLevelAt(goal)
+ for(const stop of $$('#mapZoom [data-zoom-level]')){
+  const active=String(Number(stop.dataset.zoomLevel)===level)
+  if(stop.getAttribute('aria-pressed')!==active)stop.setAttribute('aria-pressed',active)
+ }
+ $('#zoomOut').disabled=ratio<=zoomLevels[0]+1e-8
+ $('#zoomIn').disabled=ratio>=zoomLevels.at(-1)-1e-8
 }
 function slideCamera(destination,done,duration=740){
  const {pos,scale}=destination()
@@ -191,12 +213,20 @@ function slideCamera(destination,done,duration=740){
  invalidate()
 }
 function stepCamera(){
- const {from,to,start,duration,done}=cameraSlide
- const t=reduceMotion.matches?1:clamp((performance.now()-start)/duration)
+ const {from,to,start,duration,done,level}=cameraSlide
+ const t=!level&&reduceMotion.matches?1:clamp((performance.now()-start)/duration)
  if(t===1){
   stopCameraSlide()
   Object.assign(camera,to)
   done?.()
+  return
+ }
+ if(level){
+  const ease=t<.5?4*t*t*t:1-4*(1-t)**3
+  camera.scale=from.scale+(to.scale-from.scale)*ease
+  // Only the per-frame pan clamp may shift the anchor near the terrain edge.
+  camera.pos=from.pos
+  invalidate()
   return
  }
  const ease=t*t*(3-2*t)
@@ -273,11 +303,17 @@ function resizeScene(){
  const w=stage.clientWidth,h=stage.clientHeight
  if(!w||!h||rendered&&w===mapViewport.w&&h===mapViewport.h)return
  const overview=camera.scale===minZoom()
+ const level=desktopHUD&&!cameraSlide&&zoomLevelAt(camera.scale)
  mapViewport={w,h}
- Object.assign(camera,boundedCamera(camera.pos,overview?minZoom():camera.scale))
+ const scale=level?zoomLevels[level-1]*cameraZoom.overview():overview?minZoom():camera.scale
+ Object.assign(camera,boundedCamera(camera.pos,scale))
  if(cameraSlide){
   const {pos,scale}=cameraSlide.destination()
   cameraSlide.to=boundedCamera(pos,scale)
+  if(cameraSlide.level){
+   cameraSlide.from={...camera}
+   cameraSlide.start=performance.now()
+  }
  }
  guide.width=w*pixelScale;guide.height=h*pixelScale
  renderer.resize(w,h)

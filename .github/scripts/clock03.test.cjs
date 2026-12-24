@@ -43,12 +43,12 @@ async function run(){
    assert.equal(await panel.getAttribute('title'),null)
    assert.equal(await panel.getAttribute('data-phase'),phase)
    assert.equal(await page.locator('#time, #gameClock button:visible').count(),0)
-   const dimensions=await bar.evaluate(el=>[el,...el.querySelectorAll('.rulerTrack canvas,.rulerNow,.languagePicker>button')].map(n=>{
+   const dimensions=await bar.evaluate(el=>[el,...el.querySelectorAll('.rulerTrack canvas,.rulerNow'),document.querySelector('#hudIdentity .languagePicker>button')].map(n=>{
     const b=n.getBoundingClientRect();return [b.width,b.height,b.x,b.y].map(Math.round)
    }))
-   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[208,88],[182,23],[3,33],[44,44]])
+   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[208,88],[182,23],[3,33],[54,34]])
    assert.equal(dimensions[0][3],18)
-   assert.equal(dimensions.at(-1)[2]-dimensions[0][2],216)
+   assert.ok(dimensions.at(-1)[2]+54<dimensions[0][2])
    if(process.env.CLOCK_SHOTS){
     const basePath=path.join(process.env.CLOCK_SHOTS,name)
     await page.screenshot({path:basePath+'.png',clip:{x:672,y:0,width:576,height:210}})
@@ -56,8 +56,8 @@ async function run(){
    }
   }
   const language=async key=>{
-   await page.locator('#hudTime .languagePicker>button').click()
-   await page.locator('#hudTime [data-language='+key+']').click()
+   await page.locator('#hudIdentity .languagePicker>button').click()
+   await page.locator('#hudIdentity [data-language='+key+']').click()
   }
   await language('vi')
   await verify('day-vi','2 giờ 45 phút nữa trời tối','DAY')

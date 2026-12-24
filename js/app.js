@@ -63,14 +63,21 @@ if(desktopHUD){
   islandClock.api=mpConfig.api
   void islandClock.request()
  }).catch(()=>{})
- islandLocale.mount($('#hudTime'))
+ const identityBar=document.createElement('div')
+ identityBar.id='hudIdentity'
+ $('#brand').before(identityBar)
+ identityBar.append($('#brand'))
+ islandLocale.mount(identityBar)
  const column=document.createElement('div')
  column.id='hudTop'
  column.append($('#mpBar'))
- icons.magnifier='M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15.2 15.2 21 21'
+ const stops=zoomLevels.map((ratio,index)=>{
+  const label=Math.round(ratio*100)+'%'
+  return '<button type="button" data-zoom-level="'+(index+1)+'" title="'+label+'" aria-label="'+label+'">'+label+'</button>'
+ }).reverse().join('')
  column.insertAdjacentHTML('beforeend','<div id="mapZoom" class="glass" role="group" aria-label="Thu phóng bản đồ">'+
-  button('zoomOut','Thu nhỏ bản đồ','','minus')+'<div class="hudReading">'+icon('magnifier')+
-  '<output id="zoomLevel" aria-label="Tỷ lệ bản đồ"></output></div>'+button('zoomIn','Phóng to bản đồ','','plus')+'</div>')
+  button('zoomIn','Phóng to bản đồ','','plus')+'<div class="zoomStops">'+stops+'</div>'+
+  button('zoomOut','Thu nhỏ bản đồ','','minus')+'</div>')
  document.body.append(column)
  $('#zoom').setAttribute('role','group')
  $('#zoom').setAttribute('aria-label','Âm lượng tổng')

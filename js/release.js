@@ -33,7 +33,7 @@
      visiting||draft||shared&&identity.current().phase==='loading')return
   const {pos,scale}=view
   view=null
-  if(!Array.isArray(pos)||pos.length!==2||!pos.every(Number.isFinite)||!(scale>0&&scale<=44))return
+  if(!Array.isArray(pos)||pos.length!==2||!pos.every(Number.isFinite)||!(scale>0&&scale<=cameraLimit()))return
   setCamera(pos,scale)
  }
 

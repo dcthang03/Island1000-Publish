@@ -10,15 +10,17 @@ function mapControls(){
  $('#fit').onclick=fullView;$('#village').onclick=villageView
  $('#port').onclick=()=>setCamera([-370,55],cameraZoom.publicBuilding())
  // Hai nút âm lượng chỉ do hệ thống âm thanh quản lý.
- const zoomStep=desktopHUD?1.18:1.38
- const stepZoom=factor=>{
+ const stepZoom=direction=>{
   releaseFollow()
-  if(!desktopHUD)return zoomBy(factor)
-  const base=cameraSlide?.manualZoom?cameraSlide.to.scale:camera.scale
-  zoomBy(factor*base/camera.scale,undefined,undefined,185)
+  if(!desktopHUD)return zoomBy(1.38**direction)
+  zoomToLevel(nextZoomLevel(direction))
  }
- $('#zoomIn').onclick=()=>stepZoom(zoomStep)
- $('#zoomOut').onclick=()=>stepZoom(1/zoomStep)
+ $('#zoomIn').onclick=()=>stepZoom(1)
+ $('#zoomOut').onclick=()=>stepZoom(-1)
+ for(const stop of $$('#mapZoom [data-zoom-level]'))stop.onclick=()=>{
+  releaseFollow()
+  zoomToLevel(Number(stop.dataset.zoomLevel))
+ }
  // Limit native gesture suppression to the map. Forms and sheets keep native scrolling.
  for(const type of ['touchmove','gesturestart','gesturechange']){
   view.addEventListener(type,e=>{if(e.cancelable)e.preventDefault()},{passive:false})

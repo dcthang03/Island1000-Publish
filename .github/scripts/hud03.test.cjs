@@ -38,7 +38,7 @@ async function makePage(browser,context){
     }
     return {member,balance:funds,booked:funds,held:'0.00000000',chatMax:'1.23456789',chat:true,enabled:true,status:receipts.get(fields.p_resolve)}
    }
-   identity.current=()=>({phase:'ready',record:{membership_id:'a',user_id:'a'}})
+   identity.current=()=>({phase:'ready',record:{membership_id:'a',user_id:'a',display_name:'Hạ Vy'}})
    const {createPortrait}=await import('./js/characters/owner/portrait.js')
    const portrait=createPortrait(()=>{},null,null,'RES_F001')
    islandWallet.mount(portrait.group)
@@ -155,16 +155,22 @@ async function run(){
   const {page,errors}=await makePage(browser)
   for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
    await page.setViewportSize({width,height})
-   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#gameClock','.languagePicker','#walletBalance','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
+   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#gameClock','.languagePicker','#walletBalance','#walletCluster','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
    console.log(width,Object.values(rect).map(r=>[r.x,r.y,r.width,r.height].map(Math.round).join(',')).join(' '))
    const mid=r=>r.top+r.height/2
    assert.equal(rect['#brand'].left,rect['#mpBar'].left)
    assert.ok(rect['#mpBar'].top>rect['#brand'].bottom)
    assert.equal(rect['#gameClock'].left+rect['#gameClock'].width/2,width/2)
-   assert.equal(rect['.languagePicker'].left-rect['#gameClock'].right,8)
+   assert.equal(rect['.languagePicker'].left-rect['#brand'].right,8)
+   assert.equal(mid(rect['.languagePicker']),mid(rect['#brand']))
+   assert.equal(rect['#mapZoom'].left,24)
+   assert.equal(mid(rect['#mapZoom']),height/2)
+   assert.equal(width-rect['#captainControl'].right,24)
+   assert.equal(rect['#captainControl'].top,24)
+   assert.equal(await page.locator('#walletName').textContent(),'Hạ Vy')
    assert.equal(rect['#gameClock'].width,208)
    assert.equal(await page.locator('#time').count(),0)
-   assert.equal(mid(rect['#walletBalance']),mid(rect['#captainControl']))
+   assert.equal(mid(rect['#walletCluster']),mid(rect['#captainControl']))
    assert.ok(rect['#walletBalance'].right<rect['#captainControl'].left)
    assert.ok(rect['#captainControl'].bottom<rect['#mapZoom'].top)
   }
@@ -172,8 +178,10 @@ async function run(){
   await click('#walletBalance')
   assert.match(await page.locator('.walletInfo').innerText(),/không thể rút/)
   assert.match(await page.locator('.walletInfo li').innerText(),/Thu \$0.01/)
-  await click('.walletInfo .languagePicker>button')
+  await click('#hudIdentity .languagePicker>button')
+  assert.equal(await page.locator('#walletBalance').getAttribute('aria-expanded'),'false')
   await click('[data-language=en]')
+  await click('#walletBalance')
   assert.match(await page.locator('.walletInfo').innerText(),/My wallet/)
   assert.match(await page.locator('.walletInfo li').innerText(),/In \$0.01/)
   await page.evaluate(()=>islandLocale.select('vi'))
