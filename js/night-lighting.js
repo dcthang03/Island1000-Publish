@@ -36,6 +36,7 @@ const nightLighting=(()=>{
  function paint(ctx,ms){
   if(!shared||document.hidden)return
   void sync(ms)
+  if(typeof lightSources!=='undefined')void lightSources.sync(ms)
   const actor=npcSystem?.control?.player,p=actor?.renderPosition||actor?.position
   // Do not black out guests, interiors or build/placement previews.
   if(!Array.isArray(p)||p.length<2||!p.slice(0,2).every(Number.isFinite)||visiting||draft){
@@ -51,6 +52,7 @@ const nightLighting=(()=>{
   softness+=(config.softness-softness)*blend
   brightness+=(config.brightness-brightness)*blend
   if(amount<.001)return
+  if(typeof lightSources!=='undefined'&&lightSources.paint(ctx,ms,amount,{pos:p,radius,softness,brightness},strength))return
   const [x,y]=screen(p),scale=camera.scale
   // Projection [x-y,(x+y)*.53] maps a ground-space circle into an ellipse.
   const rx=Math.max(1,Math.SQRT2*radius*scale),ry=rx*.53
@@ -66,3 +68,4 @@ const nightLighting=(()=>{
  }
  return {paint,valid,stops}
 })()
+
