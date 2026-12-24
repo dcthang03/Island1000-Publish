@@ -251,6 +251,7 @@ class Payment{
    n<w.cent?t('Tối thiểu $0.01.','Minimum $0.01.'):
    balance==null?t('Chưa tải được số dư.','Balance unavailable.'):
    n>balance?t('Số dư không đủ.','Insufficient balance.'):
+   w.chatMax!=null&&n>w.chatMax?t('Vượt hạn mức.','Transfer limit exceeded.'):
    !w.chat&&!this.request?t('Chưa thể giao dịch.','Payments unavailable.'):''
   this.funds.textContent=t('Số dư khả dụng','Available balance')+'  '+w.money(balance)
   this.label.textContent=t('Số tiền gửi','Amount')
@@ -271,7 +272,7 @@ class Payment{
    this.request=request
    this.render()
    this.chat.owner.link.send('payment',{meeting:this.f.meeting,request,amount})
-  },()=>this.box&&this.field===field&&field.isConnected&&w.parse(field.value)===n&&this.valid()&&w.chat)
+  },()=>this.box&&this.field===field&&field.isConnected&&w.parse(field.value)===n&&this.valid()&&w.chat&&(w.chatMax==null||n<=w.chatMax))
  }
  dismiss(){
   if(!this.box)return

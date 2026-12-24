@@ -4,10 +4,8 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
 const root=path.resolve(__dirname,'../..')
-async function run(){
- const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
- try{
-  const page=await browser.newPage({viewport:{width:1920,height:1080},serviceWorkers:'block'})
+async function makePage(browser,context){
+  const page=context?await context.newPage():await browser.newPage({viewport:{width:1920,height:1080},serviceWorkers:'block'})
   const errors=[]
   page.setDefaultTimeout(4500)
   page.on('pageerror',e=>{console.error(e.message,e.stack?.split('\n')[1]);errors.push(e.message)})
@@ -30,13 +28,14 @@ async function run(){
    globalThis.funds='1.23456789'
    globalThis.receipts=new Map()
    islandData.wallet=async(name,member,fields={})=>{
+    if(name==='wallet_history')return {member,items:[{time:'2026-12-24T00:00Z',kind:'wall',amount:'0.01000000',incoming:true,status:'posted'}]}
     if(name==='wallet_send'){
      sent.push(fields)
      receipts.set(fields.p_request,'sent')
      funds=islandWallet.decimal(islandWallet.parse(funds)-islandWallet.parse(fields.p_amount))
      throw Error('lost response')
     }
-    return {member,balance:funds,chat:true,enabled:true,status:receipts.get(fields.p_resolve)}
+    return {member,balance:funds,booked:funds,held:'0.00000000',chatMax:'1.23456789',chat:true,enabled:true,status:receipts.get(fields.p_resolve)}
    }
    identity.current=()=>({phase:'ready',record:{membership_id:'a',user_id:'a'}})
    const {createPortrait}=await import('./js/characters/owner/portrait.js')
@@ -62,6 +61,97 @@ async function run(){
     target:'b',ticket:'123',name:'Hủy',model:'RES_M001',side:'sender'})
   })
   await page.waitForFunction(()=>document.querySelector('#walletBalance')?.textContent==='$1.23456789')
+  return {page,errors}
+}
+async function verifyPeers(browser){
+  const [a,b]=await Promise.all([makePage(browser),makePage(browser)])
+  await a.page.evaluate(()=>openChat())
+  await b.page.evaluate(async()=>{
+    islandLocale.select('en')
+    islandWallet.sync('b')
+    identity.current=()=>({phase:'ready',record:{membership_id:'b',user_id:'b'}})
+    const v=testView
+    v.player=v.actor=v.roster.get('b')
+    v.actor.height=1.75; v.actor.visualScale=1
+    v.encounters.contacts=new Map([['a',{ticket:'321',state:'chat'}]])
+    v.encounters.receive({seat:'seat',event:'meeting',meeting:'m',phase:'chat',target:'a',ticket:'321',name:'A',model:'RES_F001',side:'receiver'})
+    await islandWallet.refresh()
+  })
+  const transfer=async(from,to,amount,expectedDebit,expectedCredit)=>{
+   const p=from.page
+   const funds=page=>page.locator('#walletBalance').innerText()
+   console.log(await p.locator('.sendMoney').innerText(),amount)
+   await p.locator('.sendMoney').click()
+   const amountBox=p.locator('.moneyPanel input')
+   await amountBox.fill(amount)
+   await amountBox.press('Enter')
+   assert.equal(await p.evaluate(()=>sent.length),0)
+   await p.locator('.moneyPanel .ghPrimary').dblclick()
+   await p.waitForFunction(()=>sent.length===1)
+   const packet=await p.evaluate(()=>sent[0])
+   assert.equal(packet.op,'payment')
+   assert.equal(packet.amount,'0.25000000')
+   assert.ok(!('target' in packet))
+   await p.evaluate(f=>{
+    receipts.set(f.request,'sent')
+    funds=islandWallet.decimal(islandWallet.parse(funds)-islandWallet.parse(f.amount))
+    testView.encounters.receive({...f,seat:'seat',event:'payment',status:'sent'})
+   },packet)
+   await to.page.evaluate(f=>{
+    funds=islandWallet.decimal(islandWallet.parse(funds)+islandWallet.parse(f.amount))
+    testView.encounters.receive({seat:'seat',event:'credit',meeting:f.meeting,amount:f.amount})
+   },packet)
+   await p.waitForFunction(()=>!islandWallet.pending)
+   assert.equal(await funds(p),expectedDebit)
+   assert.equal(await funds(to.page),expectedCredit)
+   assert.equal(await p.locator('.ghLine').count(),0)
+   assert.equal(await to.page.locator('.ghLine').count(),0)
+  }
+  await transfer(a,b,'0,25','$0.98456789','$1.48456789')
+  await transfer(b,a,'0.25','$1.23456789','$1.23456789')
+  await a.page.locator('.sendMoney').click()
+  await a.page.locator('.moneyPanel input').fill('0.01')
+  await a.page.evaluate(()=>testView.encounters.reset())
+  assert.equal(await a.page.locator('.moneyPanel').count(),0)
+  assert.equal(await a.page.evaluate(()=>sent.length),1)
+  assert.deepEqual([...a.errors,...b.errors],[])
+  console.log('PASS two isolated Chrome sessions, VI/EN, both directions, no public messages, no duplicate, draft discarded on exit')
+}
+async function verifyTabs(browser){
+  const context=await browser.newContext({viewport:{width:1920,height:1080},serviceWorkers:'block'})
+  const [a,b]=await Promise.all([makePage(browser,context),makePage(browser,context)])
+  const both=fn=>Promise.all([a.page,b.page].map(page=>page.evaluate(fn)))
+  await both(async()=>{
+   funds='0.01000000'
+   await islandWallet.refresh()
+   openChat()
+   document.querySelector('.sendMoney').click()
+   const field=document.querySelector('.moneyPanel input')
+   field.value='0.01'
+   field.dispatchEvent(new Event('input'))
+  })
+  await both(()=>document.querySelector('.moneyPanel .ghPrimary').click())
+  await both(async()=>{await navigator.locks.request('diary.wallet.v1.a',()=>true)})
+  const events=await both(()=>sent)
+  const sent=events.flat()
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].amount,'0.01000000')
+  const tab=events[0].length?b.page:a.page,request=sent[0].request
+  await Promise.all([a.page,b.page].map(page=>page.evaluate(request=>{
+   funds='0.00000000'
+   receipts.set(request,'sent')
+  },request)))
+  await tab.waitForFunction(()=>islandWallet.pending)
+  await tab.evaluate(request=>islandWallet.receive({event:'payment',request,status:'sent'}),request)
+  await Promise.all([a.page,b.page].map(page=>page.waitForFunction(()=>!islandWallet.pending&&islandWallet.balance===0n)))
+  assert.equal(await (events[0].length?a.page:b.page).locator('.moneyPanel').count(),0)
+  assert.deepEqual([...a.errors,...b.errors],[])
+  console.log('PASS two tabs, one cent, one send, other tab resolves first and both synchronize')
+}
+async function run(){
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+ try{
+  const {page,errors}=await makePage(browser)
   for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
    await page.setViewportSize({width,height})
    const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#time','#gameClock','.languagePicker','#walletBalance','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
@@ -76,6 +166,15 @@ async function run(){
    assert.ok(rect['#captainControl'].bottom<rect['#mapZoom'].top)
   }
   const click=q=>page.locator(q).click()
+  await click('#walletBalance')
+  assert.match(await page.locator('.walletInfo').innerText(),/không thể rút/)
+  assert.match(await page.locator('.walletInfo li').innerText(),/Thu \$0.01/)
+  await click('.walletInfo .languagePicker>button')
+  await click('[data-language=en]')
+  assert.match(await page.locator('.walletInfo').innerText(),/My wallet/)
+  assert.match(await page.locator('.walletInfo li').innerText(),/In \$0.01/)
+  await page.evaluate(()=>islandLocale.select('vi'))
+  await click('.walletClose')
   const at=await page.evaluate(()=>{mapMenu.open([680,520],{kind:'ground'});return worldAt([680,520])})
   for(const n of [1,2]){
    assert.equal(await page.locator('[data-slot]').count(),8)
@@ -153,7 +252,19 @@ async function run(){
   assert.equal(await page.evaluate(()=>sent.filter(x=>x.p_channel==='wall').length),1)
   assert.equal(await page.evaluate(()=>time),'sun')
   assert.equal(await page.locator('#time button:enabled').count(),0)
-  await page.evaluate(()=>islandWallet.sync(null))
+  await page.evaluate(async()=>{
+   const original=islandData.wallet
+   let finish
+   islandData.wallet=()=>new Promise(resolve=>{finish=resolve})
+   const reading=islandWallet.refresh()
+   islandWallet.sync('other')
+   finish({member:'a',balance:'9999999999999999.99999999',enabled:true})
+   await reading
+   islandData.wallet=original
+   globalThis.staleBalance=islandWallet.balance
+   islandWallet.sync(null)
+  })
+  assert.equal(await page.evaluate(()=>staleBalance),null)
   assert.equal(await page.locator('#walletBalance').textContent(),'')
   await page.evaluate(async()=>{
    residentPanel.close(true)
@@ -180,10 +291,38 @@ async function run(){
   })
   assert.equal(await page.locator('.npc-dialog .nt-memory,.npc-dialog .sendMoney').count(),0)
   assert.equal(await page.locator('.npc-dialog textarea').getAttribute('placeholder'),'Write a message…')
+  // Use the actual NPC composer. Quote and socket are both fakes.
+  await page.evaluate(async()=>{
+   const {NpcDialog}=await import('./js/characters/crowd/npc-dialog.js')
+   const dialog=new NpcDialog(testView)
+   identity.current=()=>({phase:'ready',record:{membership_id:'a'}})
+   dialog.show(testView.roster.get('b'))
+   dialog.session='mock-session'
+   dialog.input.disabled=false
+   dialog.input.value='Test message'
+   globalThis.actions=[]
+   islandData.wallet=async(name,member,params)=>{
+    actions.push(params.p_accept?'accept':'quote')
+    return {mode:'charge',maximum:'0.01000000',total:'0.02000000',pct:50,session:params.p_session,request:params.p_request,fund:'government'}
+   }
+   dialog.post=()=>{actions.push('send');return true}
+   window.confirm=description=>{actions.push(description);return false}
+   await dialog.submit()
+   globalThis.aiDraft=dialog.input.value
+   window.confirm=()=>true
+   await dialog.submit()
+   dialog.reset()
+  })
+  const actions=await page.evaluate(()=>actions)
+  assert.deepEqual(await page.evaluate(()=>aiDraft),'Test message')
+  assert.match(actions[1],/You pay up to \$0.01000000/)
+  assert.deepEqual(actions.slice(2),['quote','accept','send'])
   await page.reload()
   assert.equal(await page.locator('html').getAttribute('lang'),'en')
   assert.deepEqual(errors,[])
   console.log('OK PC, clock, CAR slots, draft, Esc, Cancel, Enter, confirmation, double-click, lost response, language, logout')
+  await verifyPeers(browser)
+  await verifyTabs(browser)
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

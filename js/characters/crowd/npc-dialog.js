@@ -2,6 +2,7 @@
 export class NpcDialog{
  constructor(view){this.view=view}
  reset(){
+  this.quoting=false
   clearTimeout(this.timer)
   this.box?.remove()
   this.dots=null
@@ -84,11 +85,40 @@ export class NpcDialog{
   return row
  }
  scroll(){this.transcript.scrollTop=this.transcript.scrollHeight}
- submit(retry){
-  if(this.turn||this.input.disabled)return
+ async submit(retry){
+  if(this.turn||this.input.disabled||this.quoting)return
   const text=retry?.text??this.input.value.trim()
   if(!text)return
-  const request=retry?.request??crypto.randomUUID()
+  const request=retry?.request??crypto.randomUUID(),session=this.session
+  const member=identity.current().record?.membership_id,input=this.input
+  const valid=()=>member&&session===this.session&&input===this.input&&this.box?.isConnected&&
+   member===identity.current().record?.membership_id&&!input.disabled&&(!!retry||input.value.trim()===text)
+  if(!valid())return
+  this.quoting=true
+  const fields={p_session:session,p_request:request}
+  const en=islandLocale.lang==='en'
+  try{
+   const quote=await islandData.wallet('finance_quote',member,fields).catch(e=>{
+    // A HUD-03-only database has no billing path. The meter enforces consent independently.
+    if(e?.code==='PGRST202')return {mode:'observe'}
+    throw e
+   })
+   if(!valid())return
+   if(quote?.mode==='charge'){
+    const {units,balance}=islandMoney,max=units(quote.maximum),total=units(quote.total)
+    if(total==null||max==null||total<max||quote.request!==request||quote.session!==session)throw Error('quote')
+    const fund=quote.fund==='government'?(en?'Government':'Chính quyền'):(en?'Treasury':'Kho bạc')
+    const description=(en?'Maximum cost for this reply':'Mức tối đa cho lượt trả lời này')+' · '+balance(total)+'\n'+
+     (en?'You pay up to ':'Bạn trả tối đa ')+balance(max)+' · '+fund+' '+(100-quote.pct)+'%\n'+
+     (en?'Continue? Cancel to keep your draft.':'Tiếp tục? Chọn Hủy để giữ bản nháp.')
+    if(!confirm(description)||!valid())return
+    await islandData.wallet('finance_quote',member,{...fields,p_accept:quote})
+   }else if(quote?.mode!=='observe')throw Error('quote')
+  }catch{
+   if(valid())notice(en?'Service price unavailable. Your message was not sent.':'Chưa kiểm tra được giá dịch vụ. Tin nhắn chưa gửi.')
+   return
+  }finally{if(input===this.input)this.quoting=false}
+  if(!valid())return
   if(!this.post('say',{text,request,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
   if(!retry){this.add(text,'me');this.input.value=''}
   this.retry=null

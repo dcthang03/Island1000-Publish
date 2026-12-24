@@ -173,7 +173,7 @@ const community=(()=>{
    gift.dataset.recipient=row.display_name
    gift.title='Tặng $0.01 cho '+row.display_name
    gift.setAttribute('aria-label',gift.title)
-   gift.disabled=!islandWallet.canSend()||islandWallet.balance<islandWallet.cent
+   gift.disabled=!islandWallet.wall||!islandWallet.canSend()||islandWallet.balance<islandWallet.cent
   }
   const reply=reaction('comment','Bình luận',row.comments,()=>{
    thread.hidden=!thread.hidden;reply.setAttribute('aria-expanded',String(!thread.hidden))

@@ -188,3 +188,20 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  .hudPC #walletBalance{width:14ch;padding:9px;font-size:13px}
  .hudPC #captainControl{width:65px;height:65px}
 }
+
+.hudPC #walletBalance{cursor:pointer;min-height:0;height:auto;min-width:17ch;width:auto;max-width:29ch}
+.walletInfo{width:min(540px,94vw);max-height:84vh;padding:24px;color:var(--hud-ink,#224c49);border-radius:24px;border:1px solid #fff9;overflow:auto;font-variant-numeric:tabular-nums}
+.walletInfo::backdrop{background:#12292555;backdrop-filter:blur(3px)}
+.walletInfo>header,.walletInfo footer,.walletInfo li{position:static;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:auto;width:auto}
+.walletInfo h2,.walletInfo h3,.walletInfo p{margin:0}
+.walletInfo h2{font-size:22px}.walletInfo h3{font-size:16px;margin-top:22px}
+.walletInfo dl{display:grid;grid-template-columns:auto 1fr;gap:9px;padding:15px;background:#ffffff8a;border-radius:16px}
+.walletInfo dd{text-align:right;overflow-wrap:anywhere;font-weight:650}
+.walletInfo dd:last-child,.walletInfo .in{color:#12634f}
+.walletInfo p,.walletInfo small{display:block;font-size:13px;line-height:1.45;opacity:.82}
+.walletInfo .walletState{color:#8a4433}
+.walletInfo ol{padding:0;list-style:none;max-height:36vh;overflow:auto}
+.walletInfo li{border-bottom:1px solid #416b612a;padding:12px 0}
+.walletInfo b{overflow-wrap:anywhere;text-align:right}
+.walletInfo footer button,.walletInfo .walletClose{padding:8px 14px;border-radius:14px;background:#ffffffa6;border:1px solid #59706c40}
+.walletInfo .walletClose{font-size:22px}.walletInfo button:disabled{opacity:.46}
