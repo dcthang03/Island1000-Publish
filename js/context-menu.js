@@ -170,6 +170,8 @@ const mapMenu=(()=>{
    if(bubble.dataset.state!==state||bubble.getAttribute('aria-label')!==text){
     bubble.dataset.state=state
     bubble.disabled=state!=='available'
+    if(target?.npcId&&state==='disabled'&&!described)tip.textContent=text
+    else if(!described)tip.textContent=''
     bubble.setAttribute('aria-label',text)
     if(described===bubble)describe(bubble)
    }

@@ -1,3 +1,7 @@
+## ICC-NPC-05 · 24/12/2026
+
+Talk theo quyền từng NPC. Hiển thị giá bán, xác nhận lượt trả phí, chi phí phiên và số dư khả dụng riêng. PAID bị chặn khi thiếu FIN-01. Giữ quyền mặc định OWNER_ONLY.
+
 # Nhật ký thay đổi
 
 ## ICC-NPC-03 · Chính sách ghi nhớ của chủ đảo · 24/12/2026

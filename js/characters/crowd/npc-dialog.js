@@ -1,4 +1,14 @@
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
+export function servicePrice(price,en){
+ const {balance,units}=islandMoney
+ const cash=x=>balance(units(x))
+ if(price?.method==='FIXED_REQUEST_PRICE')return cash(price.fixed)+(en?' per reply':' mỗi lượt trả lời')
+ if(price?.method==='CUSTOM_TOKEN_PRICE'){
+  const r=price.rates
+  return (en?'Per million tokens · input, output, cache read, cache write':'Mỗi triệu token · vào, ra, đọc cache, ghi cache')+'\n'+[r.input,r.output,r.cached,r.write30].map(cash).join(' · ')
+ }
+ return en?'Metered by actual usage':'Tính theo lượng sử dụng thực tế'
+}
 export class NpcDialog{
  constructor(view){this.view=view}
  reset(){
@@ -11,6 +21,8 @@ export class NpcDialog{
  }
  availability(a){
   const v=this.view
+  const offer=v.npcOffers?.[a.npcId]
+  if(v.npcOffers&&!offer?.allowed)return ['disabled',offer?.error==='paid_off'?'Dịch vụ trả phí chưa khả dụng':offer?.error==='sponsor'?'Chưa có hạn mức tài trợ':'Dịch vụ hội thoại chưa khả dụng cho bạn']
   if(!v.talkAllowed||!v.player||!v.link.online||!v.link.outdoors)return ['disabled','Chưa có quyền trò chuyện với NPC']
   if(!a.npcId||v.roster.get(a.id)!==a)return ['disabled','NPC không khả dụng']
   if(this.target===a.id&&this.session&&this.box&&this.phase==='CONVERSATION_ACTIVE')return ['available','Nói chuyện']
@@ -27,10 +39,28 @@ export class NpcDialog{
    if(this.box.classList.contains('compact'))this.box.querySelector('button').click()
    this.input.focus({preventScroll:true});return
   }
+  const offer=v.npcOffers?.[a.npcId],en=islandLocale.lang==='en'
+  if(offer?.billing==='PAID'){
+   const {balance,units}=islandMoney
+   if(!units(offer.available))return notice(en?'Insufficient balance.':'Số dư khả dụng không đủ.')
+   const description=[a.displayName,servicePrice(offer.price,en),
+    (en?'Maximum per reply · ':'Tối đa mỗi lượt trả lời · ')+balance(units(offer.maximum)),
+    (en?'Available · ':'Khả dụng · ')+balance(units(offer.available)),
+    en?'No charge for the greeting. Confirm each paid reply separately. Start?':'Mở đầu miễn phí. Bạn sẽ xác nhận trước từng lượt trả phí. Bắt đầu?'].join('\n')
+   if(!confirm(description)||v.npcOffers?.[a.npcId]!==offer||this.availability(a)[0]!=='available')return
+  }
   v.link.intent.clear()
   v.camera.releaseFollow()
   const pin=v.link.hud===2?{targetInstance:a.instanceId,targetVersion:a.npcVersion}:{}
-  if(v.link.send('npcTalk',{task:'start',target:a.id,language:islandLocale.lang,...pin}))this.starting=a.id
+  if(v.link.send('npcTalk',{task:'start',target:a.id,language:islandLocale.lang,...pin,offer:offer?.price?.version}))this.starting=a.id
+ }
+ billing(){
+  if(!this.box)return
+  const actor=this.view.roster.get(this.target),offer=this.view.npcOffers?.[actor?.npcId]
+  const label=this.box.querySelector('.nt-head small')
+  if(offer?.billing!=='PAID'){label.textContent=actor?.occupation||'';return}
+  const en=islandLocale.lang==='en',{balance,units}=islandMoney
+  label.textContent=(en?'Session ':'Phiên ')+balance(units(offer.paid))+(en?' · Available ':' · Khả dụng ')+balance(units(offer.available))
  }
  post(task,extra={}){
   return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})
@@ -65,6 +95,7 @@ export class NpcDialog{
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
    box.addEventListener(event,e=>e.stopPropagation())
   document.body.append(box)
+  this.billing()
   this.typing()
   this.send.disabled=this.input.disabled=true
  }
@@ -98,9 +129,11 @@ export class NpcDialog{
   const fields={p_session:session,p_request:request}
   const en=islandLocale.lang==='en'
   try{
-   const quote=await islandData.wallet('finance_quote',member,fields).catch(e=>{
+   const npc=this.view.roster.get(this.target)?.npcId,offer=this.view.npcOffers?.[npc]
+   if(this.view.npcOffers&&!offer?.allowed)throw Error('access')
+   const quote=offer&&offer.billing!=='PAID'?{mode:'observe'}:await islandData.wallet('finance_quote',member,fields).catch(e=>{
     // A HUD-03-only database has no billing path. The meter enforces consent independently.
-    if(e?.code==='PGRST202')return {mode:'observe'}
+    if(!offer&&e?.code==='PGRST202')return {mode:'observe'}
     throw e
    })
    if(!valid())return
@@ -108,11 +141,12 @@ export class NpcDialog{
     const {units,balance}=islandMoney,max=units(quote.maximum),total=units(quote.total)
     if(total==null||max==null||total<max||quote.request!==request||quote.session!==session)throw Error('quote')
     const fund=quote.fund==='government'?(en?'Government':'Chính quyền'):(en?'Treasury':'Kho bạc')
-    const description=(en?'Maximum cost for this reply':'Mức tối đa cho lượt trả lời này')+' · '+balance(total)+'\n'+
+    const description=quote.price?servicePrice(quote.price,en)+'\n'+(en?'You pay up to ':'Bạn trả tối đa ')+balance(max)+'\n'+(en?'Send this message?':'Gửi tin nhắn này?'):(en?'Maximum cost for this reply':'Mức tối đa cho lượt trả lời này')+' · '+balance(total)+'\n'+
      (en?'You pay up to ':'Bạn trả tối đa ')+balance(max)+' · '+fund+' '+(100-quote.pct)+'%\n'+
      (en?'Continue? Cancel to keep your draft.':'Tiếp tục? Chọn Hủy để giữ bản nháp.')
     if(!confirm(description)||!valid())return
-    await islandData.wallet('finance_quote',member,{...fields,p_accept:quote})
+    const accepted=await islandData.wallet('finance_quote',member,{...fields,p_accept:quote})
+    if(accepted.mode!=='charge'||accepted.request!==request)throw Error('consent')
    }else if(quote?.mode!=='observe')throw Error('quote')
   }catch{
    if(valid())notice(en?'Service price unavailable. Your message was not sent.':'Chưa kiểm tra được giá dịch vụ. Tin nhắn chưa gửi.')
@@ -179,7 +213,10 @@ export class NpcDialog{
    }
    this.turn.bubble.append(document.createTextNode(f.delta));this.scroll()
   }
-  if(f.event==='done')this.finish()
+  if(f.event==='done'){
+   this.finish()
+   if(this.view.npcOffers?.[this.view.roster.get(this.target)?.npcId]?.billing==='PAID')void globalThis.islandWallet?.refresh()
+  }
   if(f.event==='failure')this.finish(f.message,f.retryable)
  }
 }

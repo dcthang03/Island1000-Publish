@@ -1,0 +1,27 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import '../js/money.js'
+import {NpcDialog,servicePrice} from '../js/characters/crowd/npc-dialog.js'
+test('05 · Talk visibility, busy, private balances and consent before paid start',()=>{
+ const sent=[],npc={id:'Arthur',npcId:'n',talkReady:true}
+ const view={talkAllowed:true,player:{},encounters:{},npcOffers:{},roster:new Map([[npc.id,npc]]),
+  link:{intent:{clear(){}},online:true,outdoors:true,send:(_,x)=>sent.push(x)},camera:{releaseFollow(){}}}
+ const ui=new NpcDialog(view)
+ assert.equal(ui.availability(npc)[0],'disabled')
+ view.npcOffers.n={allowed:true,billing:'SPONSORED'}
+ assert.equal(ui.availability(npc)[0],'available')
+ npc.talkBusy=true
+ assert.equal(ui.availability(npc)[0],'busy')
+ npc.talkBusy=false
+ globalThis.islandLocale={lang:'vi'}
+ const price={method:'FIXED_REQUEST_PRICE',version:17,fixed:'0.00000005'}
+ view.npcOffers.n={allowed:true,billing:'PAID',price,available:'0.01000000',maximum:'0.00500000'}
+ globalThis.confirm=text=>{assert.match(text,/\$0\.00000005/);return false}
+ ui.start(npc)
+ assert.equal(sent.length,0)
+ globalThis.confirm=()=>true
+ ui.start(npc)
+ assert.equal(sent[0].offer,17)
+ assert.equal(sent[0].available,undefined)
+ assert.doesNotMatch(servicePrice({method:'METERED',markup:'150'},true),/150/)
+})

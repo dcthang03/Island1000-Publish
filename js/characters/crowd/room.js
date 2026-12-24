@@ -138,7 +138,10 @@ class RoomView{
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
   this.actions.update(f,this.diag.ping,now)
-  if(f.full)this.talkAllowed=f.npcTalk===true
+  if(f.full||f.npcAccess){
+   this.talkAllowed=f.npcTalk===true
+   this.npcOffers=f.active?f.npcAccess??null:null
+  }
   if(!f.active)this.chat.reset()
   for(const [id,rank,model,name,x,y,dir,clip,phase,wait,command,rev,status,run,event,k,fps,walkSpeed,runSpeed,carId,version,scale] of f.people){
    let a=this.roster.get(id)
@@ -189,6 +192,7 @@ class RoomView{
   }
   this.switcher?.retain(next)
   this.roster=next
+  if(f.npcAccess)this.chat.billing()
   if(!next.has(this.watch?.id))this.watch=null
   if(!next.has(this.hover?.id))this.hover=null
   this.world={...f,people}
@@ -215,7 +219,7 @@ class RoomView{
   if(!this.player&&!this.guest)mapMenu.close(true)
  }
  empty(){
-  this.chat.reset();this.talkAllowed=false
+  this.chat.reset();this.talkAllowed=false;this.npcOffers=null
   this.actions.reset()
   mapMenu.close(true)
   this.switcher?.reset()
