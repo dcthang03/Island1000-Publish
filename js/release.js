@@ -3,7 +3,7 @@
  'use strict'
  const {build,releaseRun}=document.documentElement.dataset
  if(!build||!/^https?:$/.test(location.protocol))return
- const initial=new URL(location.href),marker='diary_release'
+ const initial=new URL(location.href),marker='diary_release',retryMarker='diary_retry'
  const requested=initial.searchParams.get(marker)
  const interval=12*60*1000,started=performance.now()
  const cameraKey='diary-island:update-view:'+location.pathname
@@ -21,15 +21,16 @@
  if(requested&&!callback(initial)){
   try{
    view=JSON.parse(sessionStorage.getItem(cameraKey))
-   sessionStorage.removeItem(cameraKey)
+   if(requested===build)sessionStorage.removeItem(cameraKey)
   }catch{}
   if(requested===build){
    initial.searchParams.delete(marker)
+   initial.searchParams.delete(retryMarker)
    history.replaceState(history.state,'',initial)
   }
  }
  window.restoreDiaryView=()=>{
-  if(!view||view.target!==requested||interacted||typeof rendered==='undefined'||!rendered||
+  if(requested!==build||!view||view.target!==requested||interacted||typeof rendered==='undefined'||!rendered||
      visiting||draft||shared&&identity.current().phase==='loading')return
   const {pos,scale}=view
   view=null
@@ -53,6 +54,7 @@
    document.body.append(notice)
   }
   notice.querySelector('span').textContent=message
+  notice.querySelector('button').textContent=requested===latest&&build!==latest?'Thử lại':'Cập nhật'
   notice.hidden=false
  }
  function navigate(automatic){
@@ -70,28 +72,44 @@
    // With storage blocked, require a click. The URL marker also guards stale HTML.
    if(automatic)return promptUpdate()
   }
-  const retry=url.searchParams.get(marker)===latest
+  // Always use a fresh navigation URL, including retries for the same target.
+  // Do not clear localStorage, cookies, CacheStorage or other session data.
   url.searchParams.set(marker,latest)
+  url.searchParams.set(retryMarker,nonce())
   navigating=true
-  if(retry)location.reload()
-  else location.replace(url.href)
+  location.replace(url.href)
  }
+ function nonce(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}
  async function check(opening=false){
   if(controller||navigating||hidden||document.hidden||navigator.onLine===false||callback(initial))return
   const request=controller=new AbortController()
   const timeout=setTimeout(()=>request.abort(),8000)
   try{
-   // Only this tiny file uses a time bucket, to bypass stale intermediary caches.
-   const response=await fetch('version.json?check='+Math.floor(Date.now()/60000),{
+   // Fetch the canonical manifest with a unique URL to avoid stale edge caches.
+   const response=await fetch('/version.json?check='+nonce(),{
     cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:request.signal
    })
    if(!response.ok)return
    const {buildId,sequence}=await response.json()
    if(request.signal.aborted||hidden||document.hidden||typeof buildId!=='string'||!/^[a-f0-9]{7,16}$/.test(buildId))return
    if(sequence&&Number(releaseRun)>sequence)return
-   if(buildId===build){if(notice)notice.hidden=true;latest=null;return}
+   if(buildId===build){
+    if(notice)notice.hidden=true
+    latest=null
+    // A newer deployment may supersede the originally requested target.
+    if(requested&&requested!==build){
+     const clean=new URL(location.href)
+     clean.searchParams.delete(marker);clean.searchParams.delete(retryMarker)
+     history.replaceState(history.state,'',clean)
+     try{sessionStorage.removeItem(cameraKey)}catch{}
+    }
+    return
+   }
    latest=buildId
    if(deferred===latest)return
+   if(requested===latest&&build!==latest){
+    return promptUpdate('Chưa tải được phiên bản mới. Hãy thử lại sau ít phút.')
+   }
    if(opening&&!interacted&&!navigator.userActivation?.hasBeenActive&&!requested&&!initial.searchParams.has('build')&&
       performance.now()-started<12000&&!busy())navigate(true)
    else promptUpdate()
