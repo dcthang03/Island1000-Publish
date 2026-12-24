@@ -1,11 +1,7 @@
-/* Chỉ canvas dùng con trỏ bản đồ. Điểm bấm của cả hai định dạng trùng nhau. */
-/* PixiJS ghi cursor:inherit trực tiếp lên canvas khi nhận sự kiện chuột. */
-.hudPC #view{cursor:var(--map-cursor)!important;--map-cursor:url("../assets/cursors/default.svg?v=7e02de4e819229f1") 3 2,url("../assets/cursors/default.png?v=a47ca9d368f16de8") 3 2,default}
-.hudPC #view[data-cursor=move]{--map-cursor:url("../assets/cursors/move.svg?v=373f06b7dbac11fc") 3 2,url("../assets/cursors/move.png?v=bd6e2d5c4e80eb25") 3 2,crosshair}
-.hudPC #view[data-cursor=interact]{--map-cursor:url("../assets/cursors/interact.svg?v=89cef54ad4e71a93") 3 2,url("../assets/cursors/interact.png?v=9e5e2a1d3df181bc") 3 2,pointer}
-.hudPC #view[data-cursor=grab]{--map-cursor:url("../assets/cursors/grab.svg?v=122a63eb0b0dde70") 3 2,url("../assets/cursors/grab.png?v=2be8ed59dbe35866") 3 2,grab}
-.hudPC #view[data-cursor=unavailable]{--map-cursor:url("../assets/cursors/unavailable.svg?v=adda0444c2678613") 3 2,url("../assets/cursors/unavailable.png?v=b1af7681181a1e87") 3 2,not-allowed}
-.hudPC #view.drag{--map-cursor:url("../assets/cursors/grabbing.svg?v=ed2e13b7d733a6c5") 3 2,url("../assets/cursors/grabbing.png?v=08e20ac15ba7d6ff") 3 2,grabbing}
+/* Giữ một mũi tên trên bản đồ, kể cả khi PixiJS ghi cursor:inherit lên canvas. */
+.hudPC #view{
+ cursor:url("../assets/cursors/default.svg?v=7e02de4e819229f1") 3 2,url("../assets/cursors/default.png?v=a47ca9d368f16de8") 3 2,default!important
+}
 .hudPC :is(textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=password],[contenteditable=true]){cursor:text}
 
 /* Bảo toàn nhãn chữ của giao diện cảm ứng. */
