@@ -120,14 +120,16 @@ function drawRuler(canvas,segments,center,expanded){
   }
   if(daylight){
    ctx.fillStyle='#fff';ctx.fillRect(x,0,expanded?2:1.3,height)
-   if(p.cycleNumber){
-    const size=Math.min(expanded?14:11,(length/2-13)/(String(p.cycleNumber).length*.61))
-    ctx.font='bold '+size+'px Arial'
-    const label=x+(expanded?7:3)
-    ctx.globalAlpha=Math.min(1,Math.max(0,Math.min(label,width-label-ctx.measureText(p.cycleNumber).width)/4))
-    ctx.fillStyle='#633506';ctx.textBaseline='middle';ctx.fillText(p.cycleNumber,label,height/2+1)
-    ctx.globalAlpha=1
-   }
+  }
+  // A room can join mid-night before the previous daylight is available.
+  const nightOnly=!expanded&&!daylight&&p.startMs===center&&!segments.some(q=>q.phase==='DAY'&&q.endMs===center)
+  if(p.cycleNumber&&(daylight||nightOnly)){
+   const size=Math.min(expanded?14:11,(length/2-13)/(String(p.cycleNumber).length*.61))
+   ctx.font='bold '+size+'px Arial'
+   const label=x+(expanded?7:3)
+   ctx.globalAlpha=Math.min(1,Math.max(0,Math.min(label,width-label-ctx.measureText(p.cycleNumber).width)/4))
+   ctx.fillStyle=daylight?'#633506':'#fff5c8';ctx.textBaseline='middle';ctx.fillText(p.cycleNumber,label,height/2+1)
+   ctx.globalAlpha=1
   }
   ctx.save()
   ctx.translate(x+length/2,height/2)
@@ -155,10 +157,9 @@ function bindIslandRuler(panel){
   return item
  }
  // Static UI only. Every field received from ICC goes through textContent.
- panel.innerHTML='<div class="rulerHead"><b></b><span></span><button type="button" class="toLive"></button></div>'+
+ panel.innerHTML='<div class="rulerHead"><time></time><span class="rulerWait"></span><button type="button" class="toLive"></button></div>'+
   '<div class="rulerTrack"><canvas aria-hidden="true"></canvas><div class="rulerGuide" hidden></div>'+
-  '<div class="rulerNow"><span></span></div><button type="button" class="rulerEdge" hidden></button><div class="rulerPins"></div></div>'+
-  '<div class="rulerWait"></div>'
+  '<div class="rulerNow"><span></span></div><button type="button" class="rulerEdge" hidden></button><div class="rulerPins"></div></div>'
  const detail=el('section','rulerAgenda')
  detail.id='clockEvents'
  detail.hidden=true
@@ -170,7 +171,7 @@ function bindIslandRuler(panel){
  const get=selector=>hud.querySelector(selector)
  const track=get('.rulerTrack'),canvas=track.querySelector('canvas'),pins=get('.rulerPins')
  const marker=get('.rulerNow'),guide=get('.rulerGuide'),edge=get('.rulerEdge')
- const title=get('.rulerHead b'),timer=get('.rulerWait'),summary=get('.rulerHead span'),home=get('.toLive')
+ const clock=get('.rulerHead time'),timer=get('.rulerWait'),home=get('.toLive')
  const status=get('.rulerStatus strong'),sub=get('.rulerStatus small'),fold=get('.rulerFold')
  const list=get('.rulerCards'),empty=get('.rulerEmpty'),article=get('.rulerAgenda article')
  const previous=get('.previous'),following=get('.following')
@@ -275,7 +276,7 @@ function bindIslandRuler(panel){
   window.addEventListener(type,e=>{
    if(type==='pointerdown'){
     closing=false
-    if(expanded&&!drag&&!hud.contains(e.target)){
+    if(expanded&&!drag&&!hud.contains(e.target)&&!e.target.closest('.languagePicker')){
      expand(false)
      closing=!isInput(e)
     }
@@ -288,7 +289,8 @@ function bindIslandRuler(panel){
  track.addEventListener('pointerdown',e=>{
   if(e.button!==0||!e.isPrimary||drag||!live()||e.target.closest('.rulerEdge'))return
   stop();tip.hidden=true
-  drag={id:e.pointerId,x:e.clientX,center:viewCenterMs??live(),width:track.clientWidth,
+  // A drag still requests a time relative to "now", even with an off-centre live marker.
+  drag={id:e.pointerId,x:e.clientX,center:viewCenterMs??live(),origin:compactCenter,width:track.clientWidth,
    pin:e.target.closest('.rulerPin')?.dataset.event,active:false}
   track.setPointerCapture(e.pointerId)
   e.preventDefault()
@@ -321,8 +323,12 @@ function bindIslandRuler(panel){
   }else if(pin)selectPin(pin)
   redraw()
  })
- for(const type of ['pointercancel','lostpointercapture'])track.addEventListener(type,e=>{if(drag?.id===e.pointerId)release()})
- window.addEventListener('blur',release)
+ function cancelDrag(){
+  release()
+  if(!expanded)viewCenterMs=null
+ }
+ for(const type of ['pointercancel','lostpointercapture'])track.addEventListener(type,e=>{if(drag?.id===e.pointerId)cancelDrag()})
+ window.addEventListener('blur',cancelDrag)
  panel.addEventListener('click',e=>{
   if(ignoreClick)return
   if(!expanded)expand(true)
@@ -407,11 +413,50 @@ function bindIslandRuler(panel){
   if(!cards.length)text(empty,available?tr('Chưa có sự kiện công khai trong khoảng này','No public events in this range'):
    tr('Chưa đồng bộ được lịch sự kiện','Event schedule unavailable'))
  }
+ // The compact scale spans 424 real minutes around the server's sunset.
+ // Keeping that origin through nightfall lets "now" travel along the bar.
+ // At dawn glide to the new cycle locally, without polling or changing room time.
+ let compactCenter,glide,glideFrame
+ function stopGlide(){
+  cancelAnimationFrame(glideFrame)
+  glide=null
+ }
+ function compact(state,segments){
+  const light=state.light
+  const dusk=light.phase==='DAY'?light.endMs:light.startMs
+  const t=state.serverTime
+  const width=track.clientWidth
+  marker.style.left='0px'
+  const place=(center,now,animate)=>{
+   const x=width*rulerPosition(now,center)/100
+   marker.classList.toggle('flowing',animate)
+   marker.style.transform='translate3d(calc('+x+'px - 50%),0,0)'
+  }
+  if(compactCenter!=null&&compactCenter!==dusk&&!reduceMotion.matches&&
+     Math.abs(t-compactCenter)<rulerSpan/2&&glide?.to!==dusk){
+   stopGlide()
+   glide={start:performance.now(),from:compactCenter,to:dusk}
+   const frame=stamp=>{
+    const f=Math.min(1,Math.max(0,(stamp-glide.start)/650))
+    compactCenter=glide.from+(glide.to-glide.from)*f*f*(3-2*f)
+    place(compactCenter,live()??t,false)
+    drawRuler(canvas,segments,compactCenter,false)
+    if(f<1)glideFrame=requestAnimationFrame(frame)
+    else{compactCenter=dusk;glide=null}
+   }
+   glideFrame=requestAnimationFrame(frame)
+  }
+  if(glide)return
+  place(dusk,t,compactCenter===dusk)
+  compactCenter=dusk
+  drawRuler(canvas,segments,dusk,false)
+ }
  function redraw(state=islandClock.read()){
   const t=state?.serverTime,light=state?.light
   const site=(state?.config.islandId||'')+'|'+(typeof identity==='undefined'?'':identity.current()?.record?.membership_id||'guest')
   if(scope!==site){
    scope=site
+   stopGlide();compactCenter=null
    release();stop();page.reset();viewCenterMs=cluster=selected=null
    pins.replaceChildren();list.replaceChildren();article.replaceChildren()
    cardKey=pinKey=null
@@ -425,12 +470,12 @@ function bindIslandRuler(panel){
    if(cluster&&!seen?.events.some(e=>cluster.includes(e.id)))cluster=null
   }
   if(viewCenterMs!=null&&page.data)center=viewCenterMs=limit(viewCenterMs)
-  const n=light?.cycleNumber
-  text(title,cycle(n)+(!expanded&&light?.phase==='NIGHT'&&n&&Number.isSafeInteger(n+1)?' → '+(n+1):''))
-  const wait=lightCountdown(light,en())
+  const wait=lightCountdown(light,en()),time=clockCivil(t,en()).time
+  clock.hidden=!Number.isFinite(t)
+  text(clock,time)
   text(timer,wait)
-  text(summary,wait)
-  if(panel.getAttribute('aria-label')!==wait)panel.setAttribute('aria-label',wait)
+  const label=clock.hidden?wait:time+' · '+wait
+  if(panel.getAttribute('aria-label')!==label)panel.setAttribute('aria-label',label)
   text(home,tr('↶  Về hiện tại','↶  Back to now'))
   home.disabled=viewCenterMs==null&&!cluster
   const segments=page.data?.phases.slice()||[]
@@ -443,7 +488,18 @@ function bindIslandRuler(panel){
     if(!segments.some(p=>p.startMs===start))segments.push(part)
    }
   }
-  marker.hidden=!light
+  canvas.hidden=!light&&viewCenterMs==null
+  if(!expanded&&viewCenterMs==null&&light){
+   marker.hidden=false
+   guide.hidden=edge.hidden=true
+   compact(state,segments)
+   return
+  }
+  // Keep the strip under the pointer until the expanded calendar takes over.
+  if(!expanded&&drag?.active&&drag.origin!=null)center+=drag.origin-drag.center
+  stopGlide();compactCenter=null
+  marker.classList.remove('flowing')
+  marker.style.transform=''
   const pos=light?rulerPosition(t,center):50
   const outside=pos<0||pos>100
   marker.hidden=!light||outside
@@ -455,7 +511,6 @@ function bindIslandRuler(panel){
   text(edge,(pos<0?'← ':'')+tr('Hiện tại','Now')+(pos>100?' →':''))
   guide.hidden=viewCenterMs==null||Math.abs(pos-50)<.1
   drawRuler(canvas,Number.isFinite(center)?segments:[],center,expanded)
-  canvas.hidden=!light&&viewCenterMs==null
   if(expanded){
    const events=page.data?.events||[]
    const phase=viewCenterMs==null?light:segments.find(p=>p.startMs<=center&&p.endMs>center)
@@ -466,6 +521,9 @@ function bindIslandRuler(panel){
  const wake=()=>{page.bounds=null;page.after=page.retry=page.refresh=0;redraw()}
  addEventListener('online',wake)
  addEventListener('offline',wake)
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();else release()})
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)wake()
+  else{cancelDrag();stopGlide();compactCenter=null}
+ })
  return redraw
 }

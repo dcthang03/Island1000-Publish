@@ -27,7 +27,7 @@ async function check(browser,timezoneId,photos){
  page.setDefaultTimeout(18000)
  await page.goto(origin+'/index.html?mode=local&artSource=local')
  const panel=page.locator('#gameClock'),tip=page.locator('#hudTime > [role=tooltip]')
- const flag=page.locator('#hudIdentity .languagePicker>button')
+ const flag=page.locator('#hudIdentity [data-language=en]')
  await page.waitForFunction(()=>rendered&&document.querySelector('#gameClock')?.dataset.phase==='DAY')
  await page.evaluate(()=>document.fonts.ready)
  await page.evaluate(()=>{
@@ -117,7 +117,7 @@ async function check(browser,timezoneId,photos){
   await panel.hover()
   const b=await panel.boundingBox(),d=await tip.boundingBox(),f=await flag.boundingBox()
   assert.equal(b.x+b.width/2,width/2)
-  assert.equal(d.x,b.x)
+  assert.equal(d.x+d.width/2,b.x+b.width/2)
   assert.ok(d.y>b.y+b.height&&f.x+f.width<d.x)
   assert.equal(await tip.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
   await flag.hover()

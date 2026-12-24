@@ -26,11 +26,22 @@ async function run(){
   const stop=i=>$('[data-zoom-level="'+i+'"]')
   const shot=(name,x,y,width,height)=>process.env.HUD_SHOTS&&page.screenshot({
    path:path.join(process.env.HUD_SHOTS,name+'.png'),clip:{x,y,width,height}})
-  assert.equal(await $('#hudIdentity .languagePicker>button').innerText(),'EN')
-  await $('#hudIdentity .languagePicker>button').click()
-  await $('[data-language=en]').waitFor()
-  await page.keyboard.press('Escape')
+  const flags=$('#hudIdentity .languagePicker')
+  assert.equal(await flags.locator('button').count(),2)
+  assert.equal(await flags.locator('[role=menu]').count(),0)
+  assert.deepEqual(await flags.locator('button').evaluateAll(nodes=>nodes.map(b=>
+   [b.dataset.language,b.title,b.getAttribute('aria-label'),b.getAttribute('aria-pressed')])),
+   [['en','English','English','true'],['vi','Tiếng Việt','Tiếng Việt','false']])
+  const [a,b]=await flags.locator('svg').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()))
+  assert.deepEqual([a.width,a.height,b.width,b.height,b.x-a.right],[24,16,24,16,8])
+  const vi=flags.locator('[data-language=vi]'),en=flags.locator('[data-language=en]')
+  assert.equal(await vi.evaluate(el=>getComputedStyle(el).opacity),'0.55')
+  assert.equal(await vi.evaluate(el=>getComputedStyle(el).transitionDuration),'0.15s')
+  await vi.hover()
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-language=vi]')).opacity==='1')
   assert.equal(await page.evaluate(()=>localStorage.getItem('diary.island.language')),'en')
+  assert.deepEqual(await $('#mapZoom button').evaluateAll(nodes=>nodes.map(n=>n.id||n.innerText)),
+   ['zoomIn','424%','262%','162%','100%','zoomOut'])
   await page.addScriptTag({url:origin+'/data/demo.js'})
   await page.evaluate(async()=>{
    entries=demoVillage.filter(completed).slice(0,1).map(hydrate)
@@ -54,13 +65,24 @@ async function run(){
    setCamera(project(fixture.goal),cameraZoom.overview())
    draw()
   })
+  const liveState=()=>page.evaluate(()=>[camera,fixture.actor.position,fixture.actor===npcSystem.entities[0],fixture.moves.length])
+  const snapshot=await liveState()
+  await vi.click()
+  assert.equal(await $('#mapZoom').getAttribute('aria-label'),'Thu phóng bản đồ')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('diary.island.language')),'vi')
+  assert.equal(await vi.getAttribute('aria-pressed'),'true')
+  assert.deepEqual(await liveState(),snapshot)
+  await en.press('Enter')
+  assert.equal(await $('#mapZoom').getAttribute('aria-label'),'Map zoom')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('diary.island.language')),'en')
+  assert.deepEqual(await liveState(),snapshot)
   const level=async i=>{
    await page.waitForFunction(()=>!cameraSlide)
    assert.equal(await stop(i).getAttribute('aria-pressed'),'true')
    assert.equal(await $('#zoomIn').isDisabled(),i===4)
    assert.equal(await $('#zoomOut').isDisabled(),i===1)
    const [ratio,free]=await page.evaluate(()=>[camera.scale/cameraZoom.overview(),fixture.tracking.mode])
-   assert.ok(Math.abs(ratio-(4+(i-1)*13/3))<1e-12,ratio)
+   assert.ok(Math.abs(ratio-4*Math.pow((1+Math.sqrt(5))/2,i-1))<1e-12,ratio)
    assert.equal(free,'FREE_CAMERA')
   }
   const geometry=()=>page.evaluate(()=>[fixture.actor.scale,fixture.actor.visualScale,fixture.actor.effectiveMoveSpeed,houseFrame(entries[0])])
@@ -105,7 +127,7 @@ async function run(){
   }
   await $('#zoomOut').click()
   await level(3)
-  await shot('stops',0,390,162,312)
+  await shot('stops',1758,390,162,312)
   await shot('brand',0,0,572,170)
   console.log('PASS ground clicks, navigation, actor pixels, building selection, geometry and pace at all four stops')
   // Sample the existing flight at known fractional times, then retarget within one frame.
@@ -145,7 +167,29 @@ async function run(){
      return dist(p,worldAt(screen(p)))<1e-8
     }))
    }
-   console.log('PASS direct levels, projection, stable anchor',width,height)
+   const rail=$('#mapZoom'),box=await rail.boundingBox()
+   assert.equal(box.x+box.width,width-20)
+   assert.equal(box.y+box.height/2,height/2)
+   for(const selector of ['#resident','#blueprint']){
+    if(selector==='#resident'){
+     await page.evaluate(()=>residentPanel.show(entries[0],'wall'))
+     await $('#resident[data-state=open]').waitFor()
+    }else await page.evaluate(()=>startDraft(entries[0].residence.modelId))
+    const side=await $(selector).boundingBox(),moved=await rail.boundingBox()
+    assert.ok(moved.x+moved.width+8<=side.x,'controller clears '+selector)
+    assert.equal(moved.y,box.y)
+    await stop(2).click()
+    await level(2)
+    assert.ok(await $(selector).isVisible())
+    if(selector==='#resident'){
+     if(width===1920)await shot('wall',width-620,300,620,476)
+     await page.evaluate(()=>residentPanel.close(true))
+    }else await page.evaluate(()=>cancelDraft())
+    assert.deepEqual(await rail.boundingBox(),box)
+    await stop(3).click()
+    await level(3)
+   }
+   console.log('PASS golden levels, projection, right rail, wall, blueprint and stable anchor',width,height)
   }
   await page.evaluate(()=>setCamera([9000,-9000]))
   await stop(1).click()

@@ -39,16 +39,24 @@ async function run(){
    await page.waitForFunction(label=>document.querySelector('#gameClock .rulerWait').textContent===label,label)
    assert.equal(await panel.getAttribute('role'),'timer')
    assert.equal(await panel.getAttribute('aria-live'),'off')
-   assert.equal(await panel.getAttribute('aria-label'),label)
+   const current=await panel.locator('.rulerHead time').innerText()
+   assert.match(current,/^\d\d:\d\d · GMT\+7$/)
+   assert.equal(await panel.getAttribute('aria-label'),current+' · '+label)
+   assert.equal(await panel.locator('.rulerHead b').count(),0)
+   assert.ok(await panel.evaluate(el=>{
+    const css=getComputedStyle(el)
+    return css.backgroundImage==='none'&&css.backgroundColor==='rgba(0, 0, 0, 0)'&&
+     css.boxShadow==='none'&&css.borderWidth==='0px'&&css.padding==='0px'&&css.backdropFilter==='none'
+   }))
    assert.equal(await panel.getAttribute('title'),null)
    assert.equal(await panel.getAttribute('data-phase'),phase)
    assert.equal(await page.locator('#time, #gameClock button:visible').count(),0)
    const dimensions=await bar.evaluate(el=>[el,...el.querySelectorAll('.rulerTrack canvas,.rulerNow'),document.querySelector('#hudIdentity .languagePicker>button')].map(n=>{
     const b=n.getBoundingClientRect();return [b.width,b.height,b.x,b.y].map(Math.round)
    }))
-   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[208,88],[182,23],[3,33],[54,34]])
+   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[364,54],[364,23],[3,33],[24,32]])
    assert.equal(dimensions[0][3],18)
-   assert.ok(dimensions.at(-1)[2]+54<dimensions[0][2])
+   assert.ok(dimensions.at(-1)[2]+56<dimensions[0][2])
    if(process.env.CLOCK_SHOTS){
     const basePath=path.join(process.env.CLOCK_SHOTS,name)
     await page.screenshot({path:basePath+'.png',clip:{x:672,y:0,width:576,height:210}})
@@ -56,13 +64,12 @@ async function run(){
    }
   }
   const language=async key=>{
-   await page.locator('#hudIdentity .languagePicker>button').click()
    await page.locator('#hudIdentity [data-language='+key+']').click()
   }
   await language('vi')
-  await verify('day-vi','2 giờ 45 phút nữa trời tối','DAY')
+  await verify('day-vi','2 giờ 45 phút nữa là trời tối','DAY')
   await language('en')
-  await verify('day-en','Nightfall in 2h 45m','DAY')
+  await verify('day-en','Nightfall in 2 hours 45 minutes','DAY')
   const cameraBefore=await page.evaluate(()=>JSON.stringify(camera))
   await page.mouse.move(960,40)
   await page.mouse.wheel(0,-150)
@@ -74,14 +81,14 @@ async function run(){
   const night=clock.light.endMs
   clock=packet(night+133*m,night,'NIGHT',180,[180,340])
   await page.evaluate(c=>islandClock.sync(c.serverTime,0,c),clock)
-  await verify('night-en','Daylight in 47m','NIGHT')
+  await verify('night-en','Sunrise in 47 minutes','NIGHT')
   await language('vi')
-  await verify('night-vi','47 phút nữa trời sáng','NIGHT')
+  await verify('night-vi','47 phút nữa là trời sáng','NIGHT')
   assert.equal(await page.evaluate(()=>worldLight.power),1)
   for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
    await page.setViewportSize({width,height})
    const rect=await panel.boundingBox()
-   assert.equal(rect.x+104,width/2)
+   assert.equal(rect.x+182,width/2)
    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
   }
   offline=true

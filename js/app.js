@@ -72,12 +72,16 @@ if(desktopHUD){
  column.id='hudTop'
  column.append($('#mpBar'))
  const stops=zoomLevels.map((ratio,index)=>{
-  const label=Math.round(ratio*100)+'%'
+  const label=Math.round(ratio/baseCameraScale*100)+'%'
   return '<button type="button" data-zoom-level="'+(index+1)+'" title="'+label+'" aria-label="'+label+'">'+label+'</button>'
  }).reverse().join('')
  column.insertAdjacentHTML('beforeend','<div id="mapZoom" class="glass" role="group" aria-label="Thu phóng bản đồ">'+
   button('zoomIn','Phóng to bản đồ','','plus')+'<div class="zoomStops">'+stops+'</div>'+
   button('zoomOut','Thu nhỏ bản đồ','','minus')+'</div>')
+ const zoomControl=column.querySelector('#mapZoom')
+ for(const type of ['pointerdown','pointerup','click','dblclick','contextmenu','wheel']){
+  zoomControl.addEventListener(type,e=>e.stopPropagation())
+ }
  document.body.append(column)
  $('#zoom').setAttribute('role','group')
  $('#zoom').setAttribute('aria-label','Âm lượng tổng')

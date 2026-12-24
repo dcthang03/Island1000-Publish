@@ -3,10 +3,11 @@ function lightCountdown(light,en){
  if(!light)return en?'Syncing…':'Đang đồng bộ…'
  const night=light.phase==='DAY',ms=light.remaining
  const mins=Math.ceil(ms/60000),h=Math.floor(mins/60),m=mins%60
- const duration=ms<60000?Math.ceil(ms/1000)+(en?'s':' giây'):
-  [h?h+(en?'h':' giờ'):'',m?m+(en?'m':' phút'):''].filter(Boolean).join(' ')
- return en?(night?'Nightfall in ':'Daylight in ')+duration:
-  duration+(night?' nữa trời tối':' nữa trời sáng')
+ const unit=(n,vi,english)=>n+' '+(en?english+(n===1?'':'s'):vi)
+ const duration=ms<60000?unit(Math.ceil(ms/1000),'giây','second'):
+  [h&&unit(h,'giờ','hour'),m&&unit(m,'phút','minute')].filter(Boolean).join(' ')
+ return en?(night?'Nightfall in ':'Sunrise in ')+duration:
+  duration+(night?' nữa là trời tối':' nữa là trời sáng')
 }
 // CLOCK-02 civil time uses the exact same compensated sample as the light bar.
 const clockCivil=(()=>{

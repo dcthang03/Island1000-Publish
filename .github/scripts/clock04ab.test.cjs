@@ -2,7 +2,7 @@
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const root=path.resolve(__dirname,'../..'),origin='http://localhost:18984'
+const root=path.resolve(__dirname,'../..',process.argv.includes('--pages')?'_site':'.'),origin='http://localhost:18984'
 const t=Date.parse('2026-12-31T15:23+07:00'),m=60000
 const at=minutes=>t+minutes*m
 const windows=[-487,-316,-145,45,233,387,540,725,913].slice(0,-1).map((n,i)=>({
@@ -81,7 +81,15 @@ async function run(){
  const pin=id=>$('.rulerPin[data-event='+id+']')
  const initialCamera=await page.evaluate(()=>JSON.stringify(camera))
  await photo('vi-compact')
- assert.equal((await panel.boundingBox()).width,208)
+ assert.equal((await panel.boundingBox()).width,364)
+ const liveMarker=()=>$('.rulerNow').evaluate(el=>el.getBoundingClientRect().left+1.5-el.parentElement.getBoundingClientRect().left)
+ const x0=await liveMarker(),requests=calls
+ assert.ok(Math.abs(x0-364*(.5+145/424))<.01)
+ await page.evaluate(()=>{globalThis.elapsed=30000})
+ await page.waitForFunction(x=>document.querySelector('.rulerNow').getBoundingClientRect().left>x,x0+(await track.boundingBox()).x-1.3)
+ assert.ok(Math.abs(await liveMarker()-x0-364*.5/424)<.01)
+ assert.equal(calls,requests)
+ await page.evaluate(()=>{globalThis.elapsed=0;islandLocale.select('vi')})
  await open()
  await pin('e3').waitFor()
  assert.equal((await track.boundingBox()).width,522)
@@ -93,8 +101,8 @@ async function run(){
  await photo('vi-drag')
  await page.mouse.up()
  assert.match(await active(),/Xem trước · Chu kỳ 129/)
- assert.equal(await $('.rulerHead b').innerText(),'Chu kỳ 128')
- assert.equal(await $('.rulerHead span').innerText(),'45 phút nữa trời sáng')
+ assert.equal(await $('.rulerHead time').innerText(),'15:23 · GMT+7')
+ assert.equal(await $('.rulerHead span').innerText(),'45 phút nữa là trời sáng')
  assert.equal(await page.evaluate(()=>worldLight.key),'moon')
  assert.match(await $('.rulerAgenda article').innerText(),/Tàu buôn cập cảng/)
  assert.ok(Math.abs(await pos()-14.623)<.01)
@@ -136,7 +144,9 @@ async function run(){
  assert.deepEqual(await page.evaluate(()=>mapInputs),[])
  assert.equal(await page.evaluate(()=>JSON.stringify(camera)),initialCamera)
  await panel.focus();await keys('Enter')
- await page.evaluate(()=>islandLocale.select('en'))
+ await $('#hudIdentity [data-language=en]').click()
+ assert.ok(await $('.rulerAgenda').isVisible())
+ assert.equal(await $('.rulerWait').innerText(),'Sunrise in 45 minutes')
  await pin('e3').click()
  assert.match(await $('.rulerAgenda article').innerText(),/Merchant ship/)
  await photo('en-selected')
@@ -151,7 +161,8 @@ async function run(){
  }
  await page.setViewportSize({width:1920,height:1080})
  await page.evaluate(()=>{globalThis.elapsed=45*60000;islandLocale.select('vi')})
- assert.equal(await $('.rulerHead b').innerText(),'Chu kỳ 129')
+ assert.equal(await $('.rulerHead time').innerText(),'16:08 · GMT+7')
+ assert.equal(await page.evaluate(()=>islandClock.read().light.cycleNumber),129)
  assert.equal(await page.evaluate(()=>worldLight.key),'sun')
  assert.match(await $('.rulerStatus small').innerText(),/17:53/)
  await home()

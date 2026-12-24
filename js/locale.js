@@ -100,51 +100,46 @@ globalThis.islandLocale=(()=>{
   vi:'<rect width="60" height="36" fill="#d92128"/><path fill="#ffdf25" d="M30 5l3 9h10l-8 6 3 10-8-6-8 6 3-10-8-6h10z"/>',
   en:'<rect width="60" height="36" fill="#173778"/><path d="M0 0l60 36M60 0 0 36" stroke="white" stroke-width="8"/><path d="M0 0l60 36M60 0 0 36" stroke="#c8102e" stroke-width="3"/><path d="M30 0v36M0 18h60" stroke="white" stroke-width="12"/><path d="M30 0v36M0 18h60" stroke="#c8102e" stroke-width="7"/>'
  }
- const icon=key=>'<svg viewBox="0 0 60 36" aria-hidden="true" stroke="none">'+flags[key]+'</svg>'
+ const icon=key=>'<svg viewBox="0 0 60 36" preserveAspectRatio="none" aria-hidden="true" stroke="none">'+flags[key]+'</svg>'
  function mount(host){
   const picker=document.createElement('div')
   picker.className='languagePicker'
   picker.translate=false
-  picker.innerHTML='<button type="button" class="glass" aria-expanded="false" aria-haspopup="menu"></button><div role="menu" class="glass" hidden></div>'
-  host.append(picker)
-  const trigger=picker.firstElementChild,menu=picker.lastElementChild
-  const close=()=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false')}
-  const open=()=>{menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.querySelector('[aria-checked=true]').focus()}
-  const names={vi:'Tiếng Việt',en:'English'}
-  for(const key of ['vi','en']){
+  picker.setAttribute('role','group')
+  const names={en:'English',vi:'Tiếng Việt'}
+  for(const key of ['en','vi']){
    const b=document.createElement('button')
-   b.type='button';b.setAttribute('role','menuitemradio')
-   b.dataset.language=key;b.lang=key;b.innerHTML=icon(key)+names[key]
-   b.onclick=()=>{close();select(key);trigger.focus()}
-   menu.append(b)
+   b.type='button';b.lang=key;b.dataset.language=key
+   b.title=names[key];b.setAttribute('aria-label',b.title)
+   b.innerHTML=icon(key)
+   b.onclick=()=>{if(lang!==key)select(key)}
+   picker.append(b)
   }
   const paint=()=>{
-   trigger.title=(lang==='en'?'Language':'Ngôn ngữ')+' · '+names[lang]
-   trigger.setAttribute('aria-label',trigger.title)
-   trigger.textContent=lang.toUpperCase()
-   for(const b of menu.children)b.setAttribute('aria-checked',String(b.dataset.language===lang))
+   picker.setAttribute('aria-label',lang==='en'?'Language':'Ngôn ngữ')
+   for(const b of picker.children)b.setAttribute('aria-pressed',String(b.dataset.language===lang))
   }
+  host.append(picker)
   paint()
   addEventListener('languagechange',paint)
-  trigger.onclick=()=>menu.hidden?open():close()
+  // Keep the insertion point when switching languages in an active composer.
+  picker.onmousedown=e=>{
+   if(document.activeElement?.matches('input,textarea,[contenteditable=true]'))e.preventDefault()
+  }
   picker.onkeydown=e=>{
    e.stopPropagation()
-   if(e.key==='Escape'){e.preventDefault();close();trigger.focus()}
-   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault()
-    if(menu.hidden)return open()
-    const first=menu.firstElementChild
-    ;(e.key==='Home'||e.key!=='End'&&document.activeElement!==first?first:menu.lastElementChild).focus()
+    const next=e.target===picker.firstElementChild?picker.lastElementChild:picker.firstElementChild
+    next.focus({preventScroll:true})
    }
   }
-  document.addEventListener('pointerdown',e=>{if(!picker.contains(e.target))close()},true)
-  picker.onfocusout=e=>{if(!picker.contains(e.relatedTarget))close()}
   // Modal dialogs make the rest of the page inert. Move the same picker
   // into the top dialog and back, without rebuilding the underlying form.
   for(const name of ['pointerdown','pointerup','click','dblclick','wheel','contextmenu'])picker.addEventListener(name,e=>e.stopPropagation())
   const place=()=>{
    const parent=Array.from(document.querySelectorAll('dialog[open]')).at(-1)||host
-   if(picker.parentNode!==parent){close();parent.append(picker)}
+   if(picker.parentNode!==parent)parent.append(picker)
   }
   new MutationObserver(place).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
  }

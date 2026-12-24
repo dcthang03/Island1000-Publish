@@ -4,11 +4,13 @@ let npcSystem=null
 const guide=$('#guide'),g=guide.getContext('2d')
 const desktopHUD=page==='index'&&matchMedia('(any-pointer: fine)').matches
 const maxCameraZoom=44
-// The existing overview is 100%. Keep equal thirds at full precision.
-const zoomLevels=[4,25/3,38/3,17]
+// Keep the original 400% view as the new HUD baseline at every resolution.
+const baseCameraScale=4
+const phi=(1+Math.sqrt(5))/2
+const zoomLevels=Array.from({length:4},(_,index)=>baseCameraScale*Math.pow(phi,index))
 const zoomDuration=450
 function cameraLimit(){
- // 4K needs more than 44 pixels per projected unit for 1700%. Pan still uses the terrain bounds.
+ // 4K needs more than 44 pixels per projected unit for the highest stop. Pan still uses the terrain bounds.
  return desktopHUD?Math.max(maxCameraZoom,cameraZoom.overview()*zoomLevels.at(-1)):maxCameraZoom
 }
 function gameCursor(kind='default'){
