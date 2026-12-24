@@ -296,21 +296,60 @@ async function run(){
  assert.equal(await menu.count(),0);assert.equal(await glass.getAttribute('role'),'img')
  // Private frame for the controlling seat. Owner preview never participates in settlement.
  await p.evaluate(config=>{
-  globalThis.liveFrame=(energy,amount)=>{
+  globalThis.liveFrame=(energy,amount,change={})=>{
+   Object.assign(config.visual,change)
    const band=Object.values(config.thresholds).find(row=>energy>=row.min)
    v.hud.spirit({instance:'actor1',snapshot:{config,band,energy,houses:[{house:'home',amount,capacity:100,available:Math.floor(amount/10),number:1}]}})
   }
   liveFrame(15,60)
  },{"visual":{"hudEnabled":true,"positionX":0,"positionY":0,"scale":1,"reservoirWidth":48,"reservoirHeight":86,"liquidColor":"#E6A137","borderColor":"#BC9C63","warningColor":"#E27845","barWidth":153,"barHeight":10,"barRadius":6,"barBackground":"#263937","barBorder":"#77877A","fontSize":12,"showPercentage":true,"showNumeric":false,"showStatus":true,"showTooltip":true,"increaseMs":550,"decreaseMs":650,"colorMs":300,"gap":10},"energy":{"maximum":100,"minimum":0,"initial":100,"global":1,"onlineDay":1,"onlineNight":2,"offlineDay":0.5,"offlineNight":0.5,"idle":1,"walking":1,"running":2,"home":0.5,"resting":0,"enabled":true,"offlineEnabled":true},"reservoir":{"enabled":true,"capacity":100,"maximum":100,"initial":100,"low":20,"critical":10,"asset":"nautilus-a","distance":1.5,"placement":"right","interaction":true},"inhale":{"enabled":true,"cost":10,"recovery":20,"duration":3,"cooldown":5,"distance":1.5,"animationId":"spirit_inhale","sound":false,"volume":0.5,"partial":false,"minimum":0},"refill":{"enabled":true,"amount":20,"duration":3,"cooldown":60,"distance":1.5,"partial":true,"animationId":"spirit_refill","sound":false,"source":"owner","testEnabled":false},"thresholds":{"Inspired":{"name":"Inspired","nameVi":"Tràn cảm hứng","min":80,"max":100,"color":"#3B9963","speed":1.1,"playback":1.1,"walking":true,"running":true,"interactions":true,"enabled":true},"Comfortable":{"name":"Comfortable","nameVi":"Thoải mái","min":60,"max":80,"color":"#83AD65","speed":1,"playback":1,"walking":true,"running":true,"interactions":true,"enabled":true},"Normal":{"name":"Normal","nameVi":"Bình thường","min":40,"max":60,"color":"#C2AA56","speed":1,"playback":1,"walking":true,"running":true,"interactions":true,"enabled":true},"Tired":{"name":"Tired","nameVi":"Mệt mỏi","min":20,"max":40,"color":"#D08B4D","speed":0.8,"playback":0.8,"walking":true,"running":true,"interactions":true,"enabled":true},"Exhausted":{"name":"Exhausted","nameVi":"Kiệt sức","min":0,"max":20,"color":"#B85B55","speed":0.6,"playback":0.6,"walking":true,"running":false,"interactions":true,"enabled":true}}})
+ await p.mouse.move(800,620)
+ const edge=await $('#captainTools').evaluate(el=>-parseFloat(getComputedStyle(el,'::before').left))
  for(const width of [1920,2560,3840]){
   await p.setViewportSize({width,height:width*9/16})
-  const [face,tank,bar]=await Promise.all(['#captainControl','.spiritGlass','.spiritEnergy'].map(s=>$(s).boundingBox()))
-  assert.ok(tank.y>face.y+face.height&&bar.x>=tank.x+tank.width&&bar.x+bar.width<width/3)
+  const [group,tank,bar,track]=await Promise.all(['#captainTools','.spiritGlass','.spiritEnergy','.spiritTrack'].map(s=>$(s).boundingBox()))
+  assert.equal(bar.x,group.x-edge);assert.equal(track.width,group.width+2*edge)
+  assert.equal(bar.y-group.y-group.height-edge,12)
+  assert.equal(track.height,10)
+  assert.equal(tank.x,group.x-edge);assert.equal(tank.width,40);assert.equal(tank.height,110)
+  assert.equal(tank.y-track.y-track.height,24)
+  assert.equal(await $('.spiritHeading b').textContent(),'SPIRIT ENERGY')
+  await shot('Spirit-Layout-'+width)
   assert.equal(await $('.spiritTrack').getAttribute('aria-valuenow'),'15')
   assert.equal(await $('.spiritValue strong').textContent(),'60%')
  }
  await p.waitForTimeout(740)
  assert.equal(await $('.spiritTrack i').evaluate(i=>getComputedStyle(i).backgroundColor),'rgb(184, 91, 85)')
+ // The width follows the live wallet row without waiting for a new spirit packet.
+ await p.evaluate(()=>document.querySelector('#walletCluster').style.minWidth='260px')
+ assert.equal((await $('.spiritTrack').boundingBox()).width,(await $('#captainTools').boundingBox()).width+2*edge)
+ await p.evaluate(()=>liveFrame(87,65))
+ await p.waitForTimeout(810)
+ await shot('Spirit-Layout-Inspired')
+ const apply=patch=>p.evaluate(patch=>liveFrame(15,60,patch),patch)
+ await apply({matchAvatarWidth:false,barWidth:177,barMarginTop:8,barMarginBottom:4,barShowTitle:false,
+  reservoirEnabled:true,reservoirX:10,reservoirY:8,reservoirScale:1,glassOpacity:.55,capColor:'#099ff4',baseColor:'#adbbcd',
+  showMarks:false,reservoirTitle:false,reservoirPercentage:false,showInhalations:false,reservoirIncreaseMs:50,reservoirDecreaseMs:120})
+ const liveBounds=async()=>Promise.all(['.spiritGlass','.spiritTrack'].map(s=>$(s).boundingBox()))
+ const [tank,bar]=await liveBounds()
+ assert.equal(bar.width,177)
+ assert.equal(tank.x,bar.x+10)
+ assert.equal(tank.y-bar.y-bar.height,22)
+ assert.ok(await $('.spiritValue').isHidden())
+ assert.equal(await glass.getAttribute('data-marks'),'false')
+ await apply({reservoirWidth:61,reservoirScale:1.25})
+ assert.deepEqual((await liveBounds())[1],bar)
+ const larger=(await liveBounds())[0]
+ assert.equal(larger.width,76.25)
+ await apply({barHeight:20,scale:1.25})
+ assert.equal((await liveBounds())[0].width,larger.width)
+ assert.equal((await liveBounds())[0].height,larger.height)
+ await apply({hudEnabled:false})
+ assert.ok(await $('.spiritEnergy').isHidden()&&await glass.isVisible())
+ await apply({hudEnabled:true,reservoirEnabled:false})
+ assert.ok(await $('.spiritEnergy').isVisible()&&await glass.isHidden())
+ await apply({reservoirEnabled:true,reservoirPercentage:true,showTooltip:false})
+ assert.ok(await $('#spiritTip').isHidden())
  await p.evaluate(()=>liveFrame(85,0))
  await p.waitForTimeout(780)
  assert.equal(await $('.spiritTrack i').evaluate(i=>getComputedStyle(i).backgroundColor),'rgb(59, 153, 99)')

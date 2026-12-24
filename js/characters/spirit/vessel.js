@@ -15,7 +15,13 @@ export class Motion {
     this.phase=mod(this.phase+clamp(p.liquidAnimationSpeed,0,3)*dt*tau/6,tau);
     const target=clamp(p.spiritLevel);
     const duration=target>this.level?p.increaseMs:p.decreaseMs;
-    this.level+=(target-this.level)*(duration===0?1:-Math.expm1(-dt/(duration==null ? .15 : duration/5000)));
+    if(duration==null)this.level+=(target-this.level)*(-Math.expm1(-dt/.15));
+    else if(target!==this.level){
+      if(this.target!==target){this.target=target;this.startLevel=this.level;this.elapsed=0}
+      this.elapsed+=dt*1000
+      const q=duration===0?1:clamp(this.elapsed/duration)
+      this.level=this.startLevel+(target-this.startLevel)*q*q*(3-2*q)
+    }
     if(Math.abs(target-this.level)<.0001)this.level=target;
     if(active) {
       this.returning=null;
@@ -96,6 +102,14 @@ function create(images,settings={}) {
         sc.globalAlpha=i?f:1-f;
         if(sc.globalAlpha>0)sc.drawImage(metal,k%12*192,Math.floor(k/12)*256,192,256,0,0,192,256);
       }
+      if(motion.params.capColor){
+        sc.globalCompositeOperation='source-atop'
+        sc.globalAlpha=.52
+        sc.fillStyle=motion.params.capColor
+        sc.fillRect(0,0,192,128)
+        sc.fillStyle=motion.params.baseColor
+        sc.fillRect(0,128,192,128)
+      }
       lastFrame=frame;
     }
     ctx.drawImage(scratch,0,0,192,128,0,0,192,128);
@@ -119,7 +133,7 @@ function create(images,settings={}) {
       ctx.drawImage(images.liquid,0,251,384,789,0,top-4,192,height+7);
       ctx.globalCompositeOperation='source-atop';
       if(motion.params.tint){
-        ctx.globalAlpha=.76;ctx.fillStyle=motion.params.tint;ctx.fillRect(38,top-5,116,height+10);ctx.globalAlpha=1;
+        ctx.globalAlpha=.89;ctx.fillStyle=motion.params.tint;ctx.fillRect(38,top-5,116,height+10);ctx.globalAlpha=1;
       }
       ctx.fillStyle='rgba(0,27,42,'+clamp((1-g)*.75+(1-l)*.115)+')';
       ctx.fillRect(38,top-5,116,height+10);
@@ -140,9 +154,16 @@ function create(images,settings={}) {
       ctx.globalAlpha=clamp(.52+.46*g)*clamp(height);
       const sy=Math.min(1,height/7);
       ctx.drawImage(images.surface,0,624,384,26,-96,-7*sy,192,13*sy);
+      if(motion.params.tint){
+        ctx.fillStyle=motion.params.tint
+        ctx.beginPath();ctx.ellipse(0,0,56,4*sy,0,0,tau);ctx.fill()
+      }
       ctx.restore();
     }
-    ctx.drawImage(images.glass,0,0,192,640);
+    ctx.save()
+    ctx.globalAlpha=motion.params.glassOpacity??1
+    ctx.drawImage(images.glass,0,0,192,640)
+    ctx.restore()
     caps(motion.angle/2.5);
     if(l>0&&g>0){
       // Vị trí và pháp tuyến của tâm khắc được chiếu qua camera trực giao.
@@ -162,7 +183,11 @@ function create(images,settings={}) {
     }
   }
   paint();
-  return {canvas,motion,paint,release(){canvas.remove();canvas.width=scratch.width=0}};
+  return {canvas,motion,paint,style(v,tint){
+    if(v.capColor!==motion.params.capColor||v.baseColor!==motion.params.baseColor)lastFrame=-1
+    Object.assign(motion.params,{tint,capColor:v.capColor,baseColor:v.baseColor,glassOpacity:v.glassOpacity,
+     increaseMs:v.reservoirIncreaseMs,decreaseMs:v.reservoirDecreaseMs})
+  },release(){canvas.remove();canvas.width=scratch.width=0}};
 }
 
 // One canvas per active resident, outside the map and its Pixi ticker.
@@ -172,7 +197,8 @@ export async function mountVessel(host,signal,settings={}) {
   let vessel
   try{vessel=create(bank.images,settings)}catch(e){bank.close();throw e}
   const {motion,canvas}=vessel
-  host.replaceChildren(canvas)
+  host.querySelector('img')?.remove()
+  host.append(canvas)
   let raf=0,previous=0,visible=false,next=0
   function tick(now){
     raf=0
@@ -206,7 +232,7 @@ export async function mountVessel(host,signal,settings={}) {
   },{once:true})
   return {
     hover(value){motion.hover=value;wake()},
-    style(v,tint){Object.assign(motion.params,{tint,increaseMs:v.increaseMs,decreaseMs:v.decreaseMs});wake()},
+    style(v,tint){vessel.style(v,tint);wake()},
     level(value){motion.params.spiritLevel=clamp(value);wake()}
   }
 }

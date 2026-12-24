@@ -1,5 +1,5 @@
-import {liveSpirit} from './live.js?v=4782434e31dde86f'
-import {mountVessel,localFile} from './vessel.js?v=ae08b69163558186'
+import {liveSpirit} from './live.js?v=3e8dc53b7fd192c4'
+import {mountVessel,localFile} from './vessel.js?v=33081f1875ac7fe7'
 import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'
 
 // Installed only for the authenticated local character, after the existing portrait.
@@ -21,7 +21,10 @@ export function ResidentHUD(group,session,send){
  still.alt=''
  still.draggable=false
  still.src=localFile('preview.png')
- glass.append(still)
+ const fallback=document.createElement('span')
+ fallback.className='spiritFallback'
+ fallback.innerHTML='<i></i>'
+ glass.append(still,fallback)
  group.append(el)
  let renderer,selected,name,active=false,pending=0,menu,failed=false,over=false
  function refresh(){
@@ -79,7 +82,7 @@ export function ResidentHUD(group,session,send){
    menu.children[1].append(b)
   }
   menu.lastElementChild.onclick=()=>{close();glass.focus({preventScroll:true})}
-  el.append(menu)
+  glass.parentElement.append(menu)
   glass.setAttribute('aria-expanded','true')
   refresh()
   menu.querySelector('button').focus({preventScroll:true})

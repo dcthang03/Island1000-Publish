@@ -1,3 +1,15 @@
+// Resolve a pre-01A.1 snapshot without mutating published versions or saved drafts.
+export function visualLayout(v){
+ if('matchAvatarWidth' in v)return v
+ return {...v,matchAvatarWidth:true,barMarginTop:12,barMarginBottom:0,barShowTitle:true,
+  reservoirEnabled:v.hudEnabled,reservoirX:v.positionX,reservoirY:v.positionY,reservoirScale:v.scale,
+  reservoirWidth:v.reservoirWidth===48?40:v.reservoirWidth,
+  reservoirHeight:v.reservoirHeight===86?110:v.reservoirHeight,gap:v.gap===10?24:v.gap,
+  glassOpacity:0.9,capColor:'#C9A365',baseColor:'#997446',showMarks:true,
+  reservoirTitle:true,reservoirPercentage:v.showPercentage,showInhalations:true,
+  reservoirIncreaseMs:v.increaseMs,reservoirDecreaseMs:v.decreaseMs}
+}
+
 const fmt=n=>Number(n.toFixed(2)).toString()
 const px=n=>n+'px'
 const messages={
@@ -20,46 +32,79 @@ export function liveSpirit(el,tip,glass,t,signal,send){
  const panel=document.createElement('div')
  panel.className='spiritEnergy'
  panel.hidden=true
- panel.innerHTML='<div><b>Spirit Energy</b><strong></strong></div><div class="spiritTrack" role="meter" aria-label="Spirit Energy"><i></i></div><div><span></span><small></small></div>'
- el.append(panel)
+ panel.innerHTML='<div class="spiritHeading"><b>SPIRIT ENERGY</b><span></span><strong></strong></div>'+
+  '<div class="spiritTrack" role="meter" aria-label="Spirit Energy"><i></i></div>'
+ const home=document.createElement('div')
+ home.className='spiritHome'
+ home.append(...el.children)
+ el.append(panel,home)
+ const value=home.querySelector('.spiritValue'),percent=value.querySelector('strong'),title=value.querySelector('span')
+ const remaining=document.createElement('small')
+ value.append(remaining)
+ const heading=panel.firstElementChild,track=panel.lastElementChild
+ let previousLevel
  function paint(preview,renderer){
   const s=packet?.snapshot
   if(!s){
    if(hadLive){el.hidden=true;panel.hidden=true}
    return
   }
-  hadLive=true
-  const {visual:v,reservoir:r,energy}=s.config,h=s.houses[0],pct=s.energy*100/energy.maximum
+  const v=visualLayout(s.config.visual)
+  const {reservoir:r,energy}=s.config,h=s.houses[0],pct=s.energy*100/energy.maximum
   const level=h?h.amount/h.capacity:0,low=h&&level*100<=r.low,critical=h&&level*100<=r.critical
-  el.dataset.live='true';el.hidden=!v.hudEnabled
-  Object.assign(el.style,{left:px(v.positionX),top:px(80+v.positionY),transform:'scale('+v.scale+')',gap:'4px '+px(v.gap),fontSize:px(v.fontSize)})
-  const color=low?v.warningColor:v.liquidColor
-  el.style.setProperty('--sp-liquid',color)
-  el.style.setProperty('--sp-border',critical?v.warningColor:v.borderColor)
-  el.style.setProperty('--sp-fill',100*(preview??level)+'%')
-  glass.hidden=!r.enabled
+  el.dataset.live='true'
+  panel.hidden=!v.hudEnabled
+  home.hidden=!v.reservoirEnabled||!r.enabled
+  el.hidden=panel.hidden&&home.hidden
+  // Absolute stack follows the intrinsic width of #captainTools, without contributing to it.
+  const scale=v.scale
+  Object.assign(panel.style,{left:px(v.positionX),top:px(v.positionY),
+   width:v.matchAvatarWidth?'100%':px(v.barWidth*scale),
+   marginTop:px(v.barMarginTop),marginBottom:px(v.barMarginBottom),fontSize:px(v.fontSize*scale)})
+  const status=v.showStatus?t(s.band.nameVi,s.band.name):''
+  heading.firstElementChild.hidden=!v.barShowTitle
+  heading.children[1].textContent=status
+  heading.children[1].title=status
+  heading.lastElementChild.textContent=[v.showNumeric?fmt(s.energy)+' / '+energy.maximum:'',
+   v.showPercentage?fmt(pct)+'%':''].filter(Boolean).join(' · ')
+  heading.hidden=!(v.barShowTitle||status||v.showNumeric||v.showPercentage)
+  track.setAttribute('aria-valuenow',String(pct))
+  track.setAttribute('aria-valuetext',fmt(pct)+'% '+status)
+  Object.assign(track.style,{height:px(v.barHeight*scale),borderRadius:px(v.barRadius*scale),background:v.barBackground,borderColor:v.barBorder})
+  if(pct!==last||!hadLive)track.firstChild.style.setProperty('--energy-time',(pct>last?v.increaseMs:v.decreaseMs)+'ms')
+  Object.assign(track.firstChild.style,{transitionDuration:'var(--energy-time), '+v.colorMs+'ms',width:pct+'%',backgroundColor:s.band.color})
+  last=pct
+  hadLive=true
+
+  const color=low?v.warningColor:v.liquidColor,fill=preview??level
+  Object.assign(home.style,{left:px(v.reservoirX),top:px(v.reservoirY),marginTop:px(v.gap),
+   transform:'scale('+v.reservoirScale+')'})
+  home.style.setProperty('--sp-liquid',color)
+  home.style.setProperty('--sp-border',critical?v.warningColor:v.borderColor)
+  home.style.setProperty('--sp-cap',v.capColor)
+  home.style.setProperty('--sp-base',v.baseColor)
+  home.style.setProperty('--sp-opacity',v.glassOpacity)
+  if(previousLevel!==fill)home.style.setProperty('--sp-time',(fill>previousLevel?v.reservoirIncreaseMs:v.reservoirDecreaseMs)+'ms')
+  previousLevel=fill
+  home.style.setProperty('--sp-fill',100*fill+'%')
   glass.dataset.asset=r.asset
+  glass.dataset.marks=String(v.showMarks)
   Object.assign(glass.style,{width:px(v.reservoirWidth),height:px(v.reservoirHeight)})
   renderer?.style?.(v,color)
-  const value=el.querySelector('.spiritValue')
-  value.hidden=!v.showPercentage||!r.enabled
-  value.querySelector('strong').style.color=low?v.warningColor:v.liquidColor
-  if(!h&&preview==null)value.querySelector('strong').textContent='—'
-  panel.hidden=false;panel.style.width=px(v.barWidth)
-  panel.querySelector('strong').textContent=v.showPercentage?fmt(pct)+'%':''
-  panel.querySelector('span').textContent=v.showStatus?t(s.band.nameVi,s.band.name):''
-  panel.querySelector('small').textContent=v.showNumeric?fmt(s.energy)+' / '+energy.maximum:''
-  const track=panel.children[1]
-  track.setAttribute('aria-valuenow',fmt(pct))
-  Object.assign(track.style,{height:px(v.barHeight),borderRadius:px(v.barRadius),background:v.barBackground,borderColor:v.barBorder})
-  Object.assign(track.firstChild.style,{transition:'width '+(pct>last?v.increaseMs:v.decreaseMs)+'ms ease, background-color '+v.colorMs+'ms',width:pct+'%',backgroundColor:s.band.color})
-  last=pct
+  title.textContent='HOME SPIRIT'
+  title.hidden=!v.reservoirTitle
+  percent.hidden=!v.reservoirPercentage
+  percent.textContent=h||preview!=null?fmt(fill*100)+'%':'—'
+  percent.style.color=low?v.warningColor:'#ffdfa3'
+  remaining.hidden=!v.showInhalations||!h||preview!=null
+  remaining.textContent=h?h.available+' '+t('lượt hít',h.available===1?'inhale left':'inhalations left'):''
+  value.hidden=title.hidden&&percent.hidden&&remaining.hidden
   tip.hidden=!v.showTooltip
   if(preview==null){
    tip.children[0].textContent=t('Bình SPIRIT tại nhà','Home Spirit Reservoir')+(h?' · #'+h.number:'')
    tip.children[1].textContent=h?t('Hiện có','Current Capacity')+' '+fmt(h.amount)+'\n'+t('Dung tích tối đa','Maximum Capacity')+' '+h.capacity:t('Chưa sở hữu nhà','No home assigned')
    tip.children[2].textContent=h?t('Còn lại','Remaining Percentage')+' '+fmt(level*100)+'%\n'+t('Số lần hít','Available Inhalations')+' '+h.available:''
-   glass.setAttribute('aria-label',tip.innerText)
+   glass.setAttribute('aria-label',tip.children[0].textContent+' '+percent.textContent)
   }
   draw()
  }
