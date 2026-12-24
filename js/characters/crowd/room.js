@@ -1,4 +1,4 @@
-import {ResidentHUD} from '../spirit/resident-hud.js?v=5065ba77260b56a9'
+import {ResidentHUD} from '../spirit/resident-hud.js?v=8f029cde7180ed89'
 import {NpcDialog} from './npc-dialog.js?v=b066b0f384d52485'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
@@ -15,7 +15,7 @@ import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
 import {inspect as inspectCaptain} from '../preview.js?v=404545e761e7882b'
 import {Encounters} from './meet.js?v=870699aa77d7dff6'
-import {Link} from './link.js?v=fc3031b456050109'
+import {Link} from './link.js?v=57cb910107ffa9ae'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -91,7 +91,7 @@ class RoomView{
  enableResident(actor){
   if(!this.resident?.live()||actor.appearanceId!==this.resident.appearance||actor.appearanceId==='NPC_001')throw Error('character')
   this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
-  if(desktopHUD)this.hud=ResidentHUD(this.portrait.group,this.resident)
+  if(desktopHUD)this.hud=ResidentHUD(this.portrait.group,this.resident,b=>this.link?.send('spirit',b))
   this.portrait.group.hidden=true
  }
  connectResident(){

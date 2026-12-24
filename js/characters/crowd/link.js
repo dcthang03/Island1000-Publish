@@ -292,6 +292,10 @@ export class Link{
      this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.actions===1?{actions:1}:{})})
      return
     }
+    if(f.type==='spirit'){
+     if(this.active&&this.online&&f.seat===this.seat)this.view.hud?.spirit(f)
+     return
+    }
     if(f.type==='actionResult'){
      if(f.seat!==this.seat)return
      if(f.reason==='order')return this.restart()
@@ -311,7 +315,7 @@ export class Link{
      else this.sync()
      return
     }
-    if(f.type==='watch'){this.view.chat.reset();this.view.encounters.reset();this.active=false;this.intent.clear();this.view.camera.free();this.view.renderControls();this.status('Đã kết nối');notice('Cửa sổ khác đã tiếp quản.');return}
+    if(f.type==='watch'){this.view.hud?.spirit(null);this.view.chat.reset();this.view.encounters.reset();this.active=false;this.intent.clear();this.view.camera.free();this.view.renderControls();this.status('Đã kết nối');notice('Cửa sổ khác đã tiếp quản.');return}
     if(f.type==='ok'){this.intent.ack(f);return}
 
     if(f.type!=='frame'||f.no<=this.last)return
@@ -322,14 +326,15 @@ export class Link{
      return
     }
     if(this.last&&(f.seat!==this.seat||f.own!==this.own||f.epoch!==this.epoch||this.active&&!f.active)){
-     this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
+     this.view.hud?.spirit(null);this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
     }
-    if(f.full){this.hud=f.hud;this.pace=f.pace===1;this.chatPayments=f.chatPayments===true;this.pointNow=f.pointNow===true;this.facing=f.face===true}
+    if(f.full){this.spirit=f.spirit===1;this.hud=f.hud;this.pace=f.pace===1;this.chatPayments=f.chatPayments===true;this.pointNow=f.pointNow===true;this.facing=f.face===true}
     this.diag.frame(f,this.last)
     globalThis.islandClock?.sync(f.time,this.diag.ping,f.clock)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
     this.online=true
     this.view.frame(f)
+    if(this.spirit&&f.full&&f.active)this.view.hud?.expectSpirit()
     if(Number.isSafeInteger(f.configVersion)&&f.configVersion>=0&&(f.full||this.configVersion!==f.configVersion)){
      this.configVersion=f.configVersion
      this.post(ws,{op:'configAck',epoch:f.epoch,version:f.configVersion})
@@ -353,6 +358,7 @@ export class Link{
   }
  }
  down(text,keepCancel=false){
+  this.view.hud?.spirit(null)
   this.view.chat.reset()
   if(!keepCancel)this.intent.clear()
   this.online=this.active=false

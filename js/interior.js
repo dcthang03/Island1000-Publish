@@ -17,6 +17,7 @@ function roomControls(){
  $('#roomClose').onclick=hideFloor
 }
 function drawFloor(){
+ dispatchEvent(new CustomEvent('spirit-floor',{detail:floorNo===1?visiting?.remote?.id:null}))
  for(const el of $$('[data-floor]'))pressed(el,Number(el.dataset.floor)===floorNo)
  const canvas=$('#room canvas'),c=canvas.getContext('2d'),m=models[visiting.residence.modelId]
  const designsPerStyle={S:10,M:5,L:5},unitsPerMetre=4

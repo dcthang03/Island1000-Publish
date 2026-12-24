@@ -429,3 +429,45 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC.reading:has(.npc-dialog:not(.compact,[hidden])) #hudTop #mapZoom,
 .hudPC.reading:has(.npc-dialog:not([hidden])) #zoom{right:calc(var(--hud-right) + 418px)}
 .hudPC:not(.shared):has(#captainTools) header nav.glass{position:fixed;left:24px;top:auto;bottom:80px;transform:none}
+
+/* A live, seat-scoped snapshot replaces the standalone Nautilus preview. */
+.hudPC #spiritVessel[data-live]{
+ transform-origin:top left;grid-template-columns:auto auto;align-items:center;padding:8px 12px;
+ background:var(--naval);border:var(--naval-line);border-radius:15px;box-shadow:var(--naval-shadow)
+}
+#spiritVessel[data-live] [hidden],.hudPC #spiritVessel[data-live][hidden]{display:none!important}
+#spiritVessel[data-live] .spiritGlass{grid-area:1/1;aspect-ratio:auto}
+#spiritVessel[data-live] .spiritGlass canvas{width:126%;height:120%}
+#spiritVessel[data-live] .spiritGlass img{width:100%}
+#spiritVessel[data-live] .spiritGlass::after{
+ content:"";position:absolute;left:20%;top:14%;height:72%;width:14%;pointer-events:none;
+ background:repeating-linear-gradient(to bottom,var(--sp-border) 0 1px,transparent 1px 12.5%)
+}
+#spiritVessel[data-live] .spiritGlass::before{
+ content:"";position:absolute;inset:13% 17%;border-radius:8px;border:1px solid var(--sp-border)
+}
+.spiritGlass[data-asset=glass]::before,.spiritGlass:not(:has(canvas))[data-asset]::before{
+ background:linear-gradient(to top,var(--sp-liquid) var(--sp-fill),transparent var(--sp-fill))
+}
+.spiritGlass[data-asset=glass]>*{visibility:hidden}
+#spiritVessel[data-live] .spiritValue{grid-area:2/1;width:auto;padding:0}
+#spiritVessel[data-live] .spiritValue strong{font-size:.92em}
+#spiritVessel[data-live] .spiritValue span{display:none}
+#spiritVessel[data-live] #spiritTip{top:0;white-space:pre-line;font-size:12px}
+.spiritEnergy{grid-area:1/2/3/3;display:grid;gap:6px;font-variant-numeric:tabular-nums}
+.spiritEnergy>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+.spiritEnergy span{color:#ecdfc1}
+.spiritEnergy strong{font-size:1.12em}
+.spiritTrack{overflow:hidden;border:1px solid}
+.spiritTrack i{display:block;height:100%;width:0}
+#spiritStation{
+ display:flex;align-items:center;gap:12px;padding:8px 12px;background:#112e36;color:#fbf5dc;
+ border:1px solid #ad925b;border-radius:14px;position:absolute;bottom:74px;right:4%;flex-wrap:wrap;
+ max-width:92%;font:500 13px var(--sans);box-shadow:0 5px 25px #081b2940
+}
+#spiritStation[data-placement=left]{left:4%;right:auto}
+#spiritStation[data-placement=center]{right:50%;transform:translateX(50%);width:max-content}
+#spiritStation button{background:#f5da9b;color:#18333a;gap:8px;font-size:13px}
+#spiritStation button:first-child{background:#183945;color:#ffebbc}
+#spiritStation i{display:inline-block;width:14px;height:38px;border:1px solid #ebcc8d;border-radius:6px;box-shadow:inset 3px 0 #fff3}
+#spiritStation button:disabled{opacity:.58}

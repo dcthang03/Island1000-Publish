@@ -261,7 +261,7 @@ const islandAudio=(()=>{
  }
  let workId=0
  const enabled=()=>ctx&&ready&&!paused&&prefs.sfx&&!prefs.mute&&prefs.master
- async function effect(key){
+ async function effect(key,scale=1){
   if(!enabled()||!tracks.has('sfx/'+key))return
   const loop=key==='construction',id=workId,at=performance.now()
   try{
@@ -275,8 +275,9 @@ const islandAudio=(()=>{
     node.onended=()=>{node.disconnect();level.disconnect()}
     workSound={node,level}
    }else{
-    node.connect(buses.sfx)
-    node.onended=()=>node.disconnect()
+    const level=gain(buses.sfx,Math.max(0,Math.min(1,scale)))
+    node.connect(level)
+    node.onended=()=>{node.disconnect();level.disconnect()}
    }
    node.start()
   }catch{}

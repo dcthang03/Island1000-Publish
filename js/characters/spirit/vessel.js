@@ -14,7 +14,8 @@ export class Motion {
     const p=this.params,active=!!(this.hover&&p.hoverRotationEnabled);
     this.phase=mod(this.phase+clamp(p.liquidAnimationSpeed,0,3)*dt*tau/6,tau);
     const target=clamp(p.spiritLevel);
-    this.level+=(target-this.level)*(-Math.expm1(-dt/.15));
+    const duration=target>this.level?p.increaseMs:p.decreaseMs;
+    this.level+=(target-this.level)*(duration===0?1:-Math.expm1(-dt/(duration==null ? .15 : duration/5000)));
     if(Math.abs(target-this.level)<.0001)this.level=target;
     if(active) {
       this.returning=null;
@@ -117,6 +118,9 @@ function create(images,settings={}) {
       ctx.lineTo(152,bottom);ctx.quadraticCurveTo(96,bottom+3.7,40,bottom);ctx.clip();
       ctx.drawImage(images.liquid,0,251,384,789,0,top-4,192,height+7);
       ctx.globalCompositeOperation='source-atop';
+      if(motion.params.tint){
+        ctx.globalAlpha=.76;ctx.fillStyle=motion.params.tint;ctx.fillRect(38,top-5,116,height+10);ctx.globalAlpha=1;
+      }
       ctx.fillStyle='rgba(0,27,42,'+clamp((1-g)*.75+(1-l)*.115)+')';
       ctx.fillRect(38,top-5,116,height+10);
       ctx.globalCompositeOperation='lighter';ctx.globalAlpha=clamp(.21*g*pulse);
@@ -202,6 +206,7 @@ export async function mountVessel(host,signal,settings={}) {
   },{once:true})
   return {
     hover(value){motion.hover=value;wake()},
+    style(v,tint){Object.assign(motion.params,{tint,increaseMs:v.increaseMs,decreaseMs:v.decreaseMs});wake()},
     level(value){motion.params.spiritLevel=clamp(value);wake()}
   }
 }

@@ -1,10 +1,11 @@
-import {mountVessel,localFile} from './vessel.js?v=19f1179a99a58769'
+import {liveSpirit} from './live.js?v=4782434e31dde86f'
+import {mountVessel,localFile} from './vessel.js?v=ae08b69163558186'
 import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'
 
 // Installed only for the authenticated local character, after the existing portrait.
-export function ResidentHUD(group,session){
+export function ResidentHUD(group,session,send){
  const {signal}=session.life
- const data=spiritData(session)
+ const data=spiritData(session,id=>live.read(id))
  const t=(vi,en)=>islandLocale.lang==='en'?en:vi
  group.classList.add('residentHUD')
  islandWallet.mount(group)
@@ -15,6 +16,7 @@ export function ResidentHUD(group,session){
   '<div class="spiritValue"><strong></strong><span>SPIRIT</span></div>'+
   '<div id="spiritTip" role="tooltip"><b></b><span></span><small></small></div>'
  const glass=el.firstElementChild,tip=el.querySelector('#spiritTip'),percent=el.querySelector('strong')
+ const live=liveSpirit(el,tip,glass,t,signal,send)
  const still=new Image()
  still.alt=''
  still.draggable=false
@@ -34,6 +36,7 @@ export function ResidentHUD(group,session){
    source==='owner'?t('Xem thử của chủ đảo','Island Owner preview'):
    source==='preview'?(data.owner()?t('Giá trị xem trước · Bấm để thử','Preview · Click to test'):t('Giá trị xem trước','Preview value')):''
   still.hidden=level!==1
+  live.paint(source==='owner'?level:null,renderer)
   renderer?.level(level)
   if(menu){
    menu.querySelector('strong').textContent=t('Xem thử Spirit','Preview Spirit')
@@ -123,14 +126,20 @@ export function ResidentHUD(group,session){
   refresh()
  })
  return {
+  expectSpirit(){if(!live.read(selected))el.hidden=true},
+  spirit(p){
+   if(p&&(!active||!selected||p.instance!==selected))return
+   live.receive(p);refresh()
+   if(p&&!p.snapshot)el.hidden=true
+  },
   sync(actor,enabled){
    if(active!==enabled){
     active=enabled
-    if(!enabled){over=false;renderer?.hover(false);close()}
+    if(!enabled){live.receive(null);over=false;renderer?.hover(false);close()}
    }
    if(!active||!actor)return
    const key=actor.instanceId??actor.id
-   if(key!==selected){selected=key;data.select(key);close()}
+   if(key!==selected){live.receive(null);selected=key;data.select(key);close()}
    if(name!==actor.displayName){name=actor.displayName;islandWallet.characterName(name)}
   }
  }

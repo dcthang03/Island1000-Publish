@@ -294,6 +294,36 @@ async function run(){
  await evaluate(()=>login('resident'));await waitReady()
  await glass.click()
  assert.equal(await menu.count(),0);assert.equal(await glass.getAttribute('role'),'img')
+ // Private frame for the controlling seat. Owner preview never participates in settlement.
+ await p.evaluate(config=>{
+  globalThis.liveFrame=(energy,amount)=>{
+   const band=Object.values(config.thresholds).find(row=>energy>=row.min)
+   v.hud.spirit({instance:'actor1',snapshot:{config,band,energy,houses:[{house:'home',amount,capacity:100,available:Math.floor(amount/10),number:1}]}})
+  }
+  liveFrame(15,60)
+ },{"visual":{"hudEnabled":true,"positionX":0,"positionY":0,"scale":1,"reservoirWidth":48,"reservoirHeight":86,"liquidColor":"#E6A137","borderColor":"#BC9C63","warningColor":"#E27845","barWidth":153,"barHeight":10,"barRadius":6,"barBackground":"#263937","barBorder":"#77877A","fontSize":12,"showPercentage":true,"showNumeric":false,"showStatus":true,"showTooltip":true,"increaseMs":550,"decreaseMs":650,"colorMs":300,"gap":10},"energy":{"maximum":100,"minimum":0,"initial":100,"global":1,"onlineDay":1,"onlineNight":2,"offlineDay":0.5,"offlineNight":0.5,"idle":1,"walking":1,"running":2,"home":0.5,"resting":0,"enabled":true,"offlineEnabled":true},"reservoir":{"enabled":true,"capacity":100,"maximum":100,"initial":100,"low":20,"critical":10,"asset":"nautilus-a","distance":1.5,"placement":"right","interaction":true},"inhale":{"enabled":true,"cost":10,"recovery":20,"duration":3,"cooldown":5,"distance":1.5,"animationId":"spirit_inhale","sound":false,"volume":0.5,"partial":false,"minimum":0},"refill":{"enabled":true,"amount":20,"duration":3,"cooldown":60,"distance":1.5,"partial":true,"animationId":"spirit_refill","sound":false,"source":"owner","testEnabled":false},"thresholds":{"Inspired":{"name":"Inspired","nameVi":"Tràn cảm hứng","min":80,"max":100,"color":"#3B9963","speed":1.1,"playback":1.1,"walking":true,"running":true,"interactions":true,"enabled":true},"Comfortable":{"name":"Comfortable","nameVi":"Thoải mái","min":60,"max":80,"color":"#83AD65","speed":1,"playback":1,"walking":true,"running":true,"interactions":true,"enabled":true},"Normal":{"name":"Normal","nameVi":"Bình thường","min":40,"max":60,"color":"#C2AA56","speed":1,"playback":1,"walking":true,"running":true,"interactions":true,"enabled":true},"Tired":{"name":"Tired","nameVi":"Mệt mỏi","min":20,"max":40,"color":"#D08B4D","speed":0.8,"playback":0.8,"walking":true,"running":true,"interactions":true,"enabled":true},"Exhausted":{"name":"Exhausted","nameVi":"Kiệt sức","min":0,"max":20,"color":"#B85B55","speed":0.6,"playback":0.6,"walking":true,"running":false,"interactions":true,"enabled":true}}})
+ for(const width of [1920,2560,3840]){
+  await p.setViewportSize({width,height:width*9/16})
+  const [face,tank,bar]=await Promise.all(['#captainControl','.spiritGlass','.spiritEnergy'].map(s=>$(s).boundingBox()))
+  assert.ok(tank.y>face.y+face.height&&bar.x>=tank.x+tank.width&&bar.x+bar.width<width/3)
+  assert.equal(await $('.spiritTrack').getAttribute('aria-valuenow'),'15')
+  assert.equal(await $('.spiritValue strong').textContent(),'60%')
+ }
+ await p.waitForTimeout(740)
+ assert.equal(await $('.spiritTrack i').evaluate(i=>getComputedStyle(i).backgroundColor),'rgb(184, 91, 85)')
+ await p.evaluate(()=>liveFrame(85,0))
+ await p.waitForTimeout(780)
+ assert.equal(await $('.spiritTrack i').evaluate(i=>getComputedStyle(i).backgroundColor),'rgb(59, 153, 99)')
+ assert.equal(await $('.spiritValue strong').textContent(),'0%')
+ await p.evaluate(()=>{
+  v.link.send=(op,data)=>orders.push([op,data])
+  document.querySelector('#room').showModal()
+  dispatchEvent(new CustomEvent('spirit-floor',{detail:'home'}))
+ })
+ await $('#spiritStation button').click()
+ await $('#spiritStation button:last-child').click()
+ assert.equal(await evaluate(()=>orders.at(-1)[1].task),'enter')
+ await p.evaluate(()=>document.querySelector('#room').close())
  await evaluate(()=>logout())
  assert.equal(await $('#spiritVessel').count(),0)
  assert.deepEqual(errors,[])
