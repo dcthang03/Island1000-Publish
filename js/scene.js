@@ -437,6 +437,7 @@ function overlay(ms){
  npcSystem?.control?.paint(g,ms)
  g.restore()
  if(draft)measurements(g,draft)
+ nightLighting.paint(g,ms)
  positionBubbles()
 }
 let lastFx=0
@@ -449,3 +450,4 @@ function animate(ms){
  }
  requestAnimationFrame(animate)
 }
+
