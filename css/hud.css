@@ -523,7 +523,8 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  box-shadow:inset 0 0 0 1px #fff7bf4a,0 4px 14px #0a1a302f
 }
 #aiSpirit span{align-self:end}
-#aiSpirit [role=img]{
+#aiSpirit [role=button]{
+ cursor:pointer;border-radius:10px;
  grid-column:1;grid-row:1/6;align-self:center;position:relative;
  height:clamp(94px,25vh - 120px,150px);aspect-ratio:0.3
 }
@@ -535,6 +536,40 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #aiSpirit small:empty,#aiSpirit em:empty{display:none}
 #aiSpirit button{align-self:start;font:inherit;color:#ffdf80;border:1px solid #fadc7859;background:#85682040;border-radius:16px;margin-top:5px;padding:3px 13px}
 #aiSpirit.stale section{opacity:.78}
+#aiSpirit [role=button]:focus-visible{outline:2px solid #ffcf28}
+#spiritRefill{
+ box-sizing:border-box;width:430px;max-width:calc(100vw - 48px);max-height:calc(100dvh - 48px);
+ margin:auto;inset:0;padding:24px;border-radius:22px;border:1px solid #e7ce9261;
+ background:linear-gradient(150deg,#173644,#0b202d 80%);color:#fff5da;box-shadow:0 18px 64px #08162170;
+ font:500 14px/1.45 var(--sans);font-variant-numeric:tabular-nums;overscroll-behavior:contain
+}
+#spiritRefill::backdrop{background:#00111d66}
+#spiritRefill .rfHead,#spiritRefill .rfActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#spiritRefill h2{color:#fff7e2;font:700 24px/1.25 var(--sans);margin:2px 0 6px}
+#spiritRefill small{letter-spacing:.15em;color:#ffdb75;font-size:10px;font-weight:700}
+#spiritRefill .rfPrice,#spiritRefill dt{color:#c6d9dc}
+#spiritRefill .rfTrack{position:relative;overflow:hidden;border-radius:5px;height:8px;background:#061923;margin:14px 0 20px}
+#spiritRefill .rfTrack>*{position:absolute;inset:0 auto 0 0;background:#a58a41;width:0}
+#spiritRefill .rfTrack i{background:#ffcf28;z-index:1}
+#spiritRefill .rfInputs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#spiritRefill label{font-size:13px;min-width:0}
+#spiritRefill input{display:block;margin-top:6px;width:100%;box-sizing:border-box;border-radius:10px;
+ padding:10px 12px;background:#091e2b;border:1px solid #7394a1;color:#fff;font:600 16px var(--sans)}
+#spiritRefill button{border:1px solid #acc5cd66;border-radius:12px;font:600 14px var(--sans);
+ min-height:38px;padding:8px 14px;background:#234655;color:#f9efdc}
+#spiritRefill button:enabled:hover{filter:brightness(1.15)}
+#spiritRefill :focus-visible{outline:2px solid #f7d77c;outline-offset:2px}
+#spiritRefill :disabled{opacity:.55;cursor:default}
+#spiritRefill .rfClose{font-size:22px;padding:0;width:38px}
+#spiritRefill .rfFull{width:100%;margin-top:12px;color:#ffdc81}
+#spiritRefill .rfFull[aria-pressed=true]{border-color:#ffdc81}
+#spiritRefill dl{display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:7px;margin:18px 0 0}
+#spiritRefill dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:600}
+#spiritRefill dd:last-child,#spiritRefill dt:last-of-type{border-top:1px solid #a5c8d43b;color:#ffdf80;font-size:17px;padding-top:10px;margin-top:4px}
+#spiritRefill [role=status]{min-height:20px;color:#ffdf93;margin:10px 0;overflow-wrap:anywhere}
+#spiritRefill .rfPay{background:#ffda7e;color:#122c37;overflow-wrap:anywhere}
+#spiritRefill .rfList{margin-top:12px;max-height:150px;overflow:auto;font-size:12px;white-space:pre-line}
+#spiritRefill .rfList p{border-top:1px solid #a5c8d43b;padding:9px 0;margin:0}
 .aiFallback:before{
  content:"";position:absolute;left:21%;bottom:19%;width:58%;height:calc(var(--fill)*.62);background:var(--ink);
  border-radius:20%;box-shadow:0 0 4px var(--ink);transition:height .65s ease-in-out;z-index:-1

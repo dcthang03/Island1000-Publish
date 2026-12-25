@@ -4,6 +4,7 @@ globalThis.islandWallet=(()=>{
  const {units:parse,decimal,balance:exact,money:short,walletBalance}=islandMoney,cent=1000000n
  let booked=null,held=null,chatMax=null,wall=false,panel,page=0,history=null,stamp=0,latest,locked=false
  const descriptions={
+  spirit:['Nạp Spirit','Spirit Refill'],
   wall:['Quà trên tường','Wall gift'],chat:['Chuyển trong chat','Chat transfer'],reward:['Thưởng từ quỹ','Reward'],
   refund:['Hoàn tiền','Refund'],service:['Phí dịch vụ AI','AI service fee'],test_credit:['Số dư thử','Test credit']
  }
@@ -45,7 +46,7 @@ globalThis.islandWallet=(()=>{
    const status=item.status==='legacy'?t('Trước chuyển đổi','Earlier record'):t('Đã ghi sổ','Posted')
    node(info,'small',new Date(item.time).toLocaleString(islandLocale.locale,{timeZone:'Asia/Ho_Chi_Minh'})+' · '+status)
    const side=item.incoming?t('Thu','In'):t('Chi','Out')
-   node(line,'b',side+' '+(item.kind==='service'?exact:short)(parse(item.amount))).className=item.incoming?'in':'out'
+   node(line,'b',side+' '+(['service','spirit'].includes(item.kind)?exact:short)(parse(item.amount))).className=item.incoming?'in':'out'
   }
   const [prev,next]=panel.querySelectorAll('footer button')
   prev.textContent=t('Trang trước','Previous');prev.disabled=!page||history===null

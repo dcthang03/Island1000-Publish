@@ -1,14 +1,21 @@
 import {mountVessel} from './vessel.js?v=f173c600fb29759e'
-import {watchSpirit} from './ai-live.js?v=b22f38557ad38649'
+import {watchSpirit} from './ai-live.js?v=46b59240862009a5'
 
+import {refillPanel} from './refill.js?v=6ead6e60335db915'
 // The session owns one personal meter and subscription, independent of NPC focus.
 export function aiSpirit(session){
  const {signal}=session.life
  const hud=document.createElement('aside')
  hud.id='aiSpirit';hud.translate=false;hud.hidden=true
- hud.innerHTML='<section><span>Private Spirit</span><div tabindex="0" role="img"></div>'+
-  '<b aria-live="polite"></b><small></small><button type="button" disabled title="Coming Soon">Refill</button><em></em></section>'
+ hud.innerHTML='<section><span>Private Spirit</span><div tabindex="0" role="button" aria-haspopup="dialog"></div>'+
+  '<b aria-live="polite"></b><small></small><button type="button" disabled aria-haspopup="dialog">Refill</button><em></em></section>'
  const [name,body,pct,state,refill,note]=hud.firstElementChild.children
+ let refresh
+ const panel=refillPanel(session,()=>refresh?.())
+ body.onclick=refill.onclick=()=>panel.open()
+ body.onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();panel.open()}
+ }
  document.body.append(hud)
  signal.addEventListener('abort',()=>hud.remove(),{once:true})
  const tint='#ffcf28'
@@ -22,7 +29,7 @@ export function aiSpirit(session){
   const labels={'Not Configured':'Chưa cấu hình',Locked:'Đã khóa',Exhausted:'Đã hết',Connecting:'Đang kết nối'}
   state.textContent=status==='Active'?'':islandLocale.lang==='en'?status:labels[status]??status
   hud.style.setProperty('--fill',level*100+'%')
-  body.setAttribute('aria-label',[name.textContent,pct.textContent,state.textContent].filter(Boolean).join(' · '))
+  body.setAttribute('aria-label',[name.textContent,pct.textContent,state.textContent,'Refill'].filter(Boolean).join(' · '))
   render?.level(level)
  }
  hud.style.setProperty('--ink',tint)
@@ -34,14 +41,17 @@ export function aiSpirit(session){
  }).catch(()=>{body.className='aiFallback'})
  draw()
  addEventListener('languagechange',draw,{signal})
- if(islandData.client?.channel)watchSpirit(islandData.client,signal,next=>{
+ if(islandData.client?.channel)refresh=watchSpirit(islandData.client,signal,next=>{
   if(next.personal.id!==session.member)return
+  if(row&&row.refilled!==next.personal.refilled)void islandWallet.refresh()
   row=next.personal
   refill.hidden=next.visual?.refill===false
+  refill.disabled=!next.sale||!!next.sale.fullNow
+  panel.update(next)
   draw()
  },s=>{
   hud.classList.toggle('stale',s!=='Live')
   note.textContent=s==='Live'?'':s
  })
- return enabled=>{if(hud.hidden===enabled)hud.hidden=!enabled}
+ return enabled=>{if(hud.hidden===enabled){hud.hidden=!enabled;if(!enabled)panel.hide()}}
 }

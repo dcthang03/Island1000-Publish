@@ -47,4 +47,5 @@ export function watchSpirit(client,signal,receive,status){
   if(sub)void client.removeChannel(sub)
  },{once:true})
  connect();queue(0)
+ return ()=>queue(0)
 }
