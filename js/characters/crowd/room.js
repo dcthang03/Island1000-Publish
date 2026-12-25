@@ -1,3 +1,4 @@
+import {LocalSocialUI} from './local-social.js'
 import {CharacterLOD} from '../lod.js?v=ee83cedb73aa3aec'
 import {characterMenu} from '../owner/menu.js?v=eb139a4e3989cefa'
 import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
@@ -33,6 +34,7 @@ class RoomView{
   this.diag=mpInfo
   this.encounters=new Encounters(this)
   this.chat=new NpcDialog(this)
+  this.localSocial=new LocalSocialUI(this)
   if(mobileHUD)this.quick=mapMenu.touchControls(this)
   $('#mpTake').onclick=()=>this.link?.send('take')
   $('#mpCancel').onclick=()=>this.halt()
@@ -240,10 +242,11 @@ class RoomView{
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
   this.quick?.sync()
   this.encounters.controls()
+  this.localSocial.sync()
   if(!this.player&&!this.guest&&!mapMenu.isHouse)mapMenu.close(true)
  }
  empty(){
-  this.chat.reset();this.talkAllowed=false;this.npcOffers=null
+  this.localSocial.reset();this.chat.reset();this.talkAllowed=false;this.npcOffers=null
   this.quick?.reset()
   this.actions.reset()
   mapMenu.close(true)

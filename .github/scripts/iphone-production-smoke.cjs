@@ -97,5 +97,41 @@ async function xpFixture(browser,mobile,viewport){
  }finally{await ctx.close()}
 }
 
-;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375});await xpFixture(browser,false,{width:1440,height:900});await xpFixture(browser,true,{width:390,height:844});await xpFixture(browser,true,{width:320,height:568});await xpFixture(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
+// Actual LocalSocialUI module with mocked room transport, never sends to live residents.
+async function localSocialFixture(browser,mobile,viewport){
+ const ctx=await browser.newContext({viewport,hasTouch:mobile,isMobile:mobile,userAgent:mobile?iphoneUA:undefined})
+ const page=await ctx.newPage(),u=new URL('/__local_social_smoke',url)
+ await page.route(u.href,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/encounters.css"><body></body>'}))
+ try{
+  await page.goto(u.href)
+  await page.evaluate(async()=>{
+   window.$=s=>document.querySelector(s);window.visiting=false;window.draft=false;window.interiorActive=()=>false;window.islandLocale={lang:'en'}
+   const {LocalSocialUI}=await import('/js/characters/crowd/local-social.js')
+   const view={player:{},chat:{},encounters:{},link:{online:true,active:true,outdoors:true,send(op,b){window.localPacket={op,...b};return 1}}}
+   const ui=new LocalSocialUI(view);window.localUI=ui;ui.configure({enabled:true,aiEnabled:true})
+  })
+  if(mobile)await page.locator('#localSocial>button').tap()
+  else await page.keyboard.press('Enter')
+  const input=page.getByRole('textbox',{name:'Local message'})
+  await input.waitFor({state:'visible'})
+  await input.fill('Hello Arthur')
+  assert.equal(await page.getByRole('checkbox').isChecked(),false)
+  if(mobile)await page.getByRole('button',{name:'Send',exact:true}).tap();else await input.press('Enter')
+  assert.deepEqual(await page.evaluate(()=>window.localPacket),{op:'localChat',text:'Hello Arthur',language:'en',ai:false})
+  await page.evaluate(()=>window.localUI.receive({code:'sent',seq:1}))
+  assert.equal(await input.inputValue(),'')
+  for(const selector of ['#localSocial','.localSocialPanel','.localSocialForm input','.localSocialForm button']){
+   const r=await page.locator(selector).boundingBox()
+   assert(r&&r.width>0&&r.x>=0&&r.y>=0&&r.x+r.width<=viewport.width+1&&r.y+r.height<=viewport.height+1,selector+' outside viewport')
+  }
+  await page.screenshot({path:path.join(shots,(mobile?'iphone':'desktop')+'-social-'+viewport.width+'.png')})
+  await page.getByRole('button',{name:'Close local chat'}).click()
+  assert.equal(await input.isVisible(),false)
+  await page.evaluate(()=>window.localUI.configure({enabled:false,aiEnabled:false}))
+  assert.equal(await page.locator('#localSocial').isVisible(),false)
+  console.log('PASS Local Chat '+viewport.width+'x'+viewport.height+' · public disclosure, input, submit, ack, close')
+ }finally{await ctx.close()}
+}
+
+;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375});await xpFixture(browser,false,{width:1440,height:900});await xpFixture(browser,true,{width:390,height:844});await xpFixture(browser,true,{width:320,height:568});await xpFixture(browser,true,{width:667,height:375});await localSocialFixture(browser,false,{width:1440,height:900});await localSocialFixture(browser,true,{width:390,height:844});await localSocialFixture(browser,true,{width:320,height:568});await localSocialFixture(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
 

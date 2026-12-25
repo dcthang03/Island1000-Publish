@@ -291,6 +291,13 @@ export class Link{
      return
     }
     if(this.exit&&(f.type==='reject'&&f.seq===this.exit.seq||f.type==='watch'))this.exitReply(false)
+    if(f.type==='localSocialSettings'||f.type==='localSocialStatus'){
+     if(this.online&&this.active&&f.seat===this.seat){
+      if(f.type==='localSocialSettings')this.view.localSocial.configure(f)
+      else this.view.localSocial.receive(f)
+     }
+     return
+    }
     if(f.type==='speechSettings'||f.type==='speech'){
      if(this.online&&this.social&&f.seat===this.seat){
       const clouds=this.view.encounters.clouds

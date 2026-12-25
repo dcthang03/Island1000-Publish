@@ -155,7 +155,7 @@ export class SpeechClouds{
    }
   }
   if(document.body.dataset.hudMode!=='GAME_ONLY'){
-   for(const el of [owner.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
+   for(const el of [$('#localSocial:not([hidden])'),owner.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
     $('#captainTools'),$('#spiritVessel'),$('#walletInfo:not([inert])'),$('#hudIdentity'),$('#resident[data-state=open]'),$('#zoom')]){
     if(!el||el.hidden||area&&getComputedStyle(el).visibility==='hidden')continue
     const r=el.getBoundingClientRect()
