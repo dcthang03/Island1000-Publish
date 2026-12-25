@@ -109,7 +109,6 @@ async function localSocialFixture(browser,mobile,viewport){
    window.$=s=>document.querySelector(s);window.visiting=false;window.draft=false;window.interiorActive=()=>false;window.islandLocale={lang:'en'}
    window.islandWallet={canSend:()=>false,chat:false};window.notice=()=>{}
    const {LocalSocialUI}=await import('/js/characters/crowd/local-social.js')
-   const {Conversation}=await import('/js/characters/crowd/conversation.js')
    const packets=window.localPackets=[]
    const link={seq:0,online:true,active:true,outdoors:true,ws:{readyState:1},chatPayments:false,
     packet(op,b,seq){return {op,...b,seq}},send(op,b){packets.push({op,...b});return ++this.seq}}
@@ -120,9 +119,9 @@ async function localSocialFixture(browser,mobile,viewport){
    window.openPair=()=>{
     const f={meeting:'meeting-1',name:'Peer',target:'peer',model:'fixture'}
     owner.current={...f,phase:'chat'};ui.sync()
-    owner.chat=new Conversation(owner,owner.current);ui.sync()
+    owner.chat=ui.startPair(owner.current);ui.sync()
    }
-   window.closePair=()=>{const chat=owner.chat;owner.current=null;owner.chat=null;chat.close();ui.sync()}
+   window.closePair=()=>{const chat=owner.chat;owner.current=null;owner.chat=null;ui.endPair(chat);ui.sync()}
   })
   if(mobile)await page.locator('#localSocial>button').tap()
   else await page.keyboard.press('Enter')
@@ -151,7 +150,8 @@ async function localSocialFixture(browser,mobile,viewport){
   }
   await fit()
   await page.screenshot({path:path.join(shots,(mobile?'iphone':'desktop')+'-social-'+viewport.width+'.png')})
-  // Unsent nearby draft must disappear when private chat opens.
+  // Entering a private meeting must retain the very same DOM and public log.
+  await page.evaluate(()=>{window.chatElements=[document.querySelector('.ghChat'),document.querySelector('.ghComposer textarea'),document.querySelector('.ghLines')]})
   await input.fill('Unsent public draft')
   await page.evaluate(()=>window.openPair())
   assert.equal(await page.locator('.ghChat').count(),1)
@@ -159,7 +159,12 @@ async function localSocialFixture(browser,mobile,viewport){
   assert.equal(await input.inputValue(),'')
   assert.equal(await page.locator('.talkMode select').inputValue(),'private')
   assert.equal(await page.locator('#localSocial').isVisible(),false)
-  assert.doesNotMatch(await page.locator('.ghLines').innerText(),/Hello Arthur|Good day!/)
+  const sameElements=()=>page.evaluate(()=>window.chatElements.every((el,i)=>el===document.querySelector(['.ghChat','.ghComposer textarea','.ghLines'][i])))
+  assert.equal(await sameElements(),true)
+  assert.match(await page.locator('.ghLines').innerText(),/Hello Arthur/)
+  assert.match(await page.locator('.ghLines').innerText(),/Good day!/)
+  await page.evaluate(()=>window.localUI.hear({visibility:'public',speaker:'arthur',text:'Nearby during meeting',messageId:'a2'}))
+  assert.match(await page.locator('.ghLines').innerText(),/Nearby during meeting/)
   if(!mobile){
    await page.locator('.ghChat .ghClose').click()
    await page.locator('main').focus()
@@ -177,22 +182,42 @@ async function localSocialFixture(browser,mobile,viewport){
   })
   await fit()
   await page.screenshot({path:path.join(shots,(mobile?'iphone':'desktop')+'-private-'+viewport.width+'.png')})
+  assert.match(await page.locator('.ghLines').innerText(),/Private note/)
+  await input.fill('Do not make this public')
+  await page.locator('.talkMode select').selectOption('public')
+  assert.equal(await input.inputValue(),'')
+  await input.fill('Public in meeting')
+  if(mobile)await page.getByRole('button',{name:'Send ↑',exact:true}).tap();else await input.press('Enter')
+  await page.waitForFunction(()=>window.localPackets.length===3)
+  assert.deepEqual(await page.evaluate(()=>window.localPackets.at(-1)),{op:'say',meeting:'meeting-1',mid:2,text:'Public in meeting',visibility:'public'})
+  await page.evaluate(()=>{
+   const c=window.localUI.view.encounters.chat
+   c.message({meeting:'meeting-1',speaker:'me',name:'Me',text:'Public in meeting',visibility:'public',messageId:'public-1',mid:2})
+   c.message({meeting:'meeting-1',speaker:'peer',name:'Peer',text:'Public peer reply',visibility:'public',messageId:'public-2',mid:3})
+   window.localUI.hear({visibility:'public',speaker:'peer',participant:true,text:'Public peer reply',messageId:'cloud-p2'})
+  })
+  assert.equal(await page.locator('.ghLines .ghLine').filter({hasText:'Public peer reply'}).count(),1)
+  await page.locator('.talkMode select').selectOption('private')
   await input.fill('Unsent private draft')
   await page.evaluate(()=>window.closePair())
   assert.equal(await page.locator('.ghChat').count(),1)
   assert.equal(await page.locator('.ghChat').getAttribute('data-channel'),'nearby')
   assert.equal(await input.inputValue(),'')
+  assert.equal(await sameElements(),true)
   assert.match(await page.locator('.ghLines').innerText(),/Hello Arthur/)
+  assert.match(await page.locator('.ghLines').innerText(),/Public in meeting/)
+  assert.match(await page.locator('.ghLines').innerText(),/Nearby during meeting/)
   assert.doesNotMatch(await page.locator('.ghLines').innerText(),/Private note|Unsent private draft|Unsent public draft/)
-  assert.equal(await page.evaluate(()=>window.localPackets.length),2)
+  assert.equal(await page.evaluate(()=>window.localPackets.length),3)
   await page.getByRole('button',{name:'Close nearby chat'}).click()
   assert.equal(await input.isVisible(),false)
   await page.evaluate(()=>window.localUI.configure({enabled:false,aiEnabled:false}))
   assert.equal(await page.locator('#localSocial').isVisible(),false)
-  console.log('PASS Unified chat '+viewport.width+'x'+viewport.height+' · one composer, nearby/private routing, Enter, separate history and drafts')
+  console.log('PASS Unified chat '+viewport.width+'x'+viewport.height+' · same panel/input/log, shared public history, private routing and drafts')
  }finally{await ctx.close()}
 }
 
 ;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375});await xpFixture(browser,false,{width:1440,height:900});await xpFixture(browser,true,{width:390,height:844});await xpFixture(browser,true,{width:320,height:568});await xpFixture(browser,true,{width:667,height:375});await localSocialFixture(browser,false,{width:1440,height:900});await localSocialFixture(browser,true,{width:390,height:844});await localSocialFixture(browser,true,{width:320,height:568});await localSocialFixture(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
+
 
 

@@ -1,6 +1,5 @@
 import {button,disclosure,node,outdoors,portrait} from './social-ui.js?v=4732ba08501ebbf8'
 
-import {Conversation} from './conversation.js?v=582608ef16064063'
 import {SpeechClouds} from './speech.js?v=41dafa65305e9e00'
 
 export class Encounters{
@@ -162,7 +161,7 @@ export class Encounters{
   this.view.renderControls()
   if(f.phase==='chat'){
    try{
-    this.chat=new Conversation(this,f)
+    this.chat=this.view.localSocial.startPair(f)
     this.view.renderControls()
     this.chat.focus(this.view.roster.get(f.target))
    }catch{
@@ -177,7 +176,7 @@ export class Encounters{
   this.chat=null
   if(this.current&&!this.incoming)this.view.camera.releaseFollow()
   this.current=null;this.pending=0
-  chat?.close()
+  if(chat)this.view.localSocial.endPair(chat)
  }
  reset(){
   this.hideMenu()
@@ -187,3 +186,4 @@ export class Encounters{
  }
  destroy(){this.reset();this.life.abort()}
 }
+

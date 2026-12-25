@@ -19,53 +19,44 @@ export class Conversation{
  unread=0
  mini=false
  composing=false
- constructor(owner,f,local=null){
+ epoch=0
+ constructor(owner,local){
   this.owner=owner
   this.local=local
-  this.id=f?.meeting
+  this.id=null
   this.life=new AbortController()
   const panel=this.panel=node(document.body,'section','gh ghChat')
+  panel.hidden=true
   try{
-   panel.setAttribute('aria-label',local?'Chat gần':'Trò chuyện với '+f.name)
-   panel.dataset.channel=local?'nearby':'pair'
+   panel.setAttribute('aria-label','Chat')
+   panel.dataset.channel='nearby'
    const head=node(panel,'div','ghRow ghChatTop')
    const en=islandLocale.lang==='en'
-   if(!local){
-    const person=node(head,'div','chatPerson')
-    const avatar=portrait(person,f.model)
-    const target=owner.view.roster.get(f.target)
-    const car=owner.view.engine.car,model=car?.getCharacter(target?.assetId)
-    if(model?.avatarUrl)car.avatar(model).then(url=>{if(avatar.isConnected)avatar.src=url},()=>{})
-    if(!target?.npcId)this.money=new Payment(this,person,avatar,f)
-   }
+   this.person=node(head,'div','chatPerson')
+   this.person.hidden=true
    const info=node(head,'div','ghInfo')
-   this.title=node(info,'strong','',local?(en?'Nearby chat':'Chat gần'):f.name)
-   this.title.translate=!!local
-   this.subtitle=node(info,'small','',local?(en?'Public · Nearby':'Công khai · Xung quanh'):(en?'Conversation':'Trò chuyện'))
-   this.fold=button(head,local?'×':'−',()=>local?local.close():this.toggle(),'ghClose')
-   this.fold.setAttribute('aria-label',local?'Close nearby chat':'Thu nhỏ')
-   if(!local){
-    this.end=button(head,'Kết thúc',()=>owner.halt(),'ghFinish')
-    this.end.title='Kết thúc trò chuyện'
-   }
+   this.title=node(info,'strong','','Chat')
+   this.subtitle=node(info,'small','',en?'Nearby':'Xung quanh')
+   this.fold=button(head,'×',()=>this.id?this.toggle():local.close(),'ghClose')
+   this.fold.setAttribute('aria-label','Close nearby chat')
+   this.end=button(head,en?'End':'Kết thúc',()=>owner.halt(),'ghFinish')
+   this.end.hidden=true
+   this.end.title='Kết thúc trò chuyện'
    this.body=node(panel,'div','ghConversation')
    const log=this.log=node(this.body,'div','ghLines')
    log.setAttribute('role','log')
    log.setAttribute('aria-label','Hội thoại')
    log.tabIndex=0
-   node(log,'div','ghStart',local?(en?'Messages from nearby characters appear here.':'Lời nói của nhân vật xung quanh xuất hiện ở đây.'):'Hai bạn đã chào nhau. Chọn chế độ cho từng tin nhắn.')
+   node(log,'div','ghStart',en?'Nearby and private messages appear here.':'Tin nhắn gần và riêng tư cùng xuất hiện tại đây.')
    this.jump=button(this.body,'',()=>this.latest(),'ghJump')
    this.jump.hidden=true
    log.onscroll=()=>{if(!this.mini&&this.atEnd())this.read()}
-   if(local){
-    const mode=node(this.body,'div','talkMode ghNearbyMode')
-    this.modeLabel=node(mode,'strong','',en?'Nearby':'Chat gần')
-    this.modeNote=node(mode,'small','',en?'Nearby residents can read your messages.':'Cư dân ở gần có thể đọc lời bạn.')
-    const opt=this.aiOption=node(this.body,'label','ghNearbyAI')
-    this.ai=node(opt,'input');this.ai.type='checkbox'
-    this.aiLabel=node(opt,'span','',en?'Allow AI replies (uses Spirit)':'Cho phép AI trả lời (dùng Spirit)')
-    this.ai.checked=false
-   }else this.visibility=talkMode(this.body,owner.view)
+   this.visibility=talkMode(this.body,owner.view,()=>{
+    if(this.input)this.clearDraft()
+   })
+   const opt=this.aiOption=node(this.body,'label','ghNearbyAI')
+   this.ai=node(opt,'input');this.ai.type='checkbox'
+   this.aiLabel=node(opt,'span','',en?'Allow AI replies (uses Spirit)':'Cho phép AI trả lời (dùng Spirit)')
    const form=node(this.body,'div','ghComposer')
    const input=this.input=node(form,'textarea')
    input.placeholder=en?'Write a message…':'Viết lời nhắn…'
@@ -80,7 +71,7 @@ export class Conversation{
    this.submit=button(tools,en?'Send ↑':'Gửi ↑',()=>this.send(),'ghPrimary')
    // A finger tap must not blur the input and move Send before click fires.
    this.submit.addEventListener('pointerdown',e=>{if(document.activeElement===input)e.preventDefault()})
-   if(local){this.status=node(form,'small','ghSendStatus');this.status.setAttribute('role','status')}
+   this.status=node(form,'small','ghSendStatus');this.status.setAttribute('role','status')
    input.oncompositionstart=()=>{this.composing=true}
    input.oncompositionend=()=>{this.composing=false;this.imeEnd=performance.now();this.measure()}
    input.oninput=()=>this.measure()
@@ -88,7 +79,7 @@ export class Conversation{
     if(this.composing||e.isComposing||e.keyCode===229)return
     if(e.key==='Enter'&&!e.shiftKey&&performance.now()-this.imeEnd<65){e.preventDefault();return}
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!e.repeat)this.send()}
-    if(local&&e.key==='Escape'){e.preventDefault();local.close()}
+    if(!this.id&&e.key==='Escape'){e.preventDefault();local.close()}
    }
    for(const event of ['keydown','keyup','keypress','wheel','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu'])panel.addEventListener(event,e=>e.stopPropagation())
    // Keep the same shared composer in view when the iPhone keyboard opens.
@@ -99,6 +90,57 @@ export class Conversation{
    this.measure()
    this.latest()
   }catch(e){this.life.abort();panel.remove();throw e}
+ }
+ clearDraft(){
+  this.epoch++
+  this.input.value=''
+  this.status.textContent=''
+  this.measure()
+ }
+ attachPair(f){
+  if(this.id===f.meeting)return
+  if(this.id)this.detachPair()
+  this.id=f.meeting;this.pair=f;this.mid=0;this.last=null;this.final=null
+  this.panel.dataset.channel='pair'
+  this.subtitle.textContent=f.name
+  this.subtitle.translate=false
+  this.person.hidden=false
+  const avatar=portrait(this.person,f.model)
+  const target=this.owner.view.roster.get(f.target)
+  const car=this.owner.view.engine.car,model=car?.getCharacter(target?.assetId)
+  if(model?.avatarUrl)car.avatar(model).then(url=>{if(avatar.isConnected)avatar.src=url},()=>{})
+  if(!target?.npcId)this.money=new Payment(this,this.person,avatar,f)
+  this.end.hidden=false;this.aiOption.hidden=true
+  this.visibility.setPair(true)
+  this.clearDraft()
+  this.panel.hidden=false
+  if(this.mini)this.toggle()
+  this.fold.setAttribute('aria-label','Thu nhỏ')
+  this.latest()
+ }
+ detachPair(){
+  if(!this.id)return
+  this.money?.close();this.money=null
+  this.cancelPending()
+  this.restoreCamera()
+  if(this.final){
+   const end=node(document.body,'div','gh ghGoodbye',this.final)
+   end.setAttribute('role','status')
+   setTimeout(()=>end.remove(),2250)
+  }
+  this.id=null;this.pair=null;this.last=null;this.final=null
+  this.panel.dataset.channel='nearby'
+  this.person.replaceChildren();this.person.hidden=true
+  this.subtitle.textContent=islandLocale.lang==='en'?'Nearby':'Xung quanh'
+  this.subtitle.translate=true
+  this.end.hidden=true;this.aiOption.hidden=false
+  this.ai.checked=false
+  this.mini=false;this.body.hidden=false;this.panel.classList.remove('ghMini')
+  for(const row of this.log.querySelectorAll('[data-scope="pair"]'))row.remove()
+  this.visibility.setPair(false)
+  this.clearDraft()
+  this.fold.setAttribute('aria-label','Close nearby chat')
+  this.latest()
  }
  focusInput(){
   if(this.money?.box)return false
@@ -140,7 +182,7 @@ export class Conversation{
  read(){this.unread=0;this.badge()}
  badge(){
   const n=this.unread
-  this.fold.textContent=this.local?'×':this.mini?(n?'Mở · '+n:'Mở'):'−'
+  this.fold.textContent=!this.id?'×':this.mini?(n?'Mở · '+n:'Mở'):'−'
   this.jump.hidden=!n
   this.jump.textContent=n+' tin mới ↓'
  }
@@ -150,14 +192,14 @@ export class Conversation{
   const tooBig=size>240||length(value)>762
   this.counter.textContent=(size===Infinity?'240+':size)+' / 240'+(tooBig?' · Cần rút gọn':'')
   this.counter.classList.toggle('ghLimit',tooBig)
-  this.submit.disabled=!value||tooBig||!!this.local?.pending
+  this.submit.disabled=!value||tooBig||!!this.owner.pending||(!this.id&&(!this.local.available()||!!this.local.pending))
   return !tooBig&&value
  }
  send(){
   if(this.composing||this.owner.pending)return
   const text=this.measure()
   if(!text)return
-  if(this.local)return this.local.submit(text,this)
+  if(!this.id)return this.local.submit(text,this)
   const link=this.owner.link
   if(!this.owner.enabled||this.owner.current?.meeting!==this.id||link.ws?.readyState!==1)return notice('Chưa gửi. Kiểm tra kết nối.')
   const mid=++this.mid,seq=link.seq+1
@@ -178,16 +220,18 @@ export class Conversation{
   this.pending.delete(seq)
  }
  message(f){
-  if(f.meeting!==this.id||this.last===f.messageId)return
+  if(!this.id||f.meeting!==this.id||this.last===f.messageId)return
   this.last=f.messageId
   const mine=f.speaker===this.owner.view.actor?.id
   if(mine)for(const [seq,item] of this.pending)if(item.mid===f.mid)this.settle(seq)
-  this.line(f,mine)
+  if(f.visibility==='public'&&!f.final&&this.local.enabled)this.local.add({...f,mine})
+  else this.line(f,mine,'pair')
  }
- line(f,mine){
+ line(f,mine,scope='nearby'){
   const stick=!this.mini&&this.atEnd()
   const log=this.log
   const line=node(log,'div',f.final?'ghFinal':'ghLine'+(mine?' ghMine':''))
+  line.dataset.scope=scope
   if(f.final){
    this.final=f.name+' · '+f.text
    line.textContent=this.final
@@ -204,27 +248,31 @@ export class Conversation{
   if(stick)this.latest()
   else{this.unread++;this.badge()}
  }
- close(){
-  this.life.abort()
-  this.money?.close()
+ cancelPending(){
   for(const entry of this.pending.values())clearTimeout(entry.timer)
   if(this.pending.size)notice('Chưa xác nhận được tin nhắn trước khi đóng.')
   this.pending.clear()
+ }
+ restoreCamera(){
+  if(this.before){
+   const same=this.arrived&&!cameraSlide&&Math.abs(camera.scale-this.goal.scale)<.001&&dist(camera.pos,this.goal.pos)<.01
+   if(same||this.flight&&cameraSlide===this.flight){
+    const saved=this.before
+    slideCamera(()=>saved,null,620)
+   }
+  }
+  this.before=this.flight=this.goal=null;this.arrived=false
+ }
+ destroy(){
+  this.life.abort()
+  this.money?.close()
+  this.cancelPending()
+  this.restoreCamera()
   this.input.value=''
   this.log.replaceChildren()
   this.panel.remove()
-  if(this.final){
-   const end=node(document.body,'div','gh ghGoodbye',this.final)
-   end.setAttribute('role','status')
-   setTimeout(()=>end.remove(),2250)
-  }
-  if(!this.before)return
-  const same=this.arrived&&!cameraSlide&&Math.abs(camera.scale-this.goal.scale)<.001&&dist(camera.pos,this.goal.pos)<.01
-  if(same||this.flight&&cameraSlide===this.flight){
-   const saved=this.before
-   slideCamera(()=>saved,null,620)
-  }
  }
+
 }
 
 class Payment{
@@ -325,4 +373,5 @@ class Payment{
  }
  close(){this.life.abort();this.dismiss()}
 }
+
 

@@ -3,30 +3,32 @@ import {node,anchor,outdoors} from './social-ui.js?v=4732ba08501ebbf8'
 const overlap=(a,b)=>a.left<b.right+6&&a.right>b.left-6&&a.top<b.bottom+5&&a.bottom>b.top-5
 const now=()=>islandClock.read()?.serverTime??Date.now()
 
-// Resident-to-resident chat only. Per-message consent. An open editor never silently switches to public.
-export function talkMode(parent,view){
+// One composer; a new meeting always starts in private mode.
+export function talkMode(parent,view,onChange){
  const root=node(parent,'div','talkMode')
  const picker=node(root,'select')
  picker.setAttribute('aria-label','Chế độ hội thoại')
- for(const [value,title] of [['private','Riêng tư / Private'],['public','Công khai / Public']]){
+ for(const [value,title] of [['private','Riêng tư / Private'],['public','Chat gần / Nearby']]){
   const option=node(picker,'option','',title)
   option.value=value
  }
  const note=node(root,'small')
  note.setAttribute('aria-live','polite')
- const settings=()=>view.encounters?.clouds.cfg
+ let paired=false,last=null
  const refresh=()=>{
-  const c=settings(),publicOK=c?.enabled&&c.public
-  picker.lastChild.disabled=!publicOK
-  if(!publicOK)picker.value='private'
-  note.textContent=picker.value==='public'?
-   'Bạn trò chuyện với người đối diện; cư dân trong '+c.distance+' m cũng có thể đọc.':'Chỉ người tham gia nhận tin nhắn.'
+  const c=view.encounters?.clouds.cfg,publicOK=c?.enabled&&c.public
+  picker.firstChild.disabled=!paired
+  picker.lastChild.disabled=paired&&!publicOK
+  picker.disabled=!paired
+  if(!paired)picker.value='public'
+  else if(!publicOK)picker.value='private'
+  const en=islandLocale.lang==='en',pub=picker.value==='public'
+  note.textContent=pub?(en?'Nearby characters can read this.':'Nhân vật xung quanh có thể đọc.'):(en?'Only your conversation partner receives this.':'Chỉ người đang trò chuyện nhận tin.')
+  if(last!==picker.value){last=picker.value;onChange?.()}
  }
- // Never inherit a public preference into a newly opened private meeting.
- picker.value='private'
  picker.onchange=refresh
  refresh()
- return {root,refresh,get value(){return picker.value}}
+ return {root,refresh,setPair(value){paired=value;picker.value=value?'private':'public';refresh()},get value(){return picker.value}}
 }
 
 // Ground axes are metres. The projected basis has lengths √2 and .53√2.
@@ -44,7 +46,7 @@ export class SpeechClouds{
   if(this.island===f.island&&this.revision>f.revision)return
   if(this.island!==f.island||this.revision!==f.revision)this.clear()
   this.island=f.island;this.revision=f.revision;this.cfg=f.settings
-  this.owner.chat?.visibility?.refresh()
+  this.owner.view.localSocial?.chat?.visibility?.refresh()
   this.last=null
   invalidate()
  }
@@ -157,7 +159,7 @@ export class SpeechClouds{
    }
   }
   if(document.body.dataset.hudMode!=='GAME_ONLY'){
-   for(const el of [$('#localSocial:not([hidden])'),v.localSocial?.chat?.panel,owner.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
+   for(const el of [$('#localSocial:not([hidden])'),v.localSocial?.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
     $('#captainTools'),$('#spiritVessel'),$('#walletInfo:not([inert])'),$('#hudIdentity'),$('#resident[data-state=open]'),$('#zoom')]){
     if(!el||el.hidden||area&&getComputedStyle(el).visibility==='hidden')continue
     const r=el.getBoundingClientRect()
@@ -227,4 +229,5 @@ export class SpeechClouds{
   }
  }
 }
+
 
