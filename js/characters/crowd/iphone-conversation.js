@@ -84,21 +84,15 @@ export class PhoneConversation{
   const keyboard=typing&&h<Math.max(innerHeight,this.fullHeight)*.85
   const composer=keyboard&&c.hideHistory
   const top=y+(parseFloat(region?.top)||8)
-  // The keyboard already covers the home indicator.
-  const bottom=y+h-(keyboard?4:parseFloat(region?.bottom)||8)
-  const available=Math.max(1,right-left),height=Math.max(1,bottom-top)
-  const width=Math.min(open?available:280,available*c.horizontalWidth/100)
-  const sheet=composer?Math.min(48,height):Math.min(height,Math.max(96,Math.min(height*.5,h*c.height/100)))
+  const available=Math.max(1,right-left)
   const hidden=box.hasAttribute('data-composer')||box.hasAttribute('data-minimized')
-  if(!hidden&&log.clientHeight){
-   this.reading=log.scrollHeight-log.scrollTop-log.clientHeight<4?null:log.scrollTop
-  }
+  if(!hidden&&log.clientHeight)this.reading=log.scrollHeight-log.scrollTop-log.clientHeight<4?null:log.scrollTop
   box.toggleAttribute('data-minimized',!open)
-  box.toggleAttribute('data-short',sheet<165)
-  box.toggleAttribute('data-keyboard',keyboard)
   box.toggleAttribute('data-composer',composer)
-  Object.assign(box.style,{left:left+(available-width)/2+'px',width:width+'px',height:sheet+'px'})
-  box.style.top=bottom-(open?sheet:box.getBoundingClientRect().height)+'px'
+  // Keep the shared flex composer, while preserving ICC width/height/opacity
+  // settings and framing the actors in the actual remaining game area.
+  box.style.setProperty('--npc-chat-inset',Math.max(0,available*(1-c.horizontalWidth/100)/2)+'px')
+  box.style.setProperty('--npc-log-height',Math.max(48,h*c.height/100-100)+'px')
   this.area={left,right,top,bottom:Math.max(top+1,box.getBoundingClientRect().top)}
   if(open&&!composer){
    if(this.reading==null)this.chat.scroll()
@@ -122,6 +116,8 @@ export class PhoneConversation{
   this.size.disconnect()
   this.focus(false)
   document.body.removeAttribute('data-phone-chat')
+  for(const key of ['data-composer','data-minimized','data-short'])this.box.removeAttribute(key)
+  for(const key of ['--chat-alpha','--npc-chat-inset','--npc-log-height'])this.box.style.removeProperty(key)
   this.box=this.inset=this.chat=null
   if(!this.transition||!nightCamera.locked)nightCamera.conversation=null
  }

@@ -140,3 +140,25 @@
  .ghNearbyAI{min-height:24px;padding:0 8px}
  .ghChat .ghJump{top:20px}
 }
+
+/* NPCs use the same persistent panel, input and message log. */
+.ghNpcActions{justify-content:flex-end!important}
+.ghNpcActions:not(:has(button:not([hidden]))){display:none}
+.ghNpcMode{gap:6px}
+.ghChat[data-channel=npc] .nt-typing{display:flex;gap:5px;align-items:center;min-height:24px}
+.ghChat[data-channel=npc] .nt-typing i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:ghNpcPulse 1s infinite alternate}
+.ghChat[data-channel=npc] .nt-typing i:nth-child(2){animation-delay:.18s}
+.ghChat[data-channel=npc] .nt-typing i:nth-child(3){animation-delay:.36s}
+@keyframes ghNpcPulse{from{opacity:.3}to{opacity:1}}
+@media(max-width:780px),(pointer:coarse){
+ html body.hudPC.hudTouch .ghChat[data-channel=npc],.ghChat[data-channel=npc]{
+  left:max(8px,env(safe-area-inset-left),var(--touch-left,0px),var(--npc-chat-inset,0px))!important;
+  right:max(8px,env(safe-area-inset-right),var(--touch-right,0px),var(--npc-chat-inset,0px))!important;
+  background:rgba(248,253,247,var(--chat-alpha,.94));
+ }
+ .ghChat[data-channel=npc] .ghLines{height:clamp(48px,var(--npc-log-height,23dvh),220px)}
+ html body.hudPC.hudTouch .ghChat[data-channel=npc][data-composer]{
+  bottom:max(8px,calc(var(--chat-keyboard,0px) + 4px))!important;
+ }
+ .ghChat[data-channel=npc][data-composer] :is(.ghChatTop,.ghLines,.talkMode,.ghJump){display:none!important}
+}

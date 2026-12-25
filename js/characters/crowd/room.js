@@ -1,9 +1,9 @@
 import {BuildingView} from './buildings.js?v=bcd37970f8860d42'
-import {LocalSocialUI} from './local-social.js?v=fde2f0adae442ba3'
+import {LocalSocialUI} from './local-social.js?v=87084c4f0cdddc9a'
 import {CharacterLOD} from '../lod.js?v=ee83cedb73aa3aec'
 import {characterMenu} from '../owner/menu.js?v=eb139a4e3989cefa'
 import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
-import {NpcDialog} from './npc-dialog.js?v=274175c7e8184cf0'
+import {NpcDialog} from './npc-dialog.js?v=722f90d5466594b2'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=7036ddeb49c0b71b'
 import {loadAtlas,FrameBank} from '../engine.js?v=0328b6efe46da226'
@@ -250,7 +250,7 @@ class RoomView{
  }
  empty(){
   this.buildings.reset()
-  this.localSocial.reset();this.chat.reset();this.talkAllowed=false;this.npcOffers=null
+  this.chat.reset();this.localSocial.reset();this.talkAllowed=false;this.npcOffers=null
   this.quick?.reset()
   this.actions.reset()
   mapMenu.close(true)

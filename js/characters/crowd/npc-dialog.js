@@ -1,6 +1,6 @@
-import {PhoneConversation} from './iphone-conversation.js?v=85a7463cbc779227'
+import {PhoneConversation} from './iphone-conversation.js?v=751f90aab193c713'
 import {focusSpirit} from '../spirit/ai.js?v=0d3df5f8b2341bbf'
-// Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
+// NPC transport remains session-scoped; use the persistent shared chat composer.
 export function servicePrice(price,en){
  const {balance,units}=islandMoney
  const cash=x=>balance(units(x))
@@ -19,10 +19,12 @@ export class NpcDialog{
   if(this.box)focusSpirit(null)
   this.quoting=false
   clearTimeout(this.timer)
-  this.box?.remove()
+  const shared=this.shared
+  this.shared=null
   this.dots=null
   this.phase=this.starting=this.target=null
   this.box=this.session=this.turn=this.retry=this.transcript=this.input=this.status=this.send=this.cancel=this.retryBtn=null
+  if(shared)this.view.localSocial.endNpc(this)
  }
  availability(a){
   const v=this.view
@@ -41,8 +43,7 @@ export class NpcDialog{
   const v=this.view
   if(this.availability(a)[0]!=='available')return
   if(this.session&&this.target===a.id&&this.box){
-   if(this.box.classList.contains('compact'))this.box.querySelector('button').click()
-   this.input.focus({preventScroll:true});return
+   this.shared?.focusInput();return
   }
   const offer=v.npcOffers?.[a.npcId],en=islandLocale.lang==='en'
   if(offer?.billing==='PAID'){
@@ -62,10 +63,10 @@ export class NpcDialog{
  billing(){
   if(!this.box)return
   const actor=this.view.roster.get(this.target),offer=this.view.npcOffers?.[actor?.npcId]
-  const label=this.box.querySelector('.nt-head small')
-  if(offer?.billing!=='PAID'){label.textContent=actor?.occupation||'';return}
+  const label=this.shared.subtitle
+  if(offer?.billing!=='PAID'){label.textContent=[actor?.displayName,actor?.occupation].filter(Boolean).join(' · ');return}
   const en=islandLocale.lang==='en',{balance,units,walletBalance}=islandMoney
-  label.textContent=(en?'Session ':'Phiên ')+balance(units(offer.paid))+(en?' · Available ':' · Khả dụng ')+walletBalance(units(offer.available))
+  label.textContent=(actor?.displayName?actor.displayName+' · ':'')+(en?'Session ':'Phiên ')+balance(units(offer.paid))+(en?' · Available ':' · Khả dụng ')+walletBalance(units(offer.available))
  }
  post(task,extra={}){
   return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})
@@ -73,49 +74,31 @@ export class NpcDialog{
  show(a){
   this.target=a.id
   focusSpirit(a.npcId??null)
-  const box=this.box=document.createElement('section')
-  box.className='npc-dialog'
-  box.setAttribute('aria-label','Trò chuyện với NPC')
-  box.innerHTML='<div class="nt-head"><img alt=""><div><strong></strong><small></small></div><button type="button" title="Thu nhỏ" aria-label="Thu nhỏ">−</button><button type="button" title="Kết thúc" aria-label="Kết thúc">×</button></div>'+
-   '<div class="nt-body"><div role="log"></div><div class="nt-status" role="status"></div><form><textarea rows="2" maxlength="1200" aria-label="Tin nhắn" placeholder="Viết tin nhắn…"></textarea><button>Gửi</button></form>'+
-   '<div class="nt-foot"><span>Enter gửi · Shift + Enter xuống dòng</span><button hidden>Hủy trả lời</button><button hidden>Thử lại</button></div></div>'
-  const find=q=>box.querySelector(q)
-  find('strong').textContent=a.displayName
-  find('small').textContent=a.occupation||''
-  const img=find('img'),car=this.view.engine.car,model=car?.getCharacter(a.assetId)
-  const fallback=this.view.portraitURL(a)
-  if(fallback)img.src=fallback
-  if(model?.avatarUrl)car.avatar(model).then(url=>{if(img.isConnected)img.src=url},()=>{})
-  const [min,exit,send,cancel,retry]=box.querySelectorAll('button')
-  Object.assign(this,{input:find('textarea'),status:find('.nt-status'),transcript:find('[role=log]'),send,cancel,retryBtn:retry})
-  min.onclick=()=>{
-   const hide=box.classList.toggle('compact')
-   this.phone?.sync()
-   min.textContent=hide?'+':'−'
-   min.title=hide?'Mở rộng':'Thu nhỏ';min.setAttribute('aria-label',min.title)
-  }
-  exit.onclick=()=>this.post('end')
-  cancel.onclick=()=>{if(this.turn)this.post('cancel',{request:this.turn.request})}
-  retry.onclick=()=>{if(this.retry)this.submit(this.retry)}
-  find('form').onsubmit=e=>{e.preventDefault();this.submit()}
-  this.input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();this.submit()}}
-  for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
-   box.addEventListener(event,e=>e.stopPropagation())
-  document.body.append(box)
+  const shared=this.shared=this.view.localSocial.startNpc(this,a)
+  this.box=shared.panel
+  Object.assign(this,{input:shared.input,status:shared.status,transcript:shared.log,send:shared.submit,cancel:shared.cancel,retryBtn:shared.retry})
   if(mobileHUD)this.phone=new PhoneConversation(this)
   this.billing()
   this.greetingPending=false
   this.send.disabled=this.input.disabled=true
  }
  add(text,side='npc'){
-  const row=document.createElement('p')
-  row.className=side;row.textContent=text
-  this.transcript.append(row)
+  const row=document.createElement('div')
+  row.className='ghLine'+(side==='me'?' ghMine':'')
+  row.dataset.scope='npc'
+  const name=document.createElement('small')
+  name.textContent=(side==='me'?(islandLocale.lang==='en'?'You':'Bạn'):(this.view.roster.get(this.target)?.displayName??'NPC'))+(islandLocale.lang==='en'?' · Private':' · Riêng tư')
+  name.translate=false
+  const bubble=document.createElement('div')
+  bubble.textContent=text;bubble.translate=false
+  row.append(name,bubble);this.transcript.append(row)
+  // Keep the unified log bounded, including public history.
+  while(this.transcript.childElementCount>100)this.transcript.firstElementChild.remove()
   this.scroll()
-  return row
+  return bubble
  }
  typing(){
-  this.dots?.remove()
+  this.dots?.closest('[data-scope=npc]')?.remove()
   this.status.textContent=''
   const row=this.dots=this.add('')
   row.classList.add('nt-typing')
@@ -125,15 +108,15 @@ export class NpcDialog{
  }
  scroll(){this.transcript.scrollTop=this.transcript.scrollHeight}
  async submit(retry){
-  if(this.turn||this.input.disabled||this.quoting)return
-  const text=retry?.text??this.input.value.trim()
+  if(this.turn||!this.input||this.input.disabled||this.quoting||this.shared?.composing)return
+  const text=retry?.text??this.shared.measure()
   if(!text)return
   const request=retry?.request??crypto.randomUUID(),session=this.session
-  const member=identity.current().record?.membership_id,input=this.input
-  const valid=()=>member&&session===this.session&&input===this.input&&this.box?.isConnected&&
-   member===identity.current().record?.membership_id&&!input.disabled&&(!!retry||input.value.trim()===text)
+  const member=identity.current().record?.membership_id,input=this.input,epoch=this.shared.epoch
+  const valid=()=>member&&session===this.session&&input===this.input&&epoch===this.shared?.epoch&&this.box?.isConnected&&
+   member===identity.current().record?.membership_id&&!input.disabled&&(!!retry||input.value.normalize('NFC').trim()===text)
   if(!valid())return
-  this.quoting=true
+  this.quoting=true;this.shared.measure()
   const fields={p_session:session,p_request:request}
   const en=islandLocale.lang==='en'
   try{
@@ -159,7 +142,7 @@ export class NpcDialog{
   }catch{
    if(valid())notice(en?'Service price unavailable. Your message was not sent.':'Chưa kiểm tra được giá dịch vụ. Tin nhắn chưa gửi.')
    return
-  }finally{if(input===this.input)this.quoting=false}
+  }finally{if(input===this.input&&session===this.session){this.quoting=false;this.shared.measure()}}
   if(!valid())return
   if(!this.post('say',{text,request,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
   this.greetingPending=false
@@ -177,12 +160,12 @@ export class NpcDialog{
  }
  finish(message,retryable=false){
   clearTimeout(this.timer)
-  if(message)this.turn?.bubble.remove()
+  if(message)this.turn?.bubble.closest('[data-scope=npc]')?.remove()
   this.retry=retryable?this.turn:null
   this.retryBtn.hidden=!this.retry;this.cancel.hidden=true
-  this.dots?.remove();this.dots=null
+  this.dots?.closest('[data-scope=npc]')?.remove();this.dots=null
   this.status.textContent=message||''
-  this.turn=null;this.send.disabled=false
+  this.turn=null;this.shared.measure()
  }
  receive(f){
   // A previous multiplayer build may send a provider-specific localization code.
@@ -190,7 +173,7 @@ export class NpcDialog{
    const message=islandLocale.lang==='en'?"Let's talk later.":'Chúng ta nói chuyện tiếp sau nhé.'
    f={...f,message,...(f.final?{text:message}:{})}
   }
-  if(f.event==='problem'){this.starting=null;if(this.turn)this.finish(f.message);else notice(f.message);return}
+  if(f.event==='problem'){this.starting=null;if(this.turn)this.finish(f.message);else notice(f.message);this.view.localSocial.sync();return}
   if(f.event==='restore'){
    const a=this.view.roster.get(f.target)
    if(!a)return
@@ -201,9 +184,9 @@ export class NpcDialog{
    this.phone?.sync()
    if(f.phase!=='CONVERSATION_ACTIVE')return
    this.greetingPending=false
-   this.finish();this.transcript.replaceChildren()
+   this.finish();this.shared.removeNpcRows()
    for(const row of f.history)this.add(row.text,row.side)
-   this.input.disabled=false
+   this.input.disabled=false;this.shared.measure()
    if(f.pending){
     const {request,answer}=f.pending
     this.turn={request,started:!!answer,bubble:answer?this.add(answer):this.typing()}

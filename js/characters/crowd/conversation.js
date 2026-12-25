@@ -37,9 +37,9 @@ export class Conversation{
    const info=node(head,'div','ghInfo')
    this.title=node(info,'strong','','Chat')
    this.subtitle=node(info,'small','',en?'Nearby':'Xung quanh')
-   this.fold=button(head,'×',()=>this.id?this.toggle():local.close(),'ghClose')
+   this.fold=button(head,'×',()=>this.id||this.npc?this.toggle():local.close(),'ghClose')
    this.fold.setAttribute('aria-label','Close nearby chat')
-   this.end=button(head,en?'End':'Kết thúc',()=>owner.halt(),'ghFinish')
+   this.end=button(head,en?'End':'Kết thúc',()=>this.npc?this.npc.post('end'):owner.halt(),'ghFinish')
    this.end.hidden=true
    this.end.title='Kết thúc trò chuyện'
    this.body=node(panel,'div','ghConversation')
@@ -54,6 +54,10 @@ export class Conversation{
    this.visibility=talkMode(this.body,owner.view,()=>{
     if(this.input)this.clearDraft()
    })
+   this.npcMode=node(this.body,'div','talkMode ghNpcMode')
+   this.npcMode.hidden=true
+   node(this.npcMode,'strong','',en?'Private · NPC':'Riêng tư · NPC')
+   node(this.npcMode,'small','',en?'Spirit and service rules apply.':'Áp dụng Spirit và quy tắc dịch vụ.')
    const opt=this.aiOption=node(this.body,'label','ghNearbyAI')
    this.ai=node(opt,'input');this.ai.type='checkbox'
    this.aiLabel=node(opt,'span','',en?'Allow AI replies (uses Spirit)':'Cho phép AI trả lời (dùng Spirit)')
@@ -72,6 +76,10 @@ export class Conversation{
    // A finger tap must not blur the input and move Send before click fires.
    this.submit.addEventListener('pointerdown',e=>{if(document.activeElement===input)e.preventDefault()})
    this.status=node(form,'small','ghSendStatus');this.status.setAttribute('role','status')
+   this.npcActions=node(form,'div','ghRow ghNpcActions');this.npcActions.hidden=true
+   this.cancel=button(this.npcActions,en?'Cancel reply':'Hủy trả lời',()=>{const n=this.npc;if(n?.turn)n.post('cancel',{request:n.turn.request})})
+   this.retry=button(this.npcActions,en?'Retry':'Thử lại',()=>{const n=this.npc;if(n?.retry)n.submit(n.retry)})
+   this.cancel.hidden=this.retry.hidden=true
    input.oncompositionstart=()=>{this.composing=true}
    input.oncompositionend=()=>{this.composing=false;this.imeEnd=performance.now();this.measure()}
    input.oninput=()=>this.measure()
@@ -79,7 +87,7 @@ export class Conversation{
     if(this.composing||e.isComposing||e.keyCode===229)return
     if(e.key==='Enter'&&!e.shiftKey&&performance.now()-this.imeEnd<65){e.preventDefault();return}
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!e.repeat)this.send()}
-    if(!this.id&&e.key==='Escape'){e.preventDefault();local.close()}
+    if(!this.id&&!this.npc&&e.key==='Escape'){e.preventDefault();local.close()}
    }
    for(const event of ['keydown','keyup','keypress','wheel','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu'])panel.addEventListener(event,e=>e.stopPropagation())
    // Keep the same shared composer in view when the iPhone keyboard opens.
@@ -98,6 +106,7 @@ export class Conversation{
   this.measure()
  }
  attachPair(f){
+  if(this.npc)throw Error('NPC conversation is active')
   if(this.id===f.meeting)return
   if(this.id)this.detachPair()
   this.id=f.meeting;this.pair=f;this.mid=0;this.last=null;this.final=null
@@ -142,8 +151,54 @@ export class Conversation{
   this.fold.setAttribute('aria-label','Close nearby chat')
   this.latest()
  }
+ attachNpc(npc,actor){
+  if(this.npc===npc)return
+  if(this.id)throw Error('Resident conversation is active')
+  this.npc=npc
+  this.panel.dataset.channel='npc'
+  this.panel.setAttribute('aria-label','Trò chuyện với '+actor.displayName)
+  this.person.hidden=false
+  const avatar=portrait(this.person,actor.appearanceId??actor.model)
+  const view=this.owner.view,car=view.engine.car,model=car?.getCharacter(actor.assetId)
+  const fallback=view.portraitURL(actor)
+  if(fallback)avatar.src=fallback
+  if(model?.avatarUrl)car.avatar(model).then(url=>{if(avatar.isConnected)avatar.src=url},()=>{})
+  this.subtitle.textContent=actor.displayName
+  this.subtitle.translate=false
+  this.end.hidden=false;this.aiOption.hidden=true
+  this.visibility.root.hidden=true;this.npcMode.hidden=false;this.npcActions.hidden=false
+  this.cancel.hidden=this.retry.hidden=true
+  this.input.maxLength=1200;this.input.disabled=true
+  this.clearDraft()
+  this.panel.hidden=false
+  if(this.mini)this.toggle()
+  this.fold.setAttribute('aria-label','Thu nhỏ')
+  this.latest()
+ }
+ removeNpcRows(){
+  for(const row of this.log.querySelectorAll('[data-scope=npc]'))row.remove()
+ }
+ detachNpc(npc){
+  if(this.npc!==npc)return
+  this.npc=null
+  this.removeNpcRows()
+  this.panel.dataset.channel='nearby'
+  this.panel.setAttribute('aria-label','Chat')
+  this.person.replaceChildren();this.person.hidden=true
+  this.subtitle.textContent=islandLocale.lang==='en'?'Nearby':'Xung quanh'
+  this.subtitle.translate=true
+  this.end.hidden=true;this.aiOption.hidden=false;this.ai.checked=false
+  this.visibility.root.hidden=false;this.npcMode.hidden=this.npcActions.hidden=true
+  this.cancel.hidden=this.retry.hidden=true
+  this.input.removeAttribute('maxlength');this.input.disabled=false
+  this.mini=false;this.body.hidden=false;this.panel.classList.remove('ghMini','compact')
+  this.visibility.setPair(false)
+  this.clearDraft()
+  this.fold.setAttribute('aria-label','Close nearby chat')
+  this.latest()
+ }
  focusInput(){
-  if(this.money?.box)return false
+  if(this.money?.box||this.input.disabled)return false
   if(this.mini)this.toggle()
   this.input.focus({preventScroll:true});return true
  }
@@ -173,6 +228,7 @@ export class Conversation{
   this.mini=!this.mini
   this.body.hidden=this.mini
   this.panel.classList.toggle('ghMini',this.mini)
+  if(this.npc){this.panel.classList.toggle('compact',this.mini);this.npc.phone?.sync()}
   this.fold.setAttribute('aria-label',this.mini?'Mở trò chuyện':'Thu nhỏ')
   this.badge()
   if(!this.mini&&this.atEnd())this.read()
@@ -182,21 +238,24 @@ export class Conversation{
  read(){this.unread=0;this.badge()}
  badge(){
   const n=this.unread
-  this.fold.textContent=!this.id?'×':this.mini?(n?'Mở · '+n:'Mở'):'−'
+  this.fold.textContent=!this.id&&!this.npc?'×':this.mini?(n?'Mở · '+n:'Mở'):'−'
   this.jump.hidden=!n
   this.jump.textContent=n+' tin mới ↓'
  }
  measure(){
   const value=this.input.value.normalize('NFC').trim()
-  const size=value.length>8192?Infinity:count(value)
-  const tooBig=size>240||length(value)>762
-  this.counter.textContent=(size===Infinity?'240+':size)+' / 240'+(tooBig?' · Cần rút gọn':'')
+  const limit=this.npc?1200:240
+  const size=this.npc?value.length:value.length>8192?Infinity:count(value)
+  const tooBig=size>limit||(!this.npc&&length(value)>762)
+  this.counter.textContent=(size===Infinity?limit+'+':size)+' / '+limit+(tooBig?' · Cần rút gọn':'')
   this.counter.classList.toggle('ghLimit',tooBig)
-  this.submit.disabled=!value||tooBig||!!this.owner.pending||(!this.id&&(!this.local.available()||!!this.local.pending))
+  this.submit.disabled=!value||tooBig||(this.npc?this.input.disabled||!!this.npc.turn||!!this.npc.quoting:!!this.owner.pending||(!this.id&&(!this.local.available()||!!this.local.pending)))
   return !tooBig&&value
  }
  send(){
-  if(this.composing||this.owner.pending)return
+  if(this.composing)return
+  if(this.npc)return this.npc.submit()
+  if(this.owner.pending)return
   const text=this.measure()
   if(!text)return
   if(!this.id)return this.local.submit(text,this)

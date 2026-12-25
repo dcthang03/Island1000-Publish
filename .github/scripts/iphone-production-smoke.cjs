@@ -103,16 +103,27 @@ async function localSocialFixture(browser,mobile,viewport){
  const ctx=await browser.newContext({viewport,hasTouch:mobile,isMobile:mobile,userAgent:mobile?iphoneUA:undefined})
  const page=await ctx.newPage(),u=new URL('/__local_social_smoke',url)
  await page.route(u.href,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/encounters.css"><link rel="stylesheet" href="/css/iphone-hud.css"><body class="hudPC '+(mobile?'hudTouch':'')+'"><main tabindex="-1">Island fixture</main></body>'}))
+ // Stub only the Spirit display hook; no real balance or NPC request is mutated.
+ await page.route('**/js/characters/spirit/ai.js*',r=>r.fulfill({contentType:'text/javascript',body:'export function focusSpirit(id){window.spiritFocus=id}'}))
  try{
   await page.goto(u.href)
-  await page.evaluate(async()=>{
+  await page.evaluate(async mobile=>{
    window.$=s=>document.querySelector(s);window.visiting=false;window.draft=false;window.interiorActive=()=>false;window.islandLocale={lang:'en'}
    window.islandWallet={canSend:()=>false,chat:false};window.notice=()=>{}
    const {LocalSocialUI}=await import('/js/characters/crowd/local-social.js')
+   const {NpcDialog}=await import('/js/characters/crowd/npc-dialog.js')
+   Object.assign(window,{mobileHUD:mobile,identity:{current:()=>({record:{membership_id:'test-member'}})},
+    camera:{pos:[0,0],scale:1},nightCamera:{phoneSettings:{enabled:true,hideHud:false},locked:false,limit:x=>x,setLevel(){}},
+    invalidate(){},islandMoney:{units:Number,balance:String,walletBalance:String}})
+   window.priceRequests=[]
+   window.islandData={wallet:async(task,member,fields)=>{
+    window.priceRequests.push({task,member,fields})
+    return {mode:'charge',session:fields.p_session,request:fields.p_request,maximum:1,total:2,pct:50,fund:'government'}
+   }}
    const packets=window.localPackets=[]
    const link={seq:0,online:true,active:true,outdoors:true,ws:{readyState:1},chatPayments:false,
     packet(op,b,seq){return {op,...b,seq}},send(op,b){packets.push({op,...b});return ++this.seq}}
-   const view={actor:{id:'me'},player:{},roster:new Map([['peer',{displayName:'Peer'}],['arthur',{displayName:'Arthur'}]]),engine:{},chat:{},link}
+   const view={actor:{id:'me'},player:{},roster:new Map([['peer',{displayName:'Peer'}],['arthur',{id:'arthur',npcId:'NPC_001',displayName:'Arthur',occupation:'Captain',appearanceId:'fixture'}]]),engine:{},chat:{},link,portraitURL:()=>'',npcOffers:{NPC_001:{allowed:true,billing:'FREE'}}}
    const owner=view.encounters={view,link,enabled:true,contacts:new Map(),clouds:{cfg:{enabled:true,public:true,mode:'public',distance:20}},get chatting(){return this.current?.phase==='chat'},halt(){}}
    const ui=new LocalSocialUI(view);view.localSocial=ui;window.localUI=ui
    ui.configure({enabled:true,aiEnabled:true})
@@ -122,7 +133,13 @@ async function localSocialFixture(browser,mobile,viewport){
     owner.chat=ui.startPair(owner.current);ui.sync()
    }
    window.closePair=()=>{const chat=owner.chat;owner.current=null;owner.chat=null;ui.endPair(chat);ui.sync()}
-  })
+   view.chat=new NpcDialog(view)
+   window.openNpc=(session='npc-session')=>{
+    view.chat.receive({phase:'APPROACHING',session,target:'arthur'})
+    view.chat.receive({phase:'CONVERSATION_ACTIVE',session,greeting:'Welcome aboard'})
+   }
+   window.closeNpc=()=>view.chat.receive({phase:'IDLE',session:view.chat.session})
+  },mobile)
   if(mobile)await page.locator('#localSocial>button').tap()
   else await page.keyboard.press('Enter')
   const input=page.getByRole('textbox',{name:'Message',exact:true})
@@ -209,11 +226,66 @@ async function localSocialFixture(browser,mobile,viewport){
   assert.match(await page.locator('.ghLines').innerText(),/Nearby during meeting/)
   assert.doesNotMatch(await page.locator('.ghLines').innerText(),/Private note|Unsent private draft|Unsent public draft/)
   assert.equal(await page.evaluate(()=>window.localPackets.length),3)
+  // NPC uses the identical panel, composer and public log, but the original NPC transport.
+  await input.fill('Unsent nearby text')
+  await page.evaluate(()=>window.openNpc())
+  assert.equal(await sameElements(),true)
+  assert.equal(await page.locator('.ghChat').count(),1)
+  assert.equal(await page.locator('.npc-dialog').count(),0)
+  assert.equal(await page.locator('.ghChat').getAttribute('data-channel'),'npc')
+  assert.equal(await input.inputValue(),'')
+  assert.equal(await page.evaluate(()=>window.spiritFocus),'NPC_001')
+  assert.match(await page.locator('.ghLines').innerText(),/Hello Arthur/)
+  assert.match(await page.locator('.ghLines').innerText(),/Welcome aboard/)
+  await fit()
+  await input.fill('Private NPC question')
+  if(mobile)await page.getByRole('button',{name:'Send ↑',exact:true}).tap();else await input.press('Enter')
+  await page.waitForFunction(()=>window.localPackets.length===4)
+  const npcPacket=await page.evaluate(()=>window.localPackets.at(-1))
+  assert.equal(npcPacket.op,'npcTalk');assert.equal(npcPacket.task,'say');assert.equal(npcPacket.session,'npc-session');assert.equal(npcPacket.text,'Private NPC question')
+  assert.equal(await page.evaluate(()=>window.priceRequests.length),0)
+  await page.evaluate(({session,request})=>{
+   const n=window.localUI.view.chat
+   n.receive({event:'delta',session,request,delta:'NPC private response'})
+   n.receive({event:'done',session,request})
+  },npcPacket)
+  assert.match(await page.locator('.ghLines').innerText(),/NPC private response/)
+  await page.evaluate(()=>window.localUI.view.chat.receive({event:'restore',session:'npc-session',target:'arthur',phase:'CONVERSATION_ACTIVE',history:[{side:'npc',text:'Restored NPC reply'}]}))
+  assert.match(await page.locator('.ghLines').innerText(),/Restored NPC reply/)
+  assert.match(await page.locator('.ghLines').innerText(),/Hello Arthur/)
+  await page.screenshot({path:path.join(shots,(mobile?'iphone':'desktop')+'-npc-'+viewport.width+'.png')})
+  // Paid consent uses the existing quote + acceptance path, not localChat.
+  await page.evaluate(()=>{window.localUI.view.npcOffers.NPC_001={allowed:true,billing:'PAID',paid:0,available:10};window.confirm=()=>false})
+  await input.fill('Paid question')
+  if(mobile)await page.getByRole('button',{name:'Send ↑',exact:true}).tap();else await input.press('Enter')
+  await page.waitForFunction(()=>window.priceRequests.length===1&&!window.localUI.view.chat.quoting)
+  assert.equal(await page.evaluate(()=>window.localPackets.length),4)
+  assert.equal(await input.inputValue(),'Paid question')
+  await page.evaluate(()=>{window.confirm=()=>true})
+  if(mobile)await page.getByRole('button',{name:'Send ↑',exact:true}).tap();else await input.press('Enter')
+  await page.waitForFunction(()=>window.localPackets.length===5)
+  assert.equal(await page.evaluate(()=>window.priceRequests.length),3)
+  assert.equal(await page.evaluate(()=>window.priceRequests.at(-1).fields.p_accept.mode),'charge')
+  const paidPacket=await page.evaluate(()=>window.localPackets.at(-1))
+  assert.equal(paidPacket.op,'npcTalk');assert.equal(paidPacket.task,'say')
+  await page.getByRole('button',{name:'Cancel reply'}).click()
+  assert.equal(await page.evaluate(()=>window.localPackets.at(-1).task),'cancel')
+  await page.evaluate(({session,request})=>window.localUI.view.chat.receive({event:'failure',session,request,message:'Retry allowed',retryable:true}),paidPacket)
+  assert.equal(await page.getByRole('button',{name:'Retry',exact:true}).isVisible(),true)
+  await input.fill('Unsent NPC draft')
+  await page.evaluate(()=>window.closeNpc())
+  assert.equal(await sameElements(),true)
+  assert.equal(await page.locator('.ghChat').getAttribute('data-channel'),'nearby')
+  assert.equal(await input.inputValue(),'')
+  assert.equal(await page.evaluate(()=>window.spiritFocus),null)
+  assert.match(await page.locator('.ghLines').innerText(),/Hello Arthur/)
+  assert.doesNotMatch(await page.locator('.ghLines').innerText(),/Restored NPC reply|NPC private response|Private NPC question|Paid question|Unsent NPC draft/)
+  await fit()
   await page.getByRole('button',{name:'Close nearby chat'}).click()
   assert.equal(await input.isVisible(),false)
   await page.evaluate(()=>window.localUI.configure({enabled:false,aiEnabled:false}))
   assert.equal(await page.locator('#localSocial').isVisible(),false)
-  console.log('PASS Unified chat '+viewport.width+'x'+viewport.height+' · same panel/input/log, shared public history, private routing and drafts')
+  console.log('PASS Unified chat '+viewport.width+'x'+viewport.height+' · same panel/input/log, nearby, resident and NPC routing, Spirit focus, paid consent, private drafts')
  }finally{await ctx.close()}
 }
 
