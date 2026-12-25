@@ -232,7 +232,8 @@ export async function mountVessel(host,signal,settings={}) {
     motion.hover=visible&&!document.hidden&&host.matches(':hover')
     wake()
   }
-  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()})
+  // This observer tracks a single host. Several changes can arrive together.
+  const observer=new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting;schedule()})
   observer.observe(host)
   document.addEventListener('visibilitychange',schedule,{signal})
   signal.addEventListener('abort',()=>{

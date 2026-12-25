@@ -72,6 +72,24 @@ async function run(){
  try{
  await p.addInitScript(()=>{
   globalThis.paintLog=[]
+  // Deliver the two real visibility records together, as can happen when
+  // reconnecting and hiding the HUD before the next observer callback.
+  globalThis.IntersectionObserver=class extends IntersectionObserver{
+   constructor(callback,options){
+    let last
+    super((records,observer)=>{
+     const current=records.at(-1)
+     if(current.target.matches('.spiritGlass')){
+      if(globalThis.batchHide&&last?.isIntersecting&&!current.isIntersecting){
+       records=[last,...records]
+       globalThis.batchHide=false
+      }
+      if(current.isIntersecting)last=current
+     }
+     callback(records,observer)
+    },options)
+   }
+  }
   const draw=CanvasRenderingContext2D.prototype.drawImage
   CanvasRenderingContext2D.prototype.drawImage=function(...args){
    if(this.canvas.closest('.spiritGlass')&&this.canvas.width===192&&this.canvas.height===640&&args[0].width===384&&args[0].height===1280&&args.length===5)paintLog.push(performance.now())
@@ -298,6 +316,7 @@ async function run(){
  await evaluate(()=>showPort(14,0,15))
  const speeds=await evaluate(async()=>{
   const c=document.querySelector('.spiritGlass')
+  globalThis.batchHide=true
   const measure=async visible=>{
    c.style.display=visible?'':'none'
    await new Promise(ok=>setTimeout(ok,180))
@@ -308,7 +327,9 @@ async function run(){
    const s=(performance.now()-start)/1000
    return {visible,fps:+(n/s).toFixed(2),paints:paintLog.length,seconds:+s.toFixed(2)}
   }
-  return [await measure(false),await measure(true)]
+  const measurements=[await measure(false),await measure(true)]
+  if(globalThis.batchHide)throw Error('Missing visibility transition')
+  return measurements
  })
  assert.equal(speeds[0].paints,0)
  assert.ok(speeds[1].paints>0&&speeds[1].paints<=Math.ceil(speeds[1].seconds*24)+1)

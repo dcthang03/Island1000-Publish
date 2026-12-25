@@ -1,4 +1,4 @@
-import {mountVessel} from './vessel.js?v=78a38f6b4adf1de7'
+import {mountVessel} from './vessel.js?v=f173c600fb29759e'
 import {watchSpirit} from './ai-live.js?v=b22f38557ad38649'
 
 // The session owns one personal meter and subscription, independent of NPC focus.
