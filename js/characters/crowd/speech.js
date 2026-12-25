@@ -51,7 +51,10 @@ export class SpeechClouds{
  remove(id){
   const item=this.entries.get(id)
   if(!item)return
-  clearTimeout(item.timer);item.el.remove()
+  clearTimeout(item.timer)
+  // A removed element can otherwise stay alive on the animation timeline.
+  item.animation.cancel()
+  item.el.remove()
   this.entries.delete(id)
  }
  clear(){
@@ -93,7 +96,7 @@ export class SpeechClouds{
    {opacity:1,offset:1-c.fadeOut/duration},{opacity:0}],{duration,fill:'both'})
   animation.currentTime=elapsed
   const timer=setTimeout(()=>{if(this.entries.get(id)?.el===el){this.remove(id);this.place()}},duration-elapsed)
-  this.entries.set(id,{el,timer,f,words})
+  this.entries.set(id,{el,timer,f,words,animation})
   this.place()
  }
  view(){

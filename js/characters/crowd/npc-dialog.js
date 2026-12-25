@@ -1,4 +1,4 @@
-import {talkMode} from './speech.js?v=465ba5caa7a7892c'
+import {talkMode} from './speech.js?v=faa2df2ce171d272'
 import {focusSpirit} from '../spirit/ai.js?v=17fc0f35bd94fb0f'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){

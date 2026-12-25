@@ -270,8 +270,14 @@ async function speechCheck(page,socket,packets){
  assert.equal((await inspect()).safe,true)
  await resize(page,1920,1080,full)
  await page.evaluate(()=>{zoomToLevel(3);draw()})
+ await page.evaluate(()=>{globalThis.speechEffects=Array.from(document.querySelectorAll('.ghCloud'),n=>n.getAnimations()[0])})
  settings(2,{...cfg,mode:'private',font:16,tail:'none'})
  await page.waitForFunction(()=>roomView.encounters.clouds.revision===2)
+ assert.deepEqual(await page.evaluate(()=>{
+  const states=speechEffects.map(effect=>effect.playState)
+  delete globalThis.speechEffects
+  return states
+ }),['idle','idle'])
  assert.equal(await page.locator('.ghCloud').count(),0)
  await page.evaluate(()=>roomView.chat.show(roomView.roster.get('npc')))
  assert.equal(await page.locator('.npc-dialog .talkMode select').inputValue(),'private')
