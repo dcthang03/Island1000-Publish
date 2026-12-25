@@ -8,7 +8,7 @@ globalThis.islandChart=(()=>{
  let cfg=defaults,markers=[],member,version=0,request,retry,backoff=2000,again=false
  let dock,mini,atlas,large,info,enabled=false,folded=false,source,actor,position,heading=0
  let plate,revision,homes,sites=[],pin,path,origin,focus=sea,magnify=1,drag,hit=[]
- let stamp=0,obs,drawnAt=0,control=false
+ let stamp=0,obs,drawnAt=0,control=false,lastDebug
  const layers=new WeakMap()
  const body=()=>document.body
  const visible=()=>enabled&&body().dataset.hudMode!=='GAME_ONLY'
@@ -237,6 +237,26 @@ globalThis.islandChart=(()=>{
    }
    mark({p:pin.p,color:'#bd3927',icon:'flag',size:29})
   }
+  const speech=source?.encounters?.clouds?.cfg
+  if(speech?.debug&&identity.current()?.record?.role==='owner'){
+   const {w,h}=mapViewport
+   ctx.save()
+   ctx.strokeStyle='#8c3224';ctx.lineWidth=full?2:1
+   ctx.beginPath()
+   for(const pt of [[0,0],[w,0],[w,h],[0,h]]){
+    const p=at(worldAt(pt));ctx.lineTo(p.x,p.y)
+   }
+   ctx.closePath();ctx.stroke()
+   if(speech.enabled&&speech.public){
+    ctx.clip();ctx.fillStyle='#b597363b';ctx.strokeStyle='#216c49';ctx.beginPath()
+    for(let j=0;j<=80;j++){
+     const t=j*Math.PI/40,p=at(plus(position,[Math.cos(t),Math.sin(t)],speech.distance))
+     ctx.lineTo(p.x,p.y)
+    }
+    ctx.fill();ctx.stroke()
+   }
+   ctx.restore()
+  }
   if(cfg.player){
    const {x,y}=at(position),r=cfg.playerSize*(full?.68:.5)
    ctx.save();ctx.translate(x,y);ctx.rotate(heading+Math.atan2(matrix.b,matrix.a))
@@ -264,6 +284,8 @@ globalThis.islandChart=(()=>{
   if(!visible())return
   source=v
   if(!plate||revision!==committed||homes!==entries){actor=next;rebuild();stamp++}
+  const debug=v.encounters?.clouds?.cfg?.debug?[camera.scale,...camera.pos,mapViewport.w,mapViewport.h,v.encounters.clouds.revision].join('/'):null
+  if(debug!==lastDebug){lastDebug=debug;stamp++}
   if(control!==!!v.player){control=!!v.player;route()}
   const p=next.renderPosition||next.position
   if(position&&p[0]===position[0]&&p[1]===position[1]&&drawnAt===stamp&&actor===next)return

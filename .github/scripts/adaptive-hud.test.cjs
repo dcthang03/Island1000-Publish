@@ -54,7 +54,7 @@ async function panels(browser){
   await resize(page,w,h,full)
   const box=await $('#mapZoom').boundingBox()
   const meter=await $('#aiSpirit').boundingBox()
-  assert.deepEqual(box,{x:20,y:h/2-108,width:36,height:216})
+  assert.deepEqual(box,{x:20,y:h/2-91,width:36,height:182})
   await page.evaluate(()=>openChat())
   const input=$('.ghComposer textarea')
   await input.fill('Chưa gửi 🌴 '+w)
@@ -196,11 +196,111 @@ async function panels(browser){
  await page.close()
 }
 
+async function measureSpeechView(page,distance){
+ const views=[]
+ for(const [w,h] of [[1920,1080],[2560,1440],[3840,2160]]){
+  await resize(page,w,h,full)
+  views.push(...await page.evaluate(({w,h,distance})=>{
+   const a=roomView.actor,pos=a.position,[x,y]=project(pos),before={...camera}
+   // Sample all four raw projection stops, even if CAMERA-04 disallows selecting Z1.
+   try{return zoomLevels.map((z,i)=>{
+    const scale=cameraZoom.overview()*z
+    Object.assign(camera,boundedCamera([x,y-a.height*.53*a.visualScale],scale))
+    const [px,py]=screen(pos)
+    const quad=[[0,0],[w,0],[w,h],[0,h]].map(worldAt)
+    const width=dist(quad[0],quad[1]),depth=dist(quad[1],quad[2])
+    const corners=quad.map(p=>dist(p,pos)),far=Math.max(...corners)
+    const sides=[[0,py],[w,py],[px,0],[px,h]].map(p=>dist(worldAt(p),pos))
+    if(Math.abs(width-w/Math.SQRT2/scale)>.00001||Math.abs(depth-h/Math.SQRT2/.53/scale)>.00001)throw Error('projection mismatch')
+    return {w,h,level:i+1,scale,height:a.height,visualScale:a.visualScale,width,depth,area:width*depth,sides,corners,far,range:Math.min(far,distance)}
+   })}finally{Object.assign(camera,before)}
+  },{w,h,distance}))
+ }
+ await resize(page,1920,1080,full)
+ assert.equal(views.length,12)
+ if(process.env.SPEECH_CAMERA_REPORT)require('node:fs').writeFileSync(process.env.SPEECH_CAMERA_REPORT,JSON.stringify(views))
+}
+async function speechCheck(page,socket,packets){
+ const cfg={"enabled":true,"background":"#fffdf2","opacity":0.94,"text":"#223737","font":14,"width":260,"lines":4,"radius":18,"border":"#d7d3c7","stroke":1,"shadow":0.14,"offsetX":0,"offsetY":0,"tail":"dots","residentStyle":"regular","npcStyle":"regular","fadeIn":150,"fadeOut":300,"minMs":4000,"maxMs":12000,"speed":17,"queue":5,"segment":true,"public":true,"private":true,"frustum":true,"distance":20,"maxVisible":6,"interior":true,"floor":true,"avoid":true,"priority":true,"mode":"public","debug":false}
+ const settings=(revision,settings)=>socket.send(JSON.stringify({type:'speechSettings',seat:1,settings,island:'test',revision}))
+ settings(1,cfg)
+ await page.waitForFunction(()=>roomView.encounters.clouds.revision===1)
+ await page.waitForFunction(()=>roomView.encounters.clouds.last)
+ await measureSpeechView(page,cfg.distance)
+ const messages=await page.evaluate(()=>{
+  const at=islandClock.read()?.serverTime??Date.now()
+  return ['resident','npc'].map((id,i)=>({type:'speech',seat:1,speaker:id,kind:i?'npc':'resident',visibility:'public',
+   instance:roomView.roster.get(id).instanceId,messageId:id,conversation:'one',island:'test',revision:1,participant:true,
+   interior:null,floor:null,startAt:at,expiresAt:at+12000,serverTime:at,text:i?'Xin chào! Tôi là thuyền trưởng.':'Chào bạn.'}))
+ })
+ const send=msg=>socket.send(JSON.stringify(msg))
+ send({...messages[0],messageId:'private',visibility:'private',participant:false})
+ send({...messages[0],messageId:'old',expiresAt:messages[0].startAt-1})
+ send({...messages[0],messageId:'room',interior:'house'})
+ await settle(page)
+ assert.equal(await page.locator('.ghCloud').count(),0)
+ send(messages[0]);send(messages[0]);send(messages[1])
+ await page.waitForFunction(()=>document.querySelectorAll('#stage .ghCloud:not([hidden])').length===2)
+ const inspect=()=>page.evaluate(()=>{
+  const els=[...document.querySelectorAll('#stage .ghCloud:not([hidden])')]
+  const boxes=els.map(el=>el.getBoundingClientRect())
+  const labels=[...document.querySelectorAll('.characterNameplate:not([hidden])')].map(el=>el.getBoundingClientRect())
+  const hit=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
+  return {safe:boxes.every((b,i)=>b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&
+   !labels.some(l=>hit(l,b))&&!boxes.slice(i+1).some(l=>hit(l,b))),fonts:els.map(e=>getComputedStyle(e).fontSize)}
+ })
+ assert.deepEqual(await inspect(),{safe:true,fonts:['14px','14px']})
+ const fpsSpeech=await page.evaluate(async()=>{
+  const start=performance.now()
+  for(let i=0;i<60;i++){await new Promise(requestAnimationFrame);draw()}
+  return Math.round(60000/(performance.now()-start))
+ })
+ console.log('Two bubbles, FPS',fpsSpeech)
+ await page.evaluate(()=>{zoomToLevel(4);draw()})
+ assert.equal((await inspect()).safe,true)
+ await page.evaluate(()=>{
+  const a=roomView.roster.get('npc')
+  a.renderPosition=plus(a.position,[200,0]);draw()
+ })
+ assert.equal(await page.locator('.ghCloud:visible').count(),1)
+ await page.evaluate(()=>{const a=roomView.roster.get('npc');a.renderPosition=a.position;draw()})
+ assert.equal(await page.locator('.ghCloud:visible').count(),2)
+ await resize(page,710,490,world)
+ assert.ok(await page.locator('#stage .ghCloud:visible').count()>=1)
+ assert.equal((await inspect()).safe,true)
+ await resize(page,1920,1080,full)
+ await page.evaluate(()=>{zoomToLevel(3);draw()})
+ settings(2,{...cfg,mode:'private',font:16,tail:'none'})
+ await page.waitForFunction(()=>roomView.encounters.clouds.revision===2)
+ assert.equal(await page.locator('.ghCloud').count(),0)
+ await page.evaluate(()=>roomView.chat.show(roomView.roster.get('npc')))
+ assert.equal(await page.locator('.npc-dialog .talkMode select').inputValue(),'private')
+ await page.locator('.npc-dialog .talkMode select').selectOption('public')
+ const warning=page.locator('.npc-dialog .talkMode small')
+ assert.ok((await warning.textContent()).includes('20 m'))
+ assert.ok(await warning.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+ await page.evaluate(()=>roomView.chat.reset())
+ const at=await page.evaluate(()=>islandClock.read()?.serverTime??Date.now())
+ send({...messages[0],visibility:'private',revision:2,serverTime:at,startAt:at-3200,expiresAt:at+800})
+ await page.locator('.ghCloud').waitFor()
+ assert.equal(await page.locator('.ghCloud').evaluate(el=>getComputedStyle(el).fontSize),'16px')
+ await page.locator('.ghCloud').waitFor({state:'detached'})
+ assert.ok(packets.includes('speechView'))
+ const count=packets.filter(op=>op==='speechView').length
+ await page.evaluate(()=>{for(let i=0;i<30;i++)draw()})
+ await settle(page)
+ assert.equal(packets.filter(op=>op==='speechView').length,count)
+ console.log('PASS speech, simultaneous speakers, NPC, private, viewport exit/entry, GAME_ONLY, zoom, realtime, expiry, stable view traffic',count)
+}
 async function play(browser){
- const sockets=[],packets=[]
+ const sockets=[],packets=[];let viewBytes=0
  const {page,errors}=await loadGame(browser,null,'mode=local&artSource=local',ws=>{
   sockets.push(ws)
-  ws.onMessage(data=>packets.push(JSON.parse(data).op))
+  ws.onMessage(data=>{
+   const {op}=JSON.parse(data)
+   packets.push(op)
+   if(op==='speechView')viewBytes+=Buffer.byteLength(data)
+  })
  })
  page.setDefaultTimeout(18000)
  await page.waitForFunction(()=>rendered)
@@ -231,6 +331,8 @@ async function play(browser){
    active:true,own:'resident',online:2,people:[person('resident',0),person('npc',3)],
    instances:{npc:{npcId:'captain'}},tracks:{},routes:{}}))
  }
+ sockets[0].send(JSON.stringify({type:'map',map:'map',social:true,speech:1}))
+ await page.waitForFunction(()=>roomView.link.social)
  frame(1)
  await page.waitForFunction(()=>roomView.ready&&!cameraSlide)
  await mode(page,full)
@@ -238,6 +340,8 @@ async function play(browser){
  assert.equal(await level(),3)
  const rail=page.locator('#mapZoom')
  const fixed=await rail.boundingBox()
+ await speechCheck(page,sockets[0],packets)
+ console.log('Speech viewport payload bytes',viewBytes)
  await page.evaluate(()=>{
   configureCamera({...cameraDefaults,lock:false});draw()
   const r=houseBounds(entries[0])
@@ -270,7 +374,7 @@ async function play(browser){
   await page.locator('[data-zoom-level="4"]').click()
   await page.waitForFunction(()=>!cameraSlide)
   assert.equal(await level(),4)
-  assert.equal(await page.locator('[data-zoom-level="1"]').isDisabled(),true)
+  assert.equal(await page.locator('[data-zoom-level="1"]').count(),0)
   await resize(page,520,390,world)
   const before=await page.evaluate(()=>[lastFx,...roomView.world.people.map(a=>a.phase)])
   const no=phase==='DAY'?2:3

@@ -52,7 +52,7 @@ async function run(){
    assert.equal(await wallet.innerText(),'$001.23')
    assert.equal(await wallet.evaluate(el=>getComputedStyle(el,'::after').content),'none')
    const spiritBottom=await p.evaluate(()=>Math.max(...Array.from(document.querySelectorAll('#aiSpirit,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b'),e=>e.getBoundingClientRect().bottom)))
-   assert.equal(before.mapZoom.y,Math.max(height/2-108,Math.ceil(spiritBottom+12)))
+   assert.equal(before.mapZoom.y,Math.max(height/2-91,Math.ceil(spiritBottom+12)))
    assert.equal(await panel.getAttribute('data-hud-slot'),'right')
    const reserved=await panel.evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.maxHeight])
    await $('#walletName').click()

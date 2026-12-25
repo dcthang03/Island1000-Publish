@@ -1,7 +1,7 @@
-import {button,disclosure,node,outdoors,portrait} from './social-ui.js?v=d716b2efc619f43c'
+import {button,disclosure,node,outdoors,portrait} from './social-ui.js?v=4732ba08501ebbf8'
 
-import {Conversation} from './conversation.js?v=58c3bf8dd15cb3ec'
-import {SpeechClouds} from './speech.js?v=924c3c6568899b03'
+import {Conversation} from './conversation.js?v=570552d17e2b825b'
+import {SpeechClouds} from './speech.js?v=465ba5caa7a7892c'
 
 export class Encounters{
  clouds=new SpeechClouds(this)
@@ -134,7 +134,6 @@ export class Encounters{
   if(f.event==='speech'){
    if(!outdoors()||f.meeting&&this.current?.meeting!==f.meeting)return
    this.chat?.message(f)
-   this.clouds.show(f)
    return
   }
   if(f.event==='closed'){
@@ -162,7 +161,6 @@ export class Encounters{
   else this.hideMenu()
   this.view.renderControls()
   if(f.phase==='chat'){
-   this.clouds.clear()
    try{
     this.chat=new Conversation(this,f)
     this.view.renderControls()

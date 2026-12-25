@@ -1,6 +1,6 @@
 import {appearances} from '../owner/portrait.js?v=b6a7c599f5c02315'
 
-export const disclosure='Trò chuyện công khai · Người trong phạm vi 20 m có thể đọc lời bạn nói'
+export const disclosure='Chọn Public Talk hoặc Private Talk trước khi gửi. Chỉ tin công khai mới hiển thị cho người xung quanh.'
 export const desktop=()=>matchMedia('(any-pointer: fine)').matches
 export const outdoors=()=>!visiting&&!draft&&!interiorActive()
 

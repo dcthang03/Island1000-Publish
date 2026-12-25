@@ -1,4 +1,4 @@
-import {desktop,outdoors} from './social-ui.js?v=d716b2efc619f43c'
+import {desktop,outdoors} from './social-ui.js?v=4732ba08501ebbf8'
 import {Intent} from './intent.js?v=6d2a9aa34a51fc07'
 import {deadline} from './timeout.js?v=2d535c53ba19de70'
 import {mpConfig} from './network.js?v=a87b4956ac68db2e'
@@ -87,6 +87,7 @@ export class Link{
  }
  disconnect(logout=false){
   this.hud=null;this.pace=this.chatPayments=false
+  this.view.encounters?.clouds?.disconnect()
   this.intent.clear();this.pointNow=this.social=this.pointer=this.facing=false
   this.request?.abort()
   this.request=null
@@ -95,8 +96,8 @@ export class Link{
   const ws=this.ws
   this.ws=null
   if(ws){
-   try{if(logout&&ws.readyState===1)ws.send('{"op":"logout"}')}catch{}
-   try{ws.close()}catch{}
+   try{if(logout&&ws.readyState===1)ws.send('{"op":"logout"}')}catch{/* Already disconnected. */}
+   try{ws.close()}catch{/* Continue local cleanup even after a lost transport. */}
   }
   this.online=this.active=this.waiting=false
   this.token=null
@@ -252,6 +253,14 @@ export class Link{
     }
     this.seen=Date.now()
     if(f.type==='beat')return
+    if(f.type==='speechSettings'||f.type==='speech'){
+     if(this.online&&this.social&&f.seat===this.seat){
+      const clouds=this.view.encounters.clouds
+      if(f.type==='speechSettings')clouds.configure(f)
+      else if(this.active&&this.outdoors)clouds.show(f)
+     }
+     return
+    }
     if(f.type==='social'){
      if(f.seat===this.seat&&this.social){
       try{this.view.encounters.receive(f)}
@@ -289,7 +298,7 @@ export class Link{
      this.social=f.social===true&&desktop()
      this.pointer=this.social&&f.pointer===true
      this.outdoors=outdoors()
-     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.actions===1?{actions:1}:{})})
+     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.speech===1?{speech:1}:{}),...(this.social&&f.actions===1?{actions:1}:{})})
      return
     }
     if(f.type==='spirit'){

@@ -1,4 +1,5 @@
-import {node,button,portrait} from './social-ui.js?v=d716b2efc619f43c'
+import {talkMode} from './speech.js?v=465ba5caa7a7892c'
+import {node,button,portrait} from './social-ui.js?v=4732ba08501ebbf8'
 
 const glyphs=new Intl.Segmenter('vi',{granularity:'grapheme'})
 const count=value=>Array.from(glyphs.segment(value)).length
@@ -33,7 +34,7 @@ export class Conversation{
    if(!target?.npcId)this.money=new Payment(this,person,avatar,f)
    const info=node(head,'div','ghInfo')
    node(info,'strong','',f.name).translate=false
-   node(info,'small','','Công khai trong 20 m')
+   node(info,'small','','Trò chuyện')
    this.fold=button(head,'−',()=>this.toggle(),'ghClose')
    this.fold.setAttribute('aria-label','Thu nhỏ')
    this.end=button(head,'Kết thúc',()=>owner.halt(),'ghFinish')
@@ -41,16 +42,17 @@ export class Conversation{
    this.body=node(panel,'div','ghConversation')
    const log=this.log=node(this.body,'div','ghLines')
    log.setAttribute('role','log')
-   log.setAttribute('aria-label','Hội thoại công khai')
+   log.setAttribute('aria-label','Hội thoại')
    log.tabIndex=0
-   node(log,'div','ghStart','Hai bạn đã chào nhau. Cư dân trong phạm vi 20 m có thể đọc lời bạn nói.')
+   node(log,'div','ghStart','Hai bạn đã chào nhau. Chọn chế độ cho từng tin nhắn.')
    this.jump=button(this.body,'',()=>this.latest(),'ghJump')
    this.jump.hidden=true
    log.onscroll=()=>{if(!this.mini&&this.atEnd())this.read()}
+   this.visibility=talkMode(this.body,owner.view)
    const form=node(this.body,'div','ghComposer')
    const input=this.input=node(form,'textarea')
    input.placeholder='Viết lời nhắn…'
-   input.setAttribute('aria-label','Lời nói công khai')
+   input.setAttribute('aria-label','Tin nhắn')
    input.rows=2
    input.autocomplete='off'
    input.spellcheck=false
@@ -126,7 +128,7 @@ export class Conversation{
   const link=this.owner.link
   if(!this.owner.enabled||this.owner.current?.meeting!==this.id||link.ws?.readyState!==1)return notice('Chưa gửi. Kiểm tra kết nối.')
   const mid=++this.mid,seq=link.seq+1
-  const fields={meeting:this.id,mid,text}
+  const fields={meeting:this.id,mid,text,visibility:this.visibility.value}
   // Tính cả phần địa chỉ và JSON theo đúng giới hạn socket hiện có.
   if(length(link.packet('say',fields,seq))>1024)return notice('Chưa gửi. Hãy rút gọn tin nhắn.')
   const timer=setTimeout(()=>{
@@ -154,7 +156,7 @@ export class Conversation{
    this.final=f.name+' · '+f.text
    line.textContent=this.final
   }else{
-   node(line,'small','',mine?'Bạn':f.name).translate=mine
+   node(line,'small','',(mine?'Bạn':f.name)+(f.visibility==='public'?' · Public':' · Private')).translate=mine
    node(line,'div','',f.text).translate=false
   }
   if(log.childElementCount>100){
