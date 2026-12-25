@@ -405,7 +405,11 @@ export class Link{
      this.problem=''
     }
     this.status('Đã kết nối',{auth:'Đã xác minh'})
-   }catch{this.restart(false,'DATA')}
+   }catch(error){
+    // A local stack (without message or packet content) helps diagnose malformed frames.
+    console.warn('MP-DATA',error?.name,String(error?.stack??'').split('\n').slice(1,5).join('\n'))
+    this.restart(false,'DATA')
+   }
   }
   ws.onclose=()=>{
    if(current())this.restart(false,this.online?'LOST':this.expected||'WS')
