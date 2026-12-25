@@ -417,6 +417,7 @@ function draw(){
  syncCameraHUD()
  globalThis.islandChart?.update(npcSystem?.control)
  renderer.draw(panels())
+ npcSystem?.control?.buildings?.layout()
  buildingInteractions.layout()
  overlay(performance.now());drawn++
 }

@@ -77,7 +77,7 @@ export class CharacterNameplates{
   }
   const {node}=label
   label.shown=true
-  node.style.opacity=String(a.carAlpha??1)
+  node.style.opacity=String((a.carAlpha??1)*(a.houseAlpha??1))
   node.dataset.characterId=a.assetId??a.characterId??a.appearanceId
   node.dataset.instanceId=a.instanceId??a.id
   if(node.hidden)node.hidden=false

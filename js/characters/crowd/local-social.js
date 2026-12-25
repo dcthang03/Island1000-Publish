@@ -1,5 +1,5 @@
 import {node,button,outdoors} from './social-ui.js?v=4732ba08501ebbf8'
-import {Conversation} from './conversation.js'
+import {Conversation} from './conversation.js?v=582608ef16064063'
 
 // Nearby and private meetings use Conversation, never two simultaneous editors.
 // Public nearby history is transient; private messages and drafts never enter it.
@@ -23,7 +23,7 @@ export class LocalSocialUI{
  }
  available(){
   const v=this.view
-  return this.enabled&&!!v.player&&v.link?.online&&v.link.active&&v.link.outdoors&&outdoors()&&
+  return this.enabled&&!v.buildings?.own&&!!v.player&&v.link?.online&&v.link.active&&v.link.outdoors&&outdoors()&&
    !v.chat.session&&!v.chat.starting&&!v.chat.box&&!v.encounters.current&&!v.encounters.pending&&!$('dialog[open]')&&!v.player.action
  }
  configure(f){this.enabled=f.enabled===true;this.allowAI=f.aiEnabled===true;this.sync()}

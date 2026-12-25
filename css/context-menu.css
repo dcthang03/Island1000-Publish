@@ -141,3 +141,29 @@
 .nt-typing i:nth-child(3){animation-delay:.28s}
 @keyframes nt-write{0%,60%,100%{transform:translateY(0);opacity:.46}30%{transform:translateY(-4px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.nt-typing i{animation:none}}
+
+/* HOUSE-ENTER-01. Screen-space badges follow the roof, never scale the house. */
+.houseGuests{position:absolute;z-index:8;top:0;left:0;display:flex;gap:5px;pointer-events:none}
+.houseGuests[hidden],body[data-hud-mode=GAME_ONLY] .houseGuests{display:none}
+.houseGuests :is(button,strong){
+ position:relative;width:var(--badge);height:var(--badge);display:grid;place-items:center;
+ color:#fff;background:#18393f;border:2px solid #e1f6e9;padding:0;border-radius:50%;
+ box-shadow:0 2px 6px #112c3866;font:600 12px/1 var(--sans);box-sizing:border-box
+}
+.houseGuests button{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+.houseGuests button:disabled{pointer-events:none;opacity:1}
+.houseGuests img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.houseGuests button:after{content:"";position:absolute;bottom:-1px;right:-1px;width:8px;height:8px;border:2px solid #18393f;border-radius:50%;background:#76eca7}
+.houseGuests span{display:none;position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#102b32ef;padding:6px 10px;border-radius:10px;white-space:nowrap;pointer-events:none}
+.houseGuests button:is(:hover,:focus-visible,[data-open]) span{display:block}
+#houseLeave{
+ position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));
+ display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:22px;
+ color:#f5fff8;background:#15373df2;border:1px solid #e3f5e4aa;box-shadow:0 4px 16px #11252b44;
+ font:600 14px var(--sans);cursor:pointer;touch-action:manipulation
+}
+#houseLeave svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#houseLeave:is(:hover,:focus-visible){background:#27635e}
+
+body[data-in-house] .build,body[data-in-house].hudTouch header nav,
+body[data-in-house].hudTouch #places{visibility:hidden!important;pointer-events:none!important}

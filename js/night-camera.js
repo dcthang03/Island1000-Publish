@@ -10,7 +10,7 @@ class NightCameraLock{
  suspended=false
  compact=false
  get period(){return this.phase==='NIGHT'?'night':'day'}
- get locked(){return !!this.actor&&!this.suspended&&(this.compact||this.config.lock&&this.config[this.period+'Lock'])}
+ get locked(){return !!this.actor&&!this.suspended&&(!!this.actor.buildingFocus||this.compact||this.config.lock&&this.config[this.period+'Lock'])}
  get min(){return Math.max(2,this.actor?this.config[this.period+'Min']:2)}
  get max(){return Math.max(this.min,this.actor?this.config[this.period+'Max']:4)}
  get canPan(){return !this.locked&&(!this.actor||this.config.manualPan)}
@@ -52,6 +52,11 @@ class NightCameraLock{
   const a=this.actor,c=this.config,scale=levels[this.level-1]*overview
   const [x,y]=project(a.renderPosition||a.position)
   const goal=[x+c.offsetX/scale,y-a.height*.53*a.visualScale+c.offsetY/scale]
+  if(a.buildingFocus){
+   const b=houseFrame(a.buildingFocus)
+   goal[0]=(b.left+b.right)/2
+   goal[1]=(b.top+b.bottom)/2
+  }
   const prev=this.center,dt=Math.max(0,now-this.time)/1000
   this.time=now
   this.moving=false

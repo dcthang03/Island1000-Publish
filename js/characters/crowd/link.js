@@ -343,7 +343,7 @@ export class Link{
      this.social=f.social===true&&(desktop()||mobileHUD)
      this.pointer=this.social&&f.pointer===true
      this.outdoors=outdoors()
-     this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.speech===1?{speech:1}:{}),...(this.social&&f.actions===1?{actions:1}:{})})
+     this.post(ws,{op:'ready',buildings:1,map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.speech===1?{speech:1}:{}),...(this.social&&f.actions===1?{actions:1}:{})})
      return
     }
     if(f.type==='spirit'){
@@ -359,6 +359,10 @@ export class Link{
     if(f.type==='faceResult')return
     if(f.type==='npcTalk'){
      if(this.active&&this.online&&f.seat===this.seat)this.view.chat.receive(f)
+     return
+    }
+    if(f.type==='buildingResult'){
+     if(f.seat===this.seat)notice(({access:'Bạn không có quyền vào nhà này hoặc cửa chưa hợp lệ.',route:'Không thể đến đúng cửa nhà.',blocked:'Cửa đang bị chặn. Hãy thử lại.'})[f.reason]||'Chưa thể cập nhật trạng thái vào nhà. Hãy thử lại.')
      return
     }
     if(f.type==='reject'){

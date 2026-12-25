@@ -147,6 +147,7 @@ function select(e=null){
  invalidate()
 }
 function visit(e=selected){
+ if(npcSystem?.control?.buildings?.own)return
  if(npcSystem?.control?.encounters?.guard())return
  if(!e||!completed(e)||visiting||draft)return
  visiting=e;previous={...camera}
@@ -271,7 +272,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=0d261b92a494d86a'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=1a5e42f019649ec5'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

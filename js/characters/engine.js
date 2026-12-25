@@ -1,6 +1,6 @@
 import {facing} from './lod.js?v=ee83cedb73aa3aec'
 import {clipOffsets} from './character.js?v=013605594ba1a8c5'
-import {CharacterNameplates} from './nameplates.js?v=f74ffbf37409decc'
+import {CharacterNameplates} from './nameplates.js?v=048977d1b306bfd9'
 
 // This layer belongs to VillageRenderer. It has no canvas, renderer or ticker
 // of its own. Sprite frames and all texture references die with the session.

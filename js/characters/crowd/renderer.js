@@ -1,6 +1,6 @@
 import {SmartTargets} from './targets.js?v=fd62f823e0398c41'
 import {characterOutline,paintOutline} from './outline.js?v=3f9c56f4f53997d2'
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=07eaf40d6d1fa05a'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=0328b6efe46da226'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{
@@ -42,7 +42,7 @@ export class CrowdRenderer extends CharacterEngine{
    if(p.art.source!==portArt[0]&&p.art.source!==portArt[1]&&visible(p,bounds))front.push([p,i])
   }
   for(const a of this.entities){
-   if(!a.visible)continue
+   if(!a.visible||a.houseAlpha===0)continue
    let body=this.packet(a)
    const s=a.visualScale
    body.shadow=packet(plant('shade'),plus(a.renderPosition||a.position,[.1,-.06],s),.14*s)
@@ -114,7 +114,8 @@ export class CrowdRenderer extends CharacterEngine{
     }
    }
    for(const b of bodies){
-    paint(b.shadow,b.actor.carAlpha);paint(b,b.actor.carAlpha,b.actor===this.outlined)
+    const alpha=(b.actor.carAlpha??1)*(b.actor.houseAlpha??1)
+    paint(b.shadow,alpha);paint(b,alpha,b.actor===this.outlined)
     for(const o of b.masks)paint(o.packet??=cutout(o.outline))
    }
    if(layer)for(;j<layer.children.length;j++)layer.children[j].visible=false

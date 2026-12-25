@@ -1,24 +1,25 @@
-import {LocalSocialUI} from './local-social.js'
+import {BuildingView} from './buildings.js?v=bcd37970f8860d42'
+import {LocalSocialUI} from './local-social.js?v=fde2f0adae442ba3'
 import {CharacterLOD} from '../lod.js?v=ee83cedb73aa3aec'
 import {characterMenu} from '../owner/menu.js?v=eb139a4e3989cefa'
 import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
 import {NpcDialog} from './npc-dialog.js?v=274175c7e8184cf0'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=7036ddeb49c0b71b'
-import {loadAtlas,FrameBank} from '../engine.js?v=07eaf40d6d1fa05a'
+import {loadAtlas,FrameBank} from '../engine.js?v=0328b6efe46da226'
 import {captain,foreground,makeCaptain} from '../captain.js?v=99126ab917f7e6c7'
 import {CharacterCameraController} from '../owner/camera.js?v=711290f330411deb'
 import {NavigationController} from '../owner/navigation.js?v=dfefd613cea8fbfa'
 import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=b6a7c599f5c02315'
 import {paintRoutes,trail} from '../owner/route-preview.js?v=d522d246c66d73a3'
-import {CrowdRenderer} from './renderer.js?v=4b4978bc513fcb94'
+import {CrowdRenderer} from './renderer.js?v=0d607b1ddcf5612a'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterAssets} from './switch.js?v=f96aa53bb75f2b22'
-import {inspect as inspectCaptain} from '../preview.js?v=312e1174ddb41fb3'
-import {Encounters} from './meet.js?v=8c0dcd054d5694e5'
-import {Link} from './link.js?v=39dcdaebe8a211ac'
+import {inspect as inspectCaptain} from '../preview.js?v=2b8f9667f5029f14'
+import {Encounters} from './meet.js?v=35bbe51e78aadd9b'
+import {Link} from './link.js?v=52e895f485609e69'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -34,6 +35,7 @@ class RoomView{
   this.diag=mpInfo
   this.encounters=new Encounters(this)
   this.chat=new NpcDialog(this)
+  this.buildings=new BuildingView(this)
   this.localSocial=new LocalSocialUI(this)
   if(mobileHUD)this.quick=mapMenu.touchControls(this)
   $('#mpTake').onclick=()=>this.link?.send('take')
@@ -228,6 +230,7 @@ class RoomView{
   }
   this.portrait.sync(this.actor)
   if(!f.active)this.camera.free()
+  this.buildings.frame(f)
   this.encounters.frame(f)
   mapMenu.refresh()
   this.renderControls();invalidate()
@@ -246,6 +249,7 @@ class RoomView{
   if(!this.player&&!this.guest&&!mapMenu.isHouse)mapMenu.close(true)
  }
  empty(){
+  this.buildings.reset()
   this.localSocial.reset();this.chat.reset();this.talkAllowed=false;this.npcOffers=null
   this.quick?.reset()
   this.actions.reset()
@@ -281,7 +285,7 @@ class RoomView{
   this.encounters.manualCamera();this.link?.unfollow()
   focusResident(this.camera,'find')
  }
- canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
+ canCommand(){return !this.buildings.own&&!!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  cursor(pt){
   if(!this.canCommand()||this.player.action?.interruptible===false)return 'unavailable'
   const p=worldAt(pt)
@@ -352,6 +356,7 @@ class RoomView{
   }
   if(!this.ready||!this.link?.online)return
   if(this.navigation.stale()){this.link.restart(false,'STALE');return}
+  this.buildings.animate(performance.now())
   this.encounters.scene()
   if(draft||visiting)this.camera.free()
   if(this.approach&&buildingInteractions.target!==this.approach.site&&this.approach.site!=='port')this.approach=null

@@ -4,6 +4,7 @@ const mapMenu=(()=>{
  let panel,current,fade,observer,hoveredPublic
  const buildings=new Map()
  const paths={
+  door:'M3 21h18M5 21V3h14v18M9 21V6l8-2v17M13 13h1',
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 5 0 0 1 16 0v2',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5m0-9v.4',
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
@@ -98,7 +99,7 @@ const mapMenu=(()=>{
   }
   function sync(force=false){
    const player=v.player,link=v.link
-   const hidden=!player||!link.outdoors||visiting||draft||interiorActive()
+   const hidden=!player||!!v.buildings?.own||!link.outdoors||visiting||draft||interiorActive()
    if(dock.hidden!==!!hidden)dock.hidden=!!hidden
    if(hidden){if(!sheet.hidden)expand(false);return}
    if(force||player!==actor||asset!==player.assetId||allowed!==v.actions.allowed||catalog!==v.actions.catalog||lang!==islandLocale.lang){
@@ -394,8 +395,12 @@ const mapMenu=(()=>{
   const wall=at('Xem tường','book',1,()=>invoke('VIEW_WALL'),false)
   const mail=at('Gửi thư','mail',2,()=>{if(buildingInteractions.near(e))islandMailbox.compose(islandMailbox.house(e))},false)
   at('Đi đến cửa','walk',4,()=>invoke('APPROACH'),opts.has('APPROACH')&&!!v?.canCommand())
-  for(const slot of [3,5,6])vacant(ring,slot)
+  const building=v?.buildings
+  const inside=building?.own?.state==='INSIDE_BUILDING'&&building.own.key===e.parcel.parcelId
+  const door=at(inside?'Ra khỏi nhà':'Vào nhà','door',3,()=>building.send(e),false)
+  for(const slot of [5,6])vacant(ring,slot)
   current.update=()=>{
+   door.disabled=!(inside&&v.player||building?.canEnter(e))
    const near=buildingInteractions.near(e)
    for(const [button,label,available] of [[wall,'Xem tường',opts.has('VIEW_WALL')],[mail,'Gửi thư',!!globalThis.islandMailbox?.house(e)]]){
     button.disabled=!near||!available
