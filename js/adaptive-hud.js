@@ -151,7 +151,7 @@
   }
   return boxes.length>0
  }
- const critical='#busy,#residentClaim,[role=alert],[role=alertdialog],#spiritRefill[open],#residentMailDialog[open],'+
+ const critical='body[data-device=iphone] .npc-dialog,#busy,#residentClaim,[role=alert],[role=alertdialog],#spiritRefill[open],#residentMailDialog[open],'+
   '#office:is([data-mode=login],[data-mode=register],[data-mode=password],[data-mode=expired],[data-mode=unavailable])'
  const life=new AbortController(),{signal}=life
  const body=document.body

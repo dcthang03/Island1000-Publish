@@ -32,3 +32,39 @@ test('touch action uses existing map menu and scoped compact sheet',()=>{
  assert.match(read('css/iphone-hud.css'),/hudPC\.hudTouch #mapContextMenu/)
  assert.match(read('index.html'),/css\/iphone-hud.css/)
 })
+
+const cinematic=vm.createContext({performance:{now:()=>0},invalidate(){},nightCamera:new context.Lock()})
+vm.runInContext(read('js/characters/crowd/iphone-conversation.js').replaceAll('export ','')+
+ '\n;globalThis.api={frameConversation,PhoneConversation,defaults}',cinematic)
+test('dual framing preserves preferred zoom and continuously fits projected sprite edges',()=>{
+ const {frameConversation,defaults}=cinematic.api
+ const area={left:60,right:564,top:8,bottom:364},viewport={w:844,h:390}
+ const sprite=(cx,cy)=>({cx,cy,x:cx-2,y:cy-4,w:4,h:8})
+ for(const [dx,dy] of [[4,1],[56,0],[0,60],[-100,-28]]){
+  const bodies=[sprite(10,15),sprite(10+dx,15+dy)]
+  const {pos,scale}=frameConversation(bodies,area,viewport,defaults,10,100)
+  assert.equal(scale,Math.min(10,480/(Math.abs(dx)+4),232/(Math.abs(dy)+8)))
+  for(const b of bodies){
+   const x=422+(b.x-pos[0])*scale,y=195+(b.y-pos[1])*scale
+   assert(x>=72-1e-6&&x+b.w*scale<=552+1e-6)
+   assert(y>=120-1e-6&&y+b.h*scale<=352+1e-6)
+  }
+ }
+ const bodies=[sprite(10,15),sprite(14,15)]
+ const fixed=frameConversation(bodies,area,viewport,{...defaults,autoFit:false,autoOffset:false,offsetX:10,offsetY:-10},10,100)
+ assert.deepEqual([...fixed.pos],[13,14])
+})
+test('camera restoration interpolates for 450ms and releases the overlay exactly at the end',()=>{
+ const {PhoneConversation,defaults}=cinematic.api
+ const controller=Object.assign(Object.create(PhoneConversation.prototype),{
+  settings:defaults,transition:true,start:10,from:{pos:[10,16],scale:16}
+ })
+ cinematic.nightCamera.conversation=controller
+ const follow={pos:[2,4],scale:10}
+ assert.equal(controller.step(follow,10).scale,16)
+ assert.equal(controller.step(follow,235).scale,13)
+ assert.deepEqual([...controller.step(follow,235).pos],[6,10])
+ assert(controller.step(follow,459).scale>10)
+ assert.equal(controller.step(follow,460),follow)
+ assert.equal(cinematic.nightCamera.conversation,null)
+})

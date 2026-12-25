@@ -113,7 +113,8 @@ const dayMs=86400000
 test('CLOCK-03 · failed refresh backs off and a wake uses only the room clock',async()=>{
  let now=0,requests=0,online=false
  const ctx={performance:{now:()=>now},document:{hidden:false},navigator:{onLine:true},AbortSignal,
-  fetch:async()=>{
+  islandProtectedFetch:async url=>{
+   assert.equal(url,'http://localhost/clock-config')
    requests++
    if(!online)throw Error('timeout')
    return {ok:true,json:async()=>({...clientConfig,serverTime:stamp})}

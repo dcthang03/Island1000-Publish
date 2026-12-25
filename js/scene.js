@@ -162,9 +162,9 @@ function minZoom(){
  const {w,h}=mapViewport
  return Math.max((w+2)/terrainRect.w,(h+2)/terrainRect.h)
 }
-function boundedCamera(pos,zoom){
+function boundedCamera(pos,zoom,framing=false){
  const touch=mobileHUD&&!(typeof visiting!=='undefined'&&visiting)&&!(typeof draft!=='undefined'&&draft)
- const scale=touch?clamp(zoom,zoomLevels[nightCamera.min-1]*cameraZoom.overview(),zoomLevels[nightCamera.max-1]*cameraZoom.overview()):clamp(zoom,minZoom(),cameraLimit())
+ const scale=touch?clamp(zoom,framing?minZoom():zoomLevels[nightCamera.min-1]*cameraZoom.overview(),zoomLevels[nightCamera.max-1]*cameraZoom.overview()):clamp(zoom,minZoom(),cameraLimit())
  const {x,y,w,h}=terrainRect
  const dx=Math.max(0,(w-(mapViewport.w+2)/scale)/2)
  const dy=Math.max(0,(h-(mapViewport.h+2)/scale)/2)
@@ -214,8 +214,10 @@ function applyNightCamera(){
  if(nightCamera.suspended||!locked&&!(jump&&nightCamera.config.afterTeleport))return false
  if(jump)nightCamera.center=null
  stopCameraSlide()
- const target=nightCamera.view(project,cameraZoom.overview(),zoomLevels)
- Object.assign(camera,boundedCamera(target.pos,target.scale))
+ const follow=nightCamera.view(project,cameraZoom.overview(),zoomLevels)
+ const cinematic=mobileHUD&&nightCamera.conversation?.step(follow,performance.now())
+ const target=cinematic||follow
+ Object.assign(camera,boundedCamera(target.pos,target.scale,!!cinematic))
  if(nightCamera.moving)invalidate()
  return true
 }
@@ -248,6 +250,7 @@ function nextZoomLevel(direction){
   :zoomLevels.filter(value=>value<ratio-1e-8).length
 }
 function zoomToLevel(level){
+ if(mobileHUD&&(nightCamera.conversation?.active||nightCamera.conversation?.transition))return
  if(syncNightCamera()){
   if(nightCamera.setLevel(level)){syncCameraHUD();invalidate()}
   return
@@ -386,7 +389,7 @@ function resizeScene(){
  const level=desktopHUD&&!cameraSlide&&zoomLevelAt(camera.scale)
  mapViewport={w,h}
  const scale=level?zoomLevels[level-1]*cameraZoom.overview():overview?minZoom():camera.scale
- Object.assign(camera,boundedCamera(camera.pos,scale))
+ if(!mobileHUD||!nightCamera.conversation?.active)Object.assign(camera,boundedCamera(camera.pos,scale))
  if(cameraSlide){
   const {pos,scale}=cameraSlide.destination()
   cameraSlide.to=boundedCamera(pos,scale)

@@ -19,6 +19,7 @@ globalThis.islandChart=(()=>{
   markers=[];cfg=defaults;pin=position=actor=path=null;folded=false
   atlas?.close()
   configureCamera(cameraDefaults)
+  if(mobileHUD)nightCamera.phoneSettings=null
   layout()
   if(member)refresh()
  }
@@ -36,6 +37,10 @@ globalThis.islandChart=(()=>{
    backoff=2000
    cfg=data.map;version=data.revision;markers=data.markers
    configureCamera(data.camera)
+   if(mobileHUD){
+    nightCamera.phoneSettings=data.mobileConversation
+    if(nightCamera.conversation?.chat)nightCamera.conversation.configure(data.mobileConversation)
+   }
    if(!cfg.full)atlas?.close()
    // Revoke a selected private marker together with its label and route.
    if(!cfg.waypoint||pin?.id&&!markers.some(m=>m.id===pin.id&&m.target!=='mini'))pin=null

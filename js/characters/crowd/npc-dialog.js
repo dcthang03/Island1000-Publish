@@ -1,3 +1,4 @@
+import {PhoneConversation} from './iphone-conversation.js?v=79248c4b2557eab6'
 import {focusSpirit} from '../spirit/ai.js?v=0d3df5f8b2341bbf'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){
@@ -14,6 +15,7 @@ const privateReasons=new Set(["npc_pause","provider","connection","connection_ra
 export class NpcDialog{
  constructor(view){this.view=view}
  reset(){
+  this.phone?.close();this.phone=null
   if(this.box)focusSpirit(null)
   this.quoting=false
   clearTimeout(this.timer)
@@ -88,6 +90,7 @@ export class NpcDialog{
   Object.assign(this,{input:find('textarea'),status:find('.nt-status'),transcript:find('[role=log]'),send,cancel,retryBtn:retry})
   min.onclick=()=>{
    const hide=box.classList.toggle('compact')
+   this.phone?.sync()
    min.textContent=hide?'+':'−'
    min.title=hide?'Mở rộng':'Thu nhỏ';min.setAttribute('aria-label',min.title)
   }
@@ -99,6 +102,7 @@ export class NpcDialog{
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
    box.addEventListener(event,e=>e.stopPropagation())
   document.body.append(box)
+  if(mobileHUD)this.phone=new PhoneConversation(this)
   this.billing()
   this.greetingPending=false
   this.send.disabled=this.input.disabled=true
@@ -194,6 +198,7 @@ export class NpcDialog{
     this.reset();this.session=f.session;this.show(a)
    }
    this.phase=f.phase
+   this.phone?.sync()
    if(f.phase!=='CONVERSATION_ACTIVE')return
    this.greetingPending=false
    this.finish();this.transcript.replaceChildren()
@@ -225,7 +230,8 @@ export class NpcDialog{
    this.greetingPending=!f.greeting
    if(f.greeting)this.add(f.greeting)
    this.input.disabled=false;this.finish()
-   if(!this.box.classList.contains('compact'))this.input.focus({preventScroll:true})
+   if(this.phone)this.phone.sync()
+   else if(!this.box.classList.contains('compact'))this.input.focus({preventScroll:true})
   }
   if(f.phase==='CONVERSATION_ENDING'||f.phase==='IDLE'){this.reset();if(f.message)notice(f.message);return}
   if(!this.turn||this.turn.request!==f.request)return

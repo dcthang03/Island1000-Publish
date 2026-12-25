@@ -141,10 +141,23 @@ export class SpeechClouds{
   this.prune()
   if(!this.entries.size)return
   const {w:width,h:height}=mapViewport
+  const area=v.chat?.phone?.active?v.chat.phone.area:null
+  const minX=area?area.left+4:8,maxX=area?area.right-7:width-8
+  const minY=area?area.top+2:7,maxY=area?area.bottom-10:height-10
+  const short=area&&maxY-minY<200
+  if(area){
+   // An active keyboard can leave no space above a nameplate. Keep the
+   // two actual sprites clear when placing a bubble alongside them.
+   const panel=panels()[0]
+   for(const b of v.engine.order)if(b.actor===v.actor||b.actor.id===v.chat.target){
+    const left=panel.ox+b.x*panel.scale,top=panel.oy+b.y*panel.scale
+    used.push({left,top,right:left+b.w*panel.scale,bottom:top+b.h*panel.scale})
+   }
+  }
   if(document.body.dataset.hudMode!=='GAME_ONLY'){
    for(const el of [owner.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
     $('#captainTools'),$('#spiritVessel'),$('#walletInfo:not([inert])'),$('#hudIdentity'),$('#resident[data-state=open]'),$('#zoom')]){
-    if(!el||el.hidden)continue
+    if(!el||el.hidden||area&&getComputedStyle(el).visibility==='hidden')continue
     const r=el.getBoundingClientRect()
     if(r.width&&r.height)used.push(r)
    }
@@ -159,8 +172,10 @@ export class SpeechClouds{
     el.hidden=true;continue
    }
    el.hidden=false
-   if(item.width!==width){
-    item.width=width
+   const room=area?Math.max(28,Math.floor(short?(maxX-minX-90)/2:maxX-minX)):width
+   if(item.width!==room){
+    item.width=room
+    el.style.maxWidth=area?Math.min(c.width,room)+'px':'min('+c.width+'px, calc(100vw - 16px))'
     const available=item.words.clientWidth
     for(const word of item.words.children){
      const k=available/Math.max(1,word.scrollWidth)
@@ -177,16 +192,25 @@ export class SpeechClouds{
    const {el}=item
    let box
    if(shown<limit)for(const bias of [item.bias??.5,.5,.92,.08]){
-    const left=clamp(x-w*bias,8,width-w-8)
-    let bottom=Math.min(height-10,y-14-c.offsetY)
+    const left=clamp(x-w*bias,minX,maxX-w)
+    let bottom=Math.min(maxY,y-14-c.offsetY)
     for(let j=0;j<5;j++){
-     if(bottom-h<7||bottom<y-135||left<0||left+w>width)break
+     if(bottom-h<minY||!area&&bottom<y-135||left<minX||left+w>maxX)break
      const candidate={left,right:left+w,top:bottom-h,bottom}
      const hits=used.filter(r=>overlap(r,candidate))
      if(!hits.length){box=candidate;item.bias=bias;break}
      bottom=Math.min(...hits.map(r=>r.top))-9
     }
     if(box)break
+   }
+   if(!box&&area&&shown<limit&&h<=maxY-minY&&w<=maxX-minX){
+    const sides=[minX,maxX-w]
+    if(x>(minX+maxX)/2)sides.reverse()
+    for(const left of sides){
+     const top=clamp(y-h/2,minY,maxY-h)
+     const candidate={left,top,right:left+w,bottom:top+h}
+     if(!used.some(r=>overlap(r,candidate))){box=candidate;break}
+    }
    }
    if(!box){el.hidden=true;continue}
    shown++

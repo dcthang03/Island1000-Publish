@@ -1,6 +1,6 @@
 import {characterMenu} from '../owner/menu.js?v=2150c02096587cd7'
 import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
-import {NpcDialog} from './npc-dialog.js?v=c558d868e047f589'
+import {NpcDialog} from './npc-dialog.js?v=9d10cb9073864aa5'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=aa0e5c2f9996be39'
@@ -15,8 +15,8 @@ import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5
 import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
 import {inspect as inspectCaptain} from '../preview.js?v=2840d4b811bc776d'
-import {Encounters} from './meet.js?v=5837e81f9769a0c4'
-import {Link} from './link.js?v=d6695f8b6e0eefd7'
+import {Encounters} from './meet.js?v=4a9f4c87da3aaab2'
+import {Link} from './link.js?v=b54f5356d902e050'
 
 class RoomView{
  actions=new ActionRegistry()
