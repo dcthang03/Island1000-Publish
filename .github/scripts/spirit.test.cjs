@@ -188,6 +188,13 @@ async function run(){
  assert.equal(await evaluate(()=>{miniFixture.draw();return miniFixture.first.innerText.trim()}),'42%')
  const [ai,places]=await Promise.all(['#aiSpirit','#places'].map(s=>$(s).boundingBox()))
  assert.ok(ai.y+ai.height<places.y)
+ for(const [width,height] of [[1280,720],[1366,768],[1600,900],[1920,1080]]){
+  await p.setViewportSize({width,height})
+  await p.waitForFunction(w=>mapViewport.w===w,width)
+  const [gauges,rail,nav]=await Promise.all(['#aiSpirit','#mapZoom','#places'].map(s=>$(s).boundingBox()))
+  assert.ok(gauges.x>=rail.x+rail.width+8||gauges.y>=rail.y+rail.height+8,'AI Spirit overlaps zoom at '+width)
+  assert.ok(gauges.y+gauges.height<nav.y,'AI Spirit overlaps navigation at '+width)
+ }
  await p.waitForFunction(()=>document.querySelector('#aiSpirit section:nth-child(2) canvas'))
  await p.waitForTimeout(700)
  if(shots)await p.screenshot({path:path.join(shots,'AI-filled.png'),clip:{x:0,y:640,width:540,height:440}})

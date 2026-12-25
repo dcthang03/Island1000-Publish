@@ -499,6 +499,10 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #aiSpirit[hidden],#aiSpirit [hidden],.aiMini[hidden],body:not(.hudPC) #aiSpirit,
 .placing #aiSpirit,.visiting #aiSpirit,body:has(dialog[open]) #aiSpirit{display:none!important}
 .hudPC:not(.shared):has(header nav.glass) #aiSpirit{bottom:140px}
+/* Leave the fixed 36px zoom rail clear when there is too little room below it. */
+@media(max-height:1079px){
+ .hudPC:has(#mapZoom) #aiSpirit{left:calc(max(20px,env(safe-area-inset-left)) + 48px)}
+}
 @media(max-height:720px){.hudPC #aiSpirit{transform:scale(.82);transform-origin:bottom left}}
 #aiSpirit section{
  position:relative;width:91px;padding:9px 3px;border-radius:20px;pointer-events:auto;
