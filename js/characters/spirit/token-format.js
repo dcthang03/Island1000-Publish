@@ -20,5 +20,5 @@ export function formatTokens(value,locale='vi-VN'){
  const token=unitsToTokens(value)
  if(token==='—')return token
  const [whole,frac]=token.split('.')
- return BigInt(whole).toLocaleString(locale)+(frac?(locale==='vi-VN'?',':'.')+frac:'')+' token'
+ return BigInt(whole).toLocaleString(locale)+(frac?(locale==='vi-VN'?',':'.')+frac:'')+' Spirit Token'
 }

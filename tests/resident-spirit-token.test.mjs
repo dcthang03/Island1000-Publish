@@ -12,7 +12,7 @@ test('one vessel is 1 million tokens; precision preserved',()=>{
  assert.equal(tokensToUnits('1000000'),'100')
  assert.equal(tokensToUnits('500000'),'50')
  assert.equal(tokensToUnits('1.1'),'')
- assert.equal(formatTokens('100'),'1.000.000 token')
+ assert.equal(formatTokens('100'),'1.000.000 Spirit Token')
  assert.equal(tokenMode({tokenCapacity:1000000}),true)
  assert.equal(tokenMode({}),false)
 })

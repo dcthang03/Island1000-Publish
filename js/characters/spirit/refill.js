@@ -111,7 +111,7 @@ export function refillPanel(session,refresh){
   const frozen=busy||confirmed||!!pending
   const p=snapshot?.personal,count=p?.count,asTokens=tokenMode(s)
   const quantity=value=>asTokens?formatTokens(value,islandLocale.locale):value+' U'
-  units.parentElement.firstElementChild.textContent=asTokens?'Token':'Spirit Units'
+  units.parentElement.firstElementChild.textContent=asTokens?'Spirit Token':'Spirit Units'
   const buying=q?.mode==='upgrade'
   dialog.toggleAttribute('data-multi',!!count)
   summary.hidden=upgrade.hidden=units.parentElement.hidden=!count
