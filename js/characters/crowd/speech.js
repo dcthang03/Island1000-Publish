@@ -204,10 +204,14 @@ export class SpeechClouds{
     if(box)break
    }
    if(!box&&area&&shown<limit&&h<=maxY-minY&&w<=maxX-minX){
+    // On a shallow viewport place speech beside its speaker, as close
+    // as the projected characters, labels and earlier bubbles allow.
+    const top=clamp(y-h/2,minY,maxY-h)
     const sides=[minX,maxX-w]
-    if(x>(minX+maxX)/2)sides.reverse()
+    for(const r of used)if(r.top<top+h+5&&r.bottom>top-5)sides.push(r.left-w-8,r.right+8)
+    sides.sort((a,b)=>Math.abs(a+w/2-x)-Math.abs(b+w/2-x))
     for(const left of sides){
-     const top=clamp(y-h/2,minY,maxY-h)
+     if(left<minX||left+w>maxX)continue
      const candidate={left,top,right:left+w,bottom:top+h}
      if(!used.some(r=>overlap(r,candidate))){box=candidate;break}
     }

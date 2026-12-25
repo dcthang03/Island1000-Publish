@@ -52,7 +52,7 @@ test('dual framing preserves preferred zoom and continuously fits projected spri
  }
  const bodies=[sprite(10,15),sprite(14,15)]
  const fixed=frameConversation(bodies,area,viewport,{...defaults,autoFit:false,autoOffset:false,offsetX:10,offsetY:-10},10,100)
- assert.deepEqual([...fixed.pos],[13,14])
+ assert.deepEqual([...fixed.pos],[12,14])
 })
 test('camera restoration interpolates for 450ms and releases the overlay exactly at the end',()=>{
  const {PhoneConversation,defaults}=cinematic.api
@@ -67,4 +67,17 @@ test('camera restoration interpolates for 450ms and releases the overlay exactly
  assert(controller.step(follow,459).scale>10)
  assert.equal(controller.step(follow,460),follow)
  assert.equal(cinematic.nightCamera.conversation,null)
+})
+
+test('horizontal framing stays centered and changes only the vertical offset',()=>{
+ const {frameConversation,defaults}=cinematic.api
+ const bodies=[{cx:1,cy:3,x:0,y:1,w:2,h:4},{cx:5,cy:4,x:4,y:2,w:2,h:4}]
+ const area={left:62,right:782,top:8,bottom:224},viewport={w:844,h:390}
+ const base=frameConversation(bodies,area,viewport,defaults,10,40)
+ const moved=frameConversation(bodies,area,viewport,{...defaults,offsetX:80,offsetY:15},10,40)
+ assert.equal(base.scale,10)
+ assert.equal(base.pos[0],3)
+ assert.equal(moved.pos[0],3)
+ assert.equal(195+(3.5-base.pos[1])*10,136)
+ assert.equal(195+(3.5-moved.pos[1])*10,121)
 })

@@ -1,6 +1,6 @@
 // The camera consumes projected world units. Layout and all framing margins
 // are CSS pixels, independent of the render resolution and devicePixelRatio.
-const defaults={"enabled":true,"zoom":4,"restore":3,"dual":true,"autoOffset":true,"offsetX":0,"offsetY":0,"duration":450,"width":30,"maxHeight":80,"opacity":55,"autoFit":true,"padding":12}
+const defaults={"enabled":true,"zoom":4,"restore":3,"dual":true,"autoOffset":true,"offsetY":0,"duration":450,"opacity":55,"autoFit":true,"padding":12,"layout":"Horizontal","horizontalWidth":90,"height":35,"hideHistory":true,"hideHud":true}
 const bound=(x,min,max)=>Math.min(max,Math.max(min,x))
 const blend=(a,b,t)=>a+(b-a)*t
 const interpolate=(from,to,t)=>({pos:from.pos.map((x,i)=>blend(x,to.pos[i],t)),scale:blend(from.scale,to.scale,t)})
@@ -20,7 +20,7 @@ export function frameConversation(bodies,area,viewport,settings,preferred,headro
   const pixel=settings.autoOffset&&min<=max+.001?bound(wanted,min,max):wanted
   return center+(size/2-pixel)/scale
  }
- return {pos:[axis(viewport.w,x0,x1,l,r,midpoint[0],settings.offsetX),
+ return {pos:[axis(viewport.w,x0,x1,l,r,midpoint[0],0),
   axis(viewport.h,y0,y1,t,b,midpoint[1],settings.offsetY)],scale}
 }
 
@@ -38,14 +38,17 @@ export class PhoneConversation{
   this.box=chat.box
   this.life=new AbortController()
   this.inset=document.getElementById('touchSafeArea')
-  this.profile=document.getElementById('captainTools')
+  // A tap on Send must not move focus from the textarea to the button.
+  chat.send.addEventListener('pointerdown',e=>{
+   if(document.activeElement===chat.input)e.preventDefault()
+  },{signal:this.life.signal})
   this.queued=0
   const {signal}=this.life
   const schedule=()=>{
    if(!this.queued)this.queued=requestAnimationFrame(()=>{this.queued=0;this.layout()})
   }
   this.size=new ResizeObserver(schedule)
-  for(const el of [this.inset,this.profile,this.box])if(el)this.size.observe(el)
+  for(const el of [this.inset,this.box])if(el)this.size.observe(el)
   for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,schedule,{signal})
   addEventListener('resize',schedule,{signal})
   for(const event of ['focusin','focusout'])this.box.addEventListener(event,schedule,{signal})
@@ -60,7 +63,7 @@ export class PhoneConversation{
  sync(){
   const open=!this.box.classList.contains('compact')
   const active=open&&this.chat.phase==='CONVERSATION_ACTIVE'&&this.settings.enabled
-  document.body.toggleAttribute('data-phone-chat',open)
+  document.body.toggleAttribute('data-phone-chat',open&&this.settings.hideHud)
   this.layout()
   this.focus(active)
  }
@@ -69,24 +72,38 @@ export class PhoneConversation{
   const vv=window.visualViewport,w=vv?.width||innerWidth,h=vv?.height||innerHeight
   const x=vv?.offsetLeft||0,y=vv?.offsetTop||0
   const left=x+(parseFloat(region?.left)||8),right=x+w-(parseFloat(region?.right)||8)
-  const top=y+(parseFloat(region?.top)||8),bottom=y+h-(parseFloat(region?.bottom)||8)
-  const c=this.settings,box=this.box,available=Math.max(1,right-left)
-  const keyboard=document.activeElement===this.chat.input&&(h<innerHeight*.85||h<230)
-  const width=Math.max(available*c.width/100,keyboard?Math.min(190,available*.55):0)
-  const height=Math.max(1,bottom-top)
-  const cap=Math.min(height,Math.max(height*c.maxHeight/100,keyboard?108:0))
-  const pinned=this.chat.transcript.scrollHeight-this.chat.transcript.scrollTop-this.chat.transcript.clientHeight<4
-  box.toggleAttribute('data-narrow',width<184)
-  box.toggleAttribute('data-short',cap<165)
+  const c=this.settings,box=this.box,log=this.chat.transcript
+  const open=!box.classList.contains('compact')
+  // Some WebViews resize innerHeight along with visualViewport. Remember the
+  // unobscured height for this orientation, even if focus survives dismissal.
+  const typing=open&&document.activeElement===this.chat.input
+  if(!typing||this.fullWidth!==innerWidth){
+   this.fullWidth=innerWidth
+   this.fullHeight=innerHeight
+  }
+  const keyboard=typing&&h<Math.max(innerHeight,this.fullHeight)*.85
+  const composer=keyboard&&c.hideHistory
+  const top=y+(parseFloat(region?.top)||8)
+  // The keyboard already covers the home indicator.
+  const bottom=y+h-(keyboard?4:parseFloat(region?.bottom)||8)
+  const available=Math.max(1,right-left),height=Math.max(1,bottom-top)
+  const width=Math.min(open?available:280,available*c.horizontalWidth/100)
+  const sheet=composer?Math.min(48,height):Math.min(height,Math.max(96,Math.min(height*.5,h*c.height/100)))
+  const hidden=box.hasAttribute('data-composer')||box.hasAttribute('data-minimized')
+  if(!hidden&&log.clientHeight){
+   this.reading=log.scrollHeight-log.scrollTop-log.clientHeight<4?null:log.scrollTop
+  }
+  box.toggleAttribute('data-minimized',!open)
+  box.toggleAttribute('data-short',sheet<165)
   box.toggleAttribute('data-keyboard',keyboard)
-  Object.assign(box.style,{left:right-width+'px',width:width+'px',top:top+(height-cap)/2+'px',height:cap+'px'})
-  const chatLeft=box.getBoundingClientRect().left
-  // Keep the portrait and Spirit rail when there is room alongside the pair.
-  const edge=this.profile?.getBoundingClientRect().right||0
-  const tight=keyboard||chatLeft-edge<220||height<230
-  document.body.toggleAttribute('data-phone-tight',tight&&!box.classList.contains('compact'))
-  this.area={left:tight?left:Math.max(left,edge+8),top,right:chatLeft,bottom}
-  if(pinned)this.chat.scroll()
+  box.toggleAttribute('data-composer',composer)
+  Object.assign(box.style,{left:left+(available-width)/2+'px',width:width+'px',height:sheet+'px'})
+  box.style.top=bottom-(open?sheet:box.getBoundingClientRect().height)+'px'
+  this.area={left,right,top,bottom:Math.max(top+1,box.getBoundingClientRect().top)}
+  if(open&&!composer){
+   if(this.reading==null)this.chat.scroll()
+   else log.scrollTop=this.reading
+  }
   invalidate()
  }
  focus(next){
@@ -105,8 +122,7 @@ export class PhoneConversation{
   this.size.disconnect()
   this.focus(false)
   document.body.removeAttribute('data-phone-chat')
-  document.body.removeAttribute('data-phone-tight')
-  this.box=this.profile=this.inset=this.chat=null
+  this.box=this.inset=this.chat=null
   if(!this.transition||!nightCamera.locked)nightCamera.conversation=null
  }
  step(follow,now){
@@ -118,12 +134,12 @@ export class PhoneConversation{
    if(!me||!npc)return null
    const bodies=[body(v.engine,me)]
    if(c.dual)bodies.push(body(v.engine,npc))
-   const area=this.area,cloud=v.encounters.clouds?.cfg
+   const area=this.area
    const level=nightCamera.limit(c.zoom)
    nightCamera.setLevel(level)
-   const speech=cloud?.enabled?cloud.lines*cloud.font*1.4+2*cloud.stroke+16+Math.abs(cloud.offsetY):40
-   const height=area.bottom-area.top
-   const headroom=Math.min(height*.42,height<210?48:speech+56)
+   // Keep space for nameplates. Speech can sit beside the actors when
+   // the keyboard leaves too little room above their heads.
+   const headroom=Math.min(46,(area.bottom-area.top)*.23)
    target=frameConversation(bodies,area,mapViewport,c,zoomLevels[level-1]*cameraZoom.overview(),headroom)
    if(this.previous){
     const dt=bound(now-this.time,0,40)

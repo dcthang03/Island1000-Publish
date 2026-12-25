@@ -1,7 +1,7 @@
 // Intercept HTTP & WS with hud03. Only fixtures, never a live seat or wallet.
 const assert=require('node:assert/strict')
 const {chromium,webkit}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
-const {makePage,loadGame}=require('./hud03.test.cjs')
+const {makePage}=require('./hud03.test.cjs')
 const agents={
  Safari:'Version/18.0 Mobile/15E148 Safari/604.1',
  Chrome:'CriOS/136.0.0.0 Mobile/15E148 Safari/604.1',
@@ -135,7 +135,7 @@ async function controls(browser,ctx,agent){
  const style=await chat.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).opacity,getComputedStyle(el.querySelector('form button')).opacity])
  assert.match(style[0],/0\.55/)
  assert.deepEqual(style.slice(1),['1','1'])
- assert.equal((await chat.boundingBox()).width,216)
+ assert.equal((await chat.boundingBox()).width,648)
  await $('.npc-dialog textarea').fill('Bản nháp')
  await p.evaluate(()=>{
   for(let i=0;i<24;i++)testView.chat.add('Dòng '+i)
@@ -144,11 +144,15 @@ async function controls(browser,ctx,agent){
  })
  await p.waitForFunction(()=>testView.chat.box.hasAttribute('data-keyboard'))
  const send=await chat.locator('form button').boundingBox()
- assert(send.y+send.height<=158-21)
- assert(await p.evaluate(()=>!testView.chat.input.closest('[inert]')&&testView.chat.transcript.scrollHeight>testView.chat.transcript.clientHeight))
+ assert(send.y+send.height<=158-4)
+ assert(await p.evaluate(()=>!testView.chat.input.closest('[inert]')))
+ assert.equal(await chat.locator('[role=log],.nt-head,.nt-foot,.nt-status').filter({visible:true}).count(),0)
+ assert.equal(await chat.locator('[role=log] p').count(),25)
  await p.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})
  await settle(p)
  assert.equal(await $('.npc-dialog textarea').inputValue(),'Bản nháp')
+ assert(await p.evaluate(()=>testView.chat.transcript.scrollHeight>testView.chat.transcript.clientHeight))
+ assert.equal(await chat.locator('[role=log] p').count(),25)
  await p.evaluate(()=>testView.chat.reset())
  await p.evaluate(()=>residentPanel.show({remote:{id:'home',name:'Home'},parcel:{ownerId:'shared',parcelId:'p1',size:'S',directionIndex:0},
   residence:{modelId:'S01'}},'wall'))
@@ -162,13 +166,16 @@ async function controls(browser,ctx,agent){
  console.log('PASS',agent,'HUD, safe areas, 1–6 vessels, 12px, Refill, Mail, NPC draft, Wall, toggle, CAR actions & restore')
  await p.close()
 }
-async function cinematic(p,packets){
+async function cinematic(p,packets,agent){
+ const shot=async name=>{
+  if(process.env.DIARY_SMOKE_SHOTS)await p.screenshot({path:require('node:path').join(process.env.DIARY_SMOKE_SHOTS,agent+'-'+name+'.png')})
+ }
  await size(p,844,390,54,0,21)
  const chat=p.locator('.npc-dialog')
  const input=chat.locator('textarea')
  const end=async()=>p.waitForFunction(()=>!nightCamera.conversation?.transition)
  await p.evaluate(()=>{
-  globalThis.mobileFixture={member:'test',revision:10,camera:cameraDefaults,map:{"minimap":true,"full":true,"size":216,"position":"top-right","insetX":24,"insetY":20,"opacity":1,"zoom":1,"background":"parchment","orientation":"north","player":true,"playerSize":13,"direction":true,"waypoint":true,"route":true,"publicBuildings":true,"port":true,"residential":true,"home":true,"connection":true,"hotkey":"Tab"},markers:[],mobileConversation:{"enabled":true,"zoom":4,"restore":3,"dual":true,"autoOffset":true,"offsetX":0,"offsetY":0,"duration":450,"width":30,"maxHeight":80,"opacity":55,"autoFit":true,"padding":12}}
+  globalThis.mobileFixture={member:'test',revision:10,camera:cameraDefaults,map:{"minimap":true,"full":true,"size":216,"position":"top-right","insetX":24,"insetY":20,"opacity":1,"zoom":1,"background":"parchment","orientation":"north","player":true,"playerSize":13,"direction":true,"waypoint":true,"route":true,"publicBuildings":true,"port":true,"residential":true,"home":true,"connection":true,"hotkey":"Tab"},markers:[],mobileConversation:{"enabled":true,"zoom":4,"restore":3,"dual":true,"autoOffset":true,"offsetX":0,"offsetY":0,"duration":450,"width":30,"maxHeight":80,"opacity":55,"autoFit":true,"padding":12,"layout":"Horizontal","horizontalWidth":90,"height":35,"hideHistory":true,"hideHud":true}}
   Object.defineProperty(islandData,'client',{value:{rpc(name){
    if(name!=='island_chart')throw Error(name)
    return {abortSignal:async()=>({data:structuredClone(mobileFixture)})}
@@ -196,13 +203,16 @@ async function cinematic(p,packets){
    right:panel.ox+(o.x+o.w)*panel.scale,top:panel.oy+o.y*panel.scale,bottom:panel.oy+(o.y+o.h)*panel.scale}))
   const bubbles=[...document.querySelectorAll('.ghCloud:not([hidden])')].map(e=>e.getBoundingClientRect())
   return {actors:actors.length,bubbles:bubbles.length,fit:[...actors,...bubbles].every(b=>
-   b.left>=a.left-1&&b.right<=d.left+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1)}
+   b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=d.top+1)}
  })
  const layout=await chat.boundingBox()
- assert.equal(layout.width,216)
- assert(Math.abs(layout.height-353*.8)<.05)
- assert.equal(layout.x+layout.width,782)
+ assert.equal(layout.width,648)
+ assert(Math.abs(layout.height-390*.35)<.05)
+ assert.equal(layout.x+layout.width/2,422)
+ assert.equal(layout.y+layout.height,361)
+ assert.equal(await p.locator('.quickPace').isVisible(),false)
  assert.deepEqual(await bounds(),{actors:2,bubbles:2,fit:true})
+ await shot('horizontal')
  await input.fill('Bản nháp chưa gửi')
  await p.evaluate(()=>{
   Object.defineProperty(visualViewport,'height',{configurable:true,value:168})
@@ -213,43 +223,89 @@ async function cinematic(p,packets){
  await p.waitForTimeout(750)
  for(const el of [input,chat.locator('form button')]){
   const r=await el.boundingBox()
-  assert(r.y>=17&&r.y+r.height<=17+168-21)
+  assert(r.y>=17&&r.y+r.height<=17+168-4)
  }
  assert.deepEqual(await bounds(),{actors:2,bubbles:2,fit:true})
  assert(await p.evaluate(()=>camera.scale<zoomLevels[3]*cameraZoom.overview()))
+ assert.equal(await chat.locator('[role=log]').isVisible(),false)
+ assert.equal(await chat.locator('.nt-head').isVisible(),false)
+ await shot('composer')
+ // Exercise the native form with a local transport stub, including an incoming
+ // reply while the transcript is hidden. No AI, wallet or multiplayer request.
+ await p.evaluate(()=>{
+  const v=roomView
+  globalThis.oldPhone={identity:identity.current,offers:v.npcOffers}
+  identity.current=()=>({record:{membership_id:'test'}})
+  v.npcOffers={[v.roster.get('npc').npcId]:{allowed:true,billing:'FREE'}}
+  v.chat.post=(task,data)=>{if(task!=='say')throw Error(task);globalThis.sent=data;return true}
+ })
+ await chat.locator('form button').tap()
+ await p.waitForFunction(()=>globalThis.sent)
+ assert(await input.evaluate(e=>document.activeElement===e))
+ assert.equal(await input.inputValue(),'')
+ await input.fill('Bản nháp tiếp theo')
+ await p.evaluate(()=>{
+  const v=roomView,session='day',request=sent.request
+  v.chat.receive({event:'delta',request,session,delta:'Phản hồi mô phỏng'})
+  v.chat.receive({event:'done',request,session})
+  delete v.chat.post;identity.current=oldPhone.identity;v.npcOffers=oldPhone.offers
+ })
+ assert.equal(await chat.locator('[role=log]').isVisible(),false)
  await p.evaluate(()=>{
   delete visualViewport.height;delete visualViewport.offsetTop
   visualViewport.dispatchEvent(new Event('resize'))
  })
  await p.waitForFunction(()=>zoomLevelAt(camera.scale)===4)
- assert.equal(await input.inputValue(),'Bản nháp chưa gửi')
+ assert.equal(await input.inputValue(),'Bản nháp tiếp theo')
+ assert.deepEqual(await chat.locator('[role=log] p').allTextContents(),['Xin chào!','Bản nháp chưa gửi','Phản hồi mô phỏng'])
  await p.evaluate(async()=>{
   const c=mobileFixture.mobileConversation
-  Object.assign(c,{width:36,opacity:67,zoom:3,offsetX:6})
+  Object.assign(c,{horizontalWidth:80,height:40,opacity:67,zoom:3,offsetY:6,hideHud:false,hideHistory:false})
   await islandChart.refresh(++mobileFixture.revision)
  })
- await p.waitForFunction(()=>Math.abs(roomView.chat.box.getBoundingClientRect().width-720*.36)<.05&&zoomLevelAt(camera.scale)===3)
+ await p.waitForFunction(()=>Math.abs(roomView.chat.box.getBoundingClientRect().width-720*.8)<.05&&zoomLevelAt(camera.scale)===3)
  assert.equal(await chat.evaluate(e=>e.style.getPropertyValue('--chat-alpha')),'0.67')
+ assert.equal((await chat.boundingBox()).height,156)
+ assert.equal(await p.locator('.quickPace').isVisible(),true)
+ await input.focus()
+ await p.evaluate(()=>{
+  Object.defineProperty(visualViewport,'height',{configurable:true,value:180})
+  visualViewport.dispatchEvent(new Event('resize'))
+ })
+ await p.waitForFunction(()=>roomView.chat.box.hasAttribute('data-keyboard'))
+ assert.equal(await chat.locator('[role=log]').isVisible(),true)
+ await p.evaluate(()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))})
  await p.evaluate(async()=>{
-  Object.assign(mobileFixture.mobileConversation,{width:30,opacity:55,zoom:4,offsetX:0})
+  Object.assign(mobileFixture.mobileConversation,{horizontalWidth:90,height:35,opacity:55,zoom:4,offsetY:0,hideHud:true,hideHistory:true})
   await islandChart.refresh(++mobileFixture.revision)
  })
  await p.waitForFunction(()=>zoomLevelAt(camera.scale)===4)
+ for(const dims of [[390,844,0,47,34],[667,375],[844,390,54,0,21]]){
+  await size(p,...dims)
+  await p.waitForTimeout(650)
+  const box=await chat.boundingBox()
+  assert(Math.abs(box.x+box.width/2-dims[0]/2)<.1)
+  assert(Math.abs(box.height-dims[1]*.35)<.1)
+  assert.deepEqual(await bounds(),{actors:2,bubbles:2,fit:true})
+  await shot('screen-'+dims[0])
+ }
  await chat.locator('.nt-head button').first().tap()
  await end()
  assert.equal(await p.evaluate(()=>zoomLevelAt(camera.scale)),3)
  await chat.locator('.nt-head button').first().tap()
  await end()
  assert.equal(await p.evaluate(()=>zoomLevelAt(camera.scale)),4)
- assert.equal(await input.inputValue(),'Bản nháp chưa gửi')
+ assert.equal(await input.inputValue(),'Bản nháp tiếp theo')
+ assert.deepEqual(await chat.locator('[role=log] p').allTextContents(),['Xin chào!','Bản nháp chưa gửi','Phản hồi mô phỏng'])
  await p.evaluate(()=>roomView.chat.receive({phase:'IDLE',session:'day'}))
  await end()
  assert.deepEqual(await p.evaluate(()=>[zoomLevelAt(camera.scale),nightCamera.locked,!!nightCamera.conversation]),[3,true,false])
+ assert.equal(await p.locator('.quickPace').isVisible(),true)
  assert(!packets.some(b=>b.op==='npcTalk'||b.op==='spirit'))
  await p.evaluate(()=>roomView.encounters.clouds.clear())
  console.log('PASS cinematic, two actors and bubbles, keyboard, draft, ICC refresh, minimize/restore, no AI or Spirit commands')
 }
-async function world(browser,ctx){
+async function world(browser,ctx,agent){
  const {loadWorld}=require('./adaptive-hud.test.cjs')
  const packets=[]
  const {page:p,errors,frame,sockets}=await loadWorld(browser,ctx,b=>packets.push(b))
@@ -261,7 +317,7 @@ async function world(browser,ctx){
  await pace.waitFor({timeout:2400})
  assert(packets.some(b=>b.op==='ready'&&b.actions===1&&b.pointer&&b.social))
  assert.deepEqual(await p.evaluate(()=>[nightCamera.locked,nightCamera.canPan,zoomLevelAt(camera.scale)]),[true,false,3])
- await cinematic(p,packets)
+ await cinematic(p,packets,agent)
  await p.evaluate(()=>{
   const startMs=Math.floor(Date.now()/60000)*60000,endMs=startMs+10800000,now=startMs+3660000
   islandClock.sync(now,0,{islandId:'test',revision:2,realAnchorAt:now,gameAnchorMs:28800000,
@@ -323,7 +379,7 @@ async function world(browser,ctx){
   for(const agent of wk?['Safari','WebView']:['Chrome']){
    const ctx=await phone(browser,agent)
    if(!process.argv.includes('--world-only'))await controls(browser,ctx,agent)
-   if(!wk)await world(browser,ctx)
+   await world(browser,ctx,agent)
    await ctx.close()
   }
  }finally{await browser.close()}

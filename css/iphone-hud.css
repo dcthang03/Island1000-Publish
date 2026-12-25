@@ -149,8 +149,8 @@
  .hudPC.hudTouch #mpBar #mpRetry{min-height:24px}
 }
 
-/* UI-IPHONE-02. The NPC sheet follows visualViewport, including keyboard pan.
-   Its measured edge also bounds the conversation camera and speech. */
+/* UI-IPHONE-02.1. The bottom sheet follows the visual viewport.
+   Keep the same form mounted when iOS shows or dismisses the keyboard. */
 .hudPC.hudTouch .npc-dialog{
  position:fixed;box-sizing:border-box;right:auto;bottom:auto;transform:none;
  display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden;
@@ -181,22 +181,21 @@
 .hudTouch .npc-dialog form button{min-height:42px;padding:4px 9px;font-size:14px}
 .hudTouch .npc-dialog .nt-foot{margin:0;justify-content:flex-end;color:#e1f6f3}
 .hudTouch .npc-dialog .nt-foot:not(:has(button:not([hidden]))){display:none}
-.hudTouch .npc-dialog[data-narrow] .nt-head{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px}
-.hudTouch .npc-dialog[data-narrow] .nt-head div{grid-column:1/-1;text-align:center}
-.hudTouch .npc-dialog[data-narrow] .nt-head img{display:none}
-.hudTouch .npc-dialog[data-narrow] form{display:grid;grid-template-columns:minmax(0,1fr)}
-.hudTouch .npc-dialog[data-narrow] textarea{width:100%;height:58px}
-.hudTouch .npc-dialog[data-short] .nt-head{display:flex;gap:3px;padding:2px 4px}
-.hudTouch .npc-dialog[data-short] .nt-head :is(img,small),.hudTouch .npc-dialog[data-short]:not(.compact) .nt-head button:first-of-type{display:none}
-.hudTouch .npc-dialog[data-short] .nt-head button{min-height:28px}
-.hudTouch .npc-dialog[data-short] .nt-body{padding:3px 5px;gap:2px}
-.hudTouch .npc-dialog[data-short] form{display:flex}
-.hudTouch .npc-dialog[data-short] form :is(button,textarea){min-height:34px;height:34px;padding:3px 6px}
-.hudTouch .npc-dialog[data-short] .nt-foot{position:absolute;right:41px;top:1px}
-.hudTouch .npc-dialog[data-short] .nt-foot button{min-height:28px;background:#183b42}
-.hudTouch[data-phone-chat] :is(#hudTop,#zoom,#touchActions,#hudTime,#hudIdentity,#places,header nav,.build),
-.hudTouch[data-phone-tight] :is(#captainTools,#aiSpirit){
+.hudTouch .npc-dialog[data-short] .nt-head{gap:5px;padding:2px 6px}
+.hudTouch .npc-dialog[data-short] .nt-head img{width:26px;height:26px}
+.hudTouch .npc-dialog[data-short] .nt-head small{display:inline;margin-left:6px}
+.hudTouch .npc-dialog[data-short] .nt-head strong{display:inline}
+.hudTouch .npc-dialog[data-short] .nt-head div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hudTouch .npc-dialog[data-short] .nt-head button{min-height:30px}
+.hudTouch .npc-dialog[data-short] .nt-body{padding:3px 6px 5px;gap:3px}
+.hudTouch .npc-dialog[data-short] form :is(button,textarea){min-height:34px;height:34px;padding:3px 8px}
+.hudTouch .npc-dialog[data-short] .nt-foot{position:absolute;right:92px;top:1px}
+.hudTouch .npc-dialog[data-short] .nt-foot button{min-height:30px;background:#183b42}
+.hudTouch .npc-dialog[data-composer] :is(.nt-head,[role=log],.nt-status,.nt-foot){display:none}
+.hudTouch .npc-dialog[data-composer] .nt-body{padding:3px}
+.hudTouch .npc-dialog[data-composer] form{height:100%;gap:5px}
+.hudTouch .npc-dialog[data-composer] form :is(button,textarea){min-height:0;height:100%;padding:4px 12px}
+.hudTouch[data-phone-chat] :is(#hudTop,#zoom,#touchActions,#hudTime,#hudIdentity,#places,header nav,.build,#captainTools,#aiSpirit,#mpBar),
+.hudTouch[data-phone-chat] :is(#hudTop,#zoom,#touchActions,#hudTime,#hudIdentity,#places,header nav,.build,#captainTools,#aiSpirit,#mpBar) *{
  visibility:hidden!important;pointer-events:none!important
 }
-.hudTouch[data-phone-chat] :is(#hudTop,#zoom,#touchActions,#hudTime,#hudIdentity,#places,header nav,.build) *,
-.hudTouch[data-phone-tight] :is(#captainTools,#aiSpirit) *{pointer-events:none!important}

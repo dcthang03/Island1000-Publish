@@ -1,4 +1,4 @@
-import {PhoneConversation} from './iphone-conversation.js?v=79248c4b2557eab6'
+import {PhoneConversation} from './iphone-conversation.js?v=85a7463cbc779227'
 import {focusSpirit} from '../spirit/ai.js?v=0d3df5f8b2341bbf'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){
