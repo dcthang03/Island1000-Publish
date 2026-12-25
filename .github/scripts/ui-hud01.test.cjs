@@ -41,7 +41,7 @@ async function run(){
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-language=vi]')).opacity==='1')
   assert.equal(await page.evaluate(()=>localStorage.getItem('diary.island.language')),'en')
   assert.deepEqual(await $('#mapZoom button').evaluateAll(nodes=>nodes.map(n=>n.id||n.innerText)),
-   ['zoomIn','424%','262%','162%','100%','zoomOut'])
+   ['zoomIn','','','','','zoomOut'])
   await page.addScriptTag({url:origin+'/data/demo.js'})
   await page.evaluate(async()=>{
    entries=demoVillage.filter(completed).slice(0,1).map(hydrate)
@@ -127,7 +127,7 @@ async function run(){
   }
   await $('#zoomOut').click()
   await level(3)
-  await shot('stops',1758,390,162,312)
+  await shot('stops',0,390,162,312)
   await shot('brand',674,0,572,170)
   console.log('PASS ground clicks, navigation, actor pixels, building selection, geometry and pace at all four stops')
   // Sample the existing flight at known fractional times, then retarget within one frame.
@@ -168,7 +168,8 @@ async function run(){
     }))
    }
    const rail=$('#mapZoom'),box=await rail.boundingBox()
-   assert.equal(box.x+box.width,width-20)
+   assert.equal(box.x,20)
+   assert.equal(box.width,36)
    assert.equal(box.y+box.height/2,height/2)
    for(const selector of ['#resident','#blueprint']){
     if(selector==='#resident'){
@@ -177,7 +178,7 @@ async function run(){
     }else await page.evaluate(()=>startDraft(entries[0].residence.modelId))
     const side=await $(selector).boundingBox(),moved=await rail.boundingBox()
     assert.ok(moved.x+moved.width+8<=side.x,'controller clears '+selector)
-    assert.equal(moved.y,box.y)
+    assert.deepEqual(moved,box)
     await stop(2).click()
     await level(2)
     assert.ok(await $(selector).isVisible())
@@ -189,7 +190,7 @@ async function run(){
     await stop(3).click()
     await level(3)
    }
-   console.log('PASS golden levels, projection, right rail, wall, blueprint and stable anchor',width,height)
+   console.log('PASS golden levels, projection, left rail, wall, blueprint and stable anchor',width,height)
   }
   await page.evaluate(()=>setCamera([9000,-9000]))
   await stop(1).click()

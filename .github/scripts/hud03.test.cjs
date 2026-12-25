@@ -4,6 +4,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
 const root=path.resolve(__dirname,'../..')
+const zoomOnly=process.argv.includes('--zoom-only')
 async function makePage(browser,context){
   const page=context?await context.newPage():await browser.newPage({viewport:{width:1920,height:1080},serviceWorkers:'block'})
   const errors=[]
@@ -18,7 +19,7 @@ async function makePage(browser,context){
   })
   await page.routeWebSocket('**/*',ws=>ws.close())
   await page.goto('http://localhost:18983/index.html?mode=supabase')
-  await page.evaluate(async()=>{
+  await page.evaluate(async zoomOnly=>{
    const now=Date.now(),startMs=Math.floor(now/60000)*60000-3600000,endMs=startMs+180*60000
    const light={phase:'DAY',version:1,startMs,endMs,next:[],windowId:[1,startMs,endMs].join('/')}
    islandClock.sync(now,0,{islandId:'test',revision:5,light,realAnchorAt:now,gameAnchorMs:28800000,
@@ -41,7 +42,20 @@ async function makePage(browser,context){
    identity.current=()=>({phase:'ready',record:{membership_id:'a',user_id:'a',display_name:'Hạ Vy'}})
    const {createPortrait}=await import('./js/characters/owner/portrait.js')
    const portrait=createPortrait(()=>{},null,null,'RES_F001')
-   islandWallet.mount(portrait.group)
+   if(zoomOnly){
+    const {ResidentHUD}=await import('./js/characters/spirit/resident-hud.js')
+    const hud=ResidentHUD(portrait.group,{life:new AbortController(),role:'resident'},()=>{})
+    hud.sync({instanceId:'aa',displayName:'Hạ Vy'},true)
+    const visual={hudEnabled:true,scale:1,positionX:0,positionY:0,barHeight:10,barRadius:6,fontSize:12,
+     reservoirWidth:40,reservoirHeight:110,gap:24,showPercentage:true}
+    hud.spirit({instance:'aa',snapshot:{energy:85,band:{color:'#3b9963'},houses:[],
+     config:{visual,energy:{maximum:100},reservoir:{enabled:true,asset:'glass'}}}})
+    islandData.mail=async()=>({letters:[],unread:0})
+    islandMailbox.sync()
+    residentPanel.bind()
+    community.bind()
+    islandData.community=async()=>({items:[]})
+   }else islandWallet.mount(portrait.group)
    islandWallet.sync('a')
    const {Encounters}=await import('./js/characters/crowd/meet.js')
    const link={social:true,online:true,active:true,seat:'seat',ws:{readyState:1},seq:0,chatPayments:true,
@@ -60,7 +74,7 @@ async function makePage(browser,context){
    v.encounters.contacts.set('b',{ticket:'123',state:'free'})
    globalThis.openChat=()=>v.encounters.receive({seat:'seat',event:'meeting',meeting:'m',phase:'chat',
     target:'b',ticket:'123',name:'Hủy',model:'RES_M001',side:'sender'})
-  })
+  },zoomOnly)
   await page.waitForFunction(()=>document.querySelector('#walletBalance')?.textContent==='$1.23456789')
   return {page,errors}
 }
@@ -149,6 +163,55 @@ async function verifyTabs(browser){
   assert.deepEqual([...a.errors,...b.errors],[])
   console.log('PASS two tabs, one cent, one send, other tab resolves first and both synchronize')
 }
+// UI-ZOOM-01: exercise actual panels without sending a message or opening a live session.
+async function verifyZoom(page){
+  const rail=page.locator('#mapZoom')
+  assert.equal(await rail.count(),1)
+  assert.equal(await rail.locator('[data-zoom-level]').count(),4)
+  assert.doesNotMatch(await rail.innerText(),/%/)
+  const box=await rail.boundingBox()
+  assert.deepEqual(box,{x:20,y:page.viewportSize().height/2-108,width:36,height:216})
+  for(const selector of ['#walletCluster','.spiritEnergy','.spiritHome']){
+   const rect=await page.locator(selector).boundingBox()
+   assert.ok(rect.y+rect.height<box.y,selector)
+  }
+  const gauge=await page.locator('#aiSpirit').boundingBox()
+  assert.ok(gauge.y>box.y+box.height,'AI Spirit must stay below the zoom rail')
+  const fixed=async selector=>{
+   if(selector)await page.locator(selector).waitFor()
+   assert.deepEqual(await rail.boundingBox(),box,selector)
+  }
+  await page.locator('#walletBalance').click()
+  await fixed('#walletInfo:not([inert])')
+  const wallet=await page.locator('#walletInfo').boundingBox()
+  assert.ok(wallet.x>box.x+box.width)
+  await page.keyboard.press('Escape')
+  await fixed()
+  await page.evaluate(()=>openChat())
+  await fixed('.ghChat:not(.ghMini)')
+  await page.locator('.ghChat .ghClose').click()
+  await fixed('.ghChat.ghMini')
+  await page.evaluate(()=>testView.encounters.reset())
+  await fixed()
+  await page.evaluate(async()=>{
+   const {NpcDialog}=await import('./js/characters/crowd/npc-dialog.js')
+   testView.chat=new NpcDialog(testView)
+   testView.chat.show(testView.roster.get('b'))
+  })
+  await fixed('.npc-dialog')
+  await page.evaluate(()=>residentPanel.show({remote:{id:'home',name:'Home'},
+   parcel:{ownerId:'shared',parcelId:'p1',size:'S',directionIndex:0},residence:{modelId:'S01'}},'wall'))
+  await fixed('#resident[data-state=open]')
+  await page.evaluate(()=>testView.chat.reset())
+  await fixed()
+  await page.evaluate(()=>residentPanel.close())
+  await page.locator('#resident').waitFor({state:'hidden'})
+  await fixed()
+  await page.locator('#residentMailbox').click()
+  await fixed('#residentMailDialog[open]')
+  await page.locator('.mailClose').click()
+  await fixed()
+}
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
  try{
@@ -164,7 +227,7 @@ async function run(){
    assert.equal(rect['#gameClock'].left+rect['#gameClock'].width/2,width/2)
    assert.equal(rect['.languagePicker'].left-rect['#brand'].right,8)
    assert.equal(mid(rect['.languagePicker']),mid(rect['#brand']))
-   assert.equal(width-rect['#mapZoom'].right,20)
+   assert.equal(rect['#mapZoom'].left,20)
    assert.equal(mid(rect['#mapZoom']),height/2)
    assert.equal(rect['#captainControl'].left,24)
    assert.equal(rect['#captainControl'].top,20)
@@ -174,6 +237,11 @@ async function run(){
    assert.equal(mid(rect['#walletCluster']),mid(rect['#captainControl']))
    assert.ok(rect['#walletBalance'].left>rect['#captainControl'].right)
    assert.ok(rect['#captainControl'].bottom<rect['#mapZoom'].top)
+   if(zoomOnly)await verifyZoom(page)
+  }
+  if(zoomOnly){
+   assert.deepEqual(errors,[])
+   return console.log('PASS UI-ZOOM-01: fixed left rail, wallet, Chat, Wall, NPC, Mail')
   }
   const click=q=>page.locator(q).click()
   await click('#walletBalance')
