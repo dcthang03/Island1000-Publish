@@ -104,6 +104,30 @@ async function run(){
   assert.ok(await full.isDisabled()&&await pay.isDisabled())
   await $('.rfHistory').click();await $('.rfList').waitFor()
   assert.ok(!/token|api|provider|ngân sách/i.test(await page.locator('#spiritRefill').innerText()))
+  await $('.rfClose').click()
+  await update(35,'10.00000000')
+  await page.evaluate(()=>{
+   const orig=islandData.wallet
+   aiTest.decisions=[]
+   islandData.wallet=async(name,member,d)=>{
+    if(name!=='spirit_refill_decide')return orig(name,member,d)
+    aiTest.decisions.push(d)
+    return {status:'posted',id:'approved'}
+   }
+   aiTest.inbox={gift:{id:crypto.randomUUID(),added:'20'},invitation:{
+    id:'demo',expires:new Date(Date.now()+3600000),quote:{current:'35',after:'55',added:'20',charge:'2.00000000'}
+   }}
+   aiTest.change({new:{revision:++aiTest.revision}})
+  })
+  await page.locator('.aiGift').waitFor()
+  assert.match(await page.locator('.aiGift').innerText(),/20%/)
+  await page.locator('.aiInvitation').click()
+  await $('.rfApprove').click()
+  assert.equal(await page.evaluate(()=>aiTest.decisions.length),0)
+  assert.match(await $('.rfApprove').innerText(),/2\.00000000/)
+  await $('.rfApprove').click()
+  await page.waitForFunction(()=>aiTest.decisions.length===1)
+  assert.equal(await page.evaluate(()=>aiTest.decisions[0].p_accept),true)
   assert.equal(await page.evaluate(()=>aiTest.channels),1)
   assert.deepEqual(errors,[])
   console.log('PASS Refill 04 · no price, conversions, overflow, full, repricing, consumption, resize, insufficient, duplicate and lost response')
