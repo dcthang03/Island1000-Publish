@@ -69,7 +69,7 @@ class IslandClockClient {
   this.notBefore=now+3000
   this.retryAt=now+(this.delay??5000)
   try{
-   const response=await fetch(this.api+'/clock-config',{cache:'no-store',credentials:'omit',
+   const response=await globalThis.islandProtectedFetch(this.api+'/clock-config',{cache:'no-store',credentials:'omit',
     redirect:'error',signal:AbortSignal.timeout(9000)})
    if(!response.ok)throw Error()
    const c=await response.json()
@@ -123,3 +123,4 @@ class IslandClockClient {
  }
 }
 globalThis.islandClock=new IslandClockClient()
+

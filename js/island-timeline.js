@@ -59,7 +59,7 @@ class TimelinePage{
   this.after=now+350
   const url=new URL('/island-timeline',islandClock.api)
   url.search=new URLSearchParams({islandId:id,fromMs:from,toMs:to})
-  fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.any([job.signal,AbortSignal.timeout(9500)])})
+  globalThis.islandProtectedFetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.any([job.signal,AbortSignal.timeout(9500)])})
    .then(res=>{if(!res.ok)throw Error();return res.json()})
    .then(data=>{
     if(this.pending!==job)return
@@ -530,3 +530,4 @@ function bindIslandRuler(panel){
  })
  return redraw
 }
+

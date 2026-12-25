@@ -144,7 +144,7 @@ globalThis.mpInfo=(()=>{
    this.notBefore=started+700
    const job=this.request=new AbortController(),timer=setTimeout(()=>job.abort(),8500)
    try{
-    const r=await fetch(this.cfg.api+'/presence',{signal:job.signal,cache:'no-store',redirect:'error',credentials:'omit'})
+    const r=await globalThis.islandProtectedFetch(this.cfg.api+'/presence',{signal:job.signal,cache:'no-store',redirect:'error',credentials:'omit'})
     if(!r.ok)throw Error()
     const {online,clock}=await r.json()
     const n=aggregate(online)
@@ -265,3 +265,4 @@ globalThis.mpInfo=(()=>{
  }
  return api
 })()
+

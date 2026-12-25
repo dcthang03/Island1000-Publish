@@ -195,7 +195,7 @@ export class Link{
    this.status('Đang tải bản đồ',{auth:'Đã đăng nhập Supabase'})
    const start=performance.now()
    warm=setTimeout(()=>{if(current())this.status('Đang chờ máy chủ khởi động')},3000)
-   const response=await fetch(mpConfig.api+'/island?port=1',{cache:'no-store',credentials:'omit',redirect:'error',signal})
+   const response=await globalThis.islandProtectedFetch(mpConfig.api+'/island?port=1',{cache:'no-store',credentials:'omit',redirect:'error',signal})
    clearTimeout(warm)
    if(!response.ok){if(response.status>=500)stage='SERVER';throw Error('island')}
    const map=await response.json()
@@ -434,3 +434,4 @@ export class Link{
   return this.seq
  }
 }
+
