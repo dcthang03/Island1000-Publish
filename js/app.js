@@ -77,8 +77,8 @@ if(desktopHUD){
  identityBar.append($('#brand'))
  islandLocale.mount(identityBar)
  const column=IslandConnectionHUD()
- const stops=zoomLevels.map((_,index)=>
-  '<button type="button" data-zoom-level="'+(index+1)+'" aria-label="Mức zoom '+(index+1)+'"></button>'
+ const stops=[2,3,4].map(level=>
+  '<button type="button" data-zoom-level="'+level+'" aria-label="Mức zoom '+level+'"></button>'
  ).reverse().join('')
  column.insertAdjacentHTML('beforeend','<div id="mapZoom" class="glass" role="group" aria-label="Thu phóng bản đồ">'+
   button('zoomIn','Phóng to bản đồ','','plus')+'<div class="zoomStops">'+stops+'</div>'+

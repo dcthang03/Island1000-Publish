@@ -1,7 +1,7 @@
 'use strict'
 // Keep the original lock as the single authority for both clock phases.
 // All positions here are projected world coordinates. Offsets are CSS pixels.
-const cameraDefaults={"lock":true,"dayLock":true,"nightLock":true,"login":3,"find":3,"smooth":true,"speed":14,"damping":1,"offsetX":0,"offsetY":0,"manualPan":true,"afterTeleport":true,"dayDefault":3,"dayMin":3,"dayMax":4,"nightDefault":3,"nightMin":3,"nightMax":4,"zoom":[1,1.618033988749895,2.618033988749895,4.23606797749979]}
+const cameraDefaults={"lock":true,"dayLock":true,"nightLock":true,"login":3,"find":3,"smooth":true,"speed":14,"damping":1,"offsetX":0,"offsetY":0,"manualPan":true,"afterTeleport":true,"dayDefault":3,"dayMin":2,"dayMax":4,"nightDefault":3,"nightMin":3,"nightMax":4,"zoom":[1,1.618033988749895,2.618033988749895,4.23606797749979]}
 class NightCameraLock{
  config=cameraDefaults
  actor=null
@@ -10,8 +10,8 @@ class NightCameraLock{
  suspended=false
  get period(){return this.phase==='NIGHT'?'night':'day'}
  get locked(){return !!this.actor&&!this.suspended&&this.config.lock&&this.config[this.period+'Lock']}
- get min(){return this.actor?this.config[this.period+'Min']:1}
- get max(){return this.actor?this.config[this.period+'Max']:4}
+ get min(){return Math.max(2,this.actor?this.config[this.period+'Min']:2)}
+ get max(){return Math.max(this.min,this.actor?this.config[this.period+'Max']:4)}
  get canPan(){return !this.locked&&(!this.actor||this.config.manualPan)}
  limit(n){return Math.max(this.min,Math.min(this.max,n))}
  configure(config){

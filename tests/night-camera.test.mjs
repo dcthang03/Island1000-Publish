@@ -46,7 +46,7 @@ test('CAMERA-NIGHT-01: dawn unlocks, missing clock retains confirmed night, next
  s.phase('NIGHT');api.applyNightCamera();api.zoomToLevel(4)
  s.phase(null);api.applyNightCamera();assert.equal(lock.locked,true);assert.equal(lock.level,4)
  s.phase('DAY');assert.equal(api.applyNightCamera(),false);api.syncCameraHUD()
- assert.ok(s.stops.every(n=>!n.disabled));assert.equal(s.places[0].attrs['aria-disabled'],undefined)
+ assert.ok(s.stops[0].disabled&&s.stops.slice(1).every(n=>!n.disabled));assert.equal(s.places[0].attrs['aria-disabled'],undefined)
  assert.equal(api.setCamera([100,101],5),true);assert.equal(camera.scale,5)
  s.phase('NIGHT');api.applyNightCamera();assert.equal(lock.level,3)
  s.v.link.online=false;assert.equal(api.applyNightCamera(),false)

@@ -39,9 +39,10 @@ test('CAMERA-01: first controlled login centers the actor at the exact third zoo
  assert.ok(room.includes("focusResident(this.camera,'find')"))
  assert.ok(room.includes("focusResident(this.camera,'login')"))
 })
-test('CAMERA-01: zoom rail has four unlabeled clickable stops and keeps its plus/minus',()=>{
+test('CAMERA-01: zoom rail has three unlabeled clickable stops and keeps its plus/minus',()=>{
  const app=read('js/app.js'),css=read('css/hud.css')
- const stops=app.slice(app.indexOf('const stops=zoomLevels'),app.indexOf('column.insertAdjacentHTML',app.indexOf('const stops=zoomLevels')))
+ const stops=app.slice(app.indexOf('const stops=[2,3,4]'),app.indexOf('column.insertAdjacentHTML',app.indexOf('const stops=[2,3,4]')))
+ assert.match(stops,/\[2,3,4\]\.map/)
  assert.match(stops,/data-zoom-level/)
  assert.match(stops,/aria-label="Mức zoom /)
  assert.match(stops,/><\/button>/)

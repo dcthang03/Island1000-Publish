@@ -1,3 +1,17 @@
+// A physical wheel notch advances one preset. Coalesce high-frequency trackpad
+// events so a single gesture does not skip the middle preset.
+function discreteWheelZoom(stepZoom,blocked,now=()=>performance.now()){
+ let last=-Infinity,direction=0
+ return e=>{
+  if(e.ctrlKey||e.metaKey)return
+  e.preventDefault()
+  if(blocked()||!Number.isFinite(e.deltaY)||!e.deltaY||Math.abs(e.deltaX||0)>Math.abs(e.deltaY))return
+  const next=e.deltaY<0?1:-1,t=now()
+  if(next===direction&&t-last<100)return
+  last=t;direction=next
+  stepZoom(next)
+ }
+}
 function mapControls(){
  const releaseFollow=()=>{if(syncNightCamera())return;npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
  for(const el of $$('#places button')){
@@ -174,10 +188,7 @@ function mapControls(){
    else if(!visiting&&!$('dialog[open]'))hit(xy(e),e.pointerType==='mouse')
   }
  }
- view.addEventListener('wheel',e=>{
-  // Chỉ chặn hành vi mặc định trên canvas. Không tác động tới trạng thái camera hay lệnh.
-  e.preventDefault()
- },{passive:false})
+ view.addEventListener('wheel',discreteWheelZoom(stepZoom,()=>!desktopHUD||!!(draft||visiting||right||fingers.size||$('dialog[open],#library:not([hidden]),#resident:not([hidden]),#portInvite:not([hidden])'))),{passive:false})
  window.addEventListener('keydown',e=>{
   if($('dialog[open]'))return
   if(e.key==='Escape'&&!e.isComposing&&!$('#resident').hidden){hideJournal();return}
