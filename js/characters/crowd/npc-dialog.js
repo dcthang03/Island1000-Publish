@@ -1,4 +1,3 @@
-import {talkMode} from './speech.js?v=faa2df2ce171d272'
 import {focusSpirit} from '../spirit/ai.js?v=17fc0f35bd94fb0f'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){
@@ -21,7 +20,7 @@ export class NpcDialog{
   this.box?.remove()
   this.dots=null
   this.phase=this.starting=this.target=null
-  this.visibility=this.box=this.session=this.turn=this.retry=this.transcript=this.input=this.status=this.send=this.cancel=this.retryBtn=null
+  this.box=this.session=this.turn=this.retry=this.transcript=this.input=this.status=this.send=this.cancel=this.retryBtn=null
  }
  availability(a){
   const v=this.view
@@ -95,8 +94,6 @@ export class NpcDialog{
   exit.onclick=()=>this.post('end')
   cancel.onclick=()=>{if(this.turn)this.post('cancel',{request:this.turn.request})}
   retry.onclick=()=>{if(this.retry)this.submit(this.retry)}
-  this.visibility=talkMode(find('.nt-body'),this.view)
-  find('form').before(this.visibility.root)
   find('form').onsubmit=e=>{e.preventDefault();this.submit()}
   this.input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();this.submit()}}
   for(const event of ['keydown','keyup','keypress','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu','wheel'])
@@ -127,12 +124,9 @@ export class NpcDialog{
   if(this.turn||this.input.disabled||this.quoting)return
   const text=retry?.text??this.input.value.trim()
   if(!text)return
-  const selected=this.visibility?.value??'private'
-  const visibility=retry?.visibility==='private'?'private':selected
   const request=retry?.request??crypto.randomUUID(),session=this.session
   const member=identity.current().record?.membership_id,input=this.input
   const valid=()=>member&&session===this.session&&input===this.input&&this.box?.isConnected&&
-   selected===(this.visibility?.value??'private')&&
    member===identity.current().record?.membership_id&&!input.disabled&&(!!retry||input.value.trim()===text)
   if(!valid())return
   this.quoting=true
@@ -163,11 +157,11 @@ export class NpcDialog{
    return
   }finally{if(input===this.input)this.quoting=false}
   if(!valid())return
-  if(!this.post('say',{text,request,visibility,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
+  if(!this.post('say',{text,request,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
   this.greetingPending=false
-  if(!retry){this.add(text,'me').dataset.visibility=visibility;this.input.value=''}
+  if(!retry){this.add(text,'me');this.input.value=''}
   this.retry=null
-  this.turn={request,text,visibility,bubble:this.typing()}
+  this.turn={request,text,bubble:this.typing()}
   this.send.disabled=this.retryBtn.hidden=true;this.cancel.hidden=false
   this.timer=setTimeout(()=>{if(this.turn?.request===request){this.post('cancel',{request});this.pause(islandLocale.lang==='en'?"Let's talk later.":'Chúng ta nói chuyện tiếp sau nhé.')}},58000)
  }

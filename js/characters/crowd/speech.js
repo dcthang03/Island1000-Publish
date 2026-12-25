@@ -3,7 +3,7 @@ import {node,anchor,outdoors} from './social-ui.js?v=4732ba08501ebbf8'
 const overlap=(a,b)=>a.left<b.right+6&&a.right>b.left-6&&a.top<b.bottom+5&&a.bottom>b.top-5
 const now=()=>islandClock.read()?.serverTime??Date.now()
 
-// Per-message consent. An open editor never silently switches to public.
+// Resident-to-resident chat only. Per-message consent. An open editor never silently switches to public.
 export function talkMode(parent,view){
  const root=node(parent,'div','talkMode')
  const picker=node(root,'select')
@@ -43,7 +43,6 @@ export class SpeechClouds{
   if(this.island===f.island&&this.revision>f.revision)return
   if(this.island!==f.island||this.revision!==f.revision)this.clear()
   this.island=f.island;this.revision=f.revision;this.cfg=f.settings
-  this.owner.view.chat?.visibility?.refresh()
   this.owner.chat?.visibility?.refresh()
   this.last=null
   invalidate()

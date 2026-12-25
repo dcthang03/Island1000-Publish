@@ -130,3 +130,6 @@ body:has(#office[data-mode="management"][open]) #confirm p{white-space:pre-wrap;
  .shared #places svg{display:block}
 }
 @media(prefers-reduced-motion:reduce){#office[open]{animation:none}}
+.residentGuide{margin:12px 0;font-size:14px;line-height:1.55}
+.residentGuide summary{cursor:pointer;font-weight:600}
+.residentGuide p{margin:6px 0 0}

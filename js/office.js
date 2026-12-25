@@ -42,6 +42,7 @@ const office=(()=>{
   return '<div class="residentCard">'+face(r.avatar_key)+'<div><h2 id="officeHeading" dir="auto"></h2>'+islandManagement.badge(r.role)+'<strong id="residentNumber"></strong></div></div>'+
    '<p id="residentBio" dir="auto"></p><dl class="officeDetails"><dt>Ngày gia nhập</dt><dd>'+date+'</dd><dt>Nhà ở</dt><dd>'+(r.house_id?'Đã có nhà':'Chưa có nhà')+'</dd></dl>'+
    '<p id="accountEmail"></p>'+action('editProfile','Chỉnh sửa hồ sơ',true)+(r.house_id?'':action('browseHomes','Bộ sưu tập kiến trúc'))+
+   '<details class="residentGuide"><summary>Hướng dẫn cư dân</summary><p>Chọn một NPC rồi bấm Talk để trò chuyện. Lời bạn nói và câu trả lời của NPC đều công khai. Cư dân ở gần có thể đọc lời thoại khi nhìn thấy người nói. Thư và tin nhắn riêng vẫn được giữ kín.</p></details>'+
    islandManagement.menu(r.role)+
    '<div class="officePair">'+action('changePassword','Đổi mật khẩu')+action('logout','Đăng xuất')+'</div>'
  }

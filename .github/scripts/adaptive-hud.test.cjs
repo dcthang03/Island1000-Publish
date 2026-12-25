@@ -47,6 +47,11 @@ async function panels(browser){
  })
  await $('#office').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)).then(()=>true))
  await mode(page,full)
+ const guide=$('#office .residentGuide')
+ assert.equal(await guide.count(),1)
+ await guide.locator('summary').click()
+ assert.match(await guide.innerText(),/đều công khai|are public/)
+ await guide.locator('summary').click()
  await $('#officeClose').click()
  assert.deepEqual(await page.evaluate(()=>{loginObserver.disconnect();return loginModes}),[])
  console.log('PASS sign-in, Mail relocation and account panel entrance without spurious hiding')
@@ -279,13 +284,34 @@ async function speechCheck(page,socket,packets){
   return states
  }),['idle','idle'])
  assert.equal(await page.locator('.ghCloud').count(),0)
- await page.evaluate(()=>roomView.chat.show(roomView.roster.get('npc')))
- assert.equal(await page.locator('.npc-dialog .talkMode select').inputValue(),'private')
- await page.locator('.npc-dialog .talkMode select').selectOption('public')
- const warning=page.locator('.npc-dialog .talkMode small')
- assert.ok((await warning.textContent()).includes('20 m'))
- assert.ok(await warning.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
- await page.evaluate(()=>roomView.chat.reset())
+ await page.evaluate(()=>{
+  const v=roomView,npc=v.roster.get('npc')
+  globalThis.chatFixture={identity:identity.current,offers:v.npcOffers,npcId:npc.npcId,send:v.link.send,events:[]}
+  identity.current=()=>({phase:'ready',record:{membership_id:'test'}})
+  npc.npcId='fixture'
+  v.npcOffers={fixture:{allowed:true,billing:'FREE'}}
+  v.link.send=(op,data)=>{chatFixture.events.push({op,...data});return true}
+  v.chat.receive({phase:'APPROACHING',target:npc.id,session:'fixture'})
+  v.chat.receive({phase:'CONVERSATION_ACTIVE',session:'fixture',greeting:'Xin chào!'})
+ })
+ const npcChat=page.locator('.npc-dialog')
+ assert.equal(await npcChat.locator('.talkMode,select,[data-visibility]').count(),0)
+ assert.doesNotMatch(await npcChat.innerText(),/Public|Private|20 m|xung quanh/i)
+ await npcChat.locator('textarea').fill('Chào bạn')
+ await npcChat.locator('form button').click()
+ const sent=await page.evaluate(()=>chatFixture.events)
+ assert.equal(sent.length,1)
+ assert.equal(sent[0].task,'say')
+ assert.equal(sent[0].text,'Chào bạn')
+ assert.equal('visibility' in sent[0],false)
+ assert.equal(await npcChat.locator('.me[data-visibility]').count(),0)
+ await page.evaluate(()=>{
+  const v=roomView,c=chatFixture
+  v.chat.reset();identity.current=c.identity;v.npcOffers=c.offers
+  v.roster.get('npc').npcId=c.npcId;v.link.send=c.send
+  delete globalThis.chatFixture
+ })
+ console.log('PASS NPC composer without private controls, visibility metadata or proximity warnings')
  const at=await page.evaluate(()=>islandClock.read()?.serverTime??Date.now())
  send({...messages[0],visibility:'private',revision:2,serverTime:at,startAt:at-3200,expiresAt:at+800})
  await page.locator('.ghCloud').waitFor()

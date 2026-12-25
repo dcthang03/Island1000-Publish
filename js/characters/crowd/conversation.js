@@ -1,4 +1,4 @@
-import {talkMode} from './speech.js?v=faa2df2ce171d272'
+import {talkMode} from './speech.js?v=9a02de7a1bb7f5bb'
 import {node,button,portrait} from './social-ui.js?v=4732ba08501ebbf8'
 
 const glyphs=new Intl.Segmenter('vi',{granularity:'grapheme'})

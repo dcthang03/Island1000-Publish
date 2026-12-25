@@ -87,8 +87,7 @@
 .ghCloud[data-tail=soft]::after{top:calc(100% - 4px);width:13px;height:10px}
 .talkMode{display:flex;align-items:center;padding:7px 12px;gap:9px;font:500 12px/1.35 var(--sans)}
 .talkMode select{font:600 12px var(--sans);padding:6px;border:1px solid #b4c0bb;border-radius:9px;color:#213a3e;background:#fffdf5}
-.talkMode small,.npc-dialog .talkMode small{font:inherit;color:inherit;white-space:normal;overflow:visible;text-wrap:pretty}
-.npc-dialog .nt-body .me[data-visibility]::before{content:attr(data-visibility);display:block;font-size:10px;text-transform:uppercase;opacity:.8}
+.talkMode small{font:inherit;color:inherit;white-space:normal;overflow:visible;text-wrap:pretty}
 .speechDebug{
  position:absolute;z-index:6;white-space:pre;pointer-events:none;left:50%;bottom:12px;transform:translateX(-50%);
  font:12px/1.55 monospace;background:#13272ce6;border-radius:8px;color:#fff5d7;padding:7px 14px
