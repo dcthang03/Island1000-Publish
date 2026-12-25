@@ -9,6 +9,7 @@ const baseCameraScale=4
 const phi=(1+Math.sqrt(5))/2
 const zoomLevels=Array.from({length:4},(_,index)=>baseCameraScale*Math.pow(phi,index))
 const zoomDuration=450
+const nightCamera=new NightCameraLock()
 function cameraLimit(){
  // 4K needs more than 44 pixels per projected unit for the highest stop. Pan still uses the terrain bounds.
  return desktopHUD?Math.max(maxCameraZoom,cameraZoom.overview()*zoomLevels.at(-1)):maxCameraZoom
@@ -167,12 +168,38 @@ function boundedCamera(pos,zoom){
  return {pos:[clamp(pos[0],cx-dx,cx+dx),clamp(pos[1],cy-dy,cy+dy)],scale}
 }
 function stopCameraSlide(){cameraSlide=null}
+// Clock phase comes from the server window; retain the last confirmed phase
+// during a temporary clock fetch failure. Watch mode uses the resident too.
+function syncNightCamera(){
+ const v=npcSystem?.control
+ const actor=desktopHUD&&v?.ready&&v.link?.online?v.actor:null
+ const phase=typeof islandClock==='undefined'?null:islandClock.read()?.light?.phase
+ if(nightCamera.sync(actor,phase)){
+  stopCameraSlide()
+  v?.camera?.free()
+  v?.encounters?.manualCamera()
+  v?.link?.unfollow()
+  shownZoom=undefined
+  invalidate()
+ }
+ return nightCamera.locked
+}
+function applyNightCamera(){
+ if(!syncNightCamera())return false
+ stopCameraSlide()
+ const target=nightCamera.view(project,cameraZoom.overview(),zoomLevels)
+ Object.assign(camera,boundedCamera(target.pos,target.scale))
+ return true
+}
 function setCamera(pos,scale=camera.scale){
+ if(syncNightCamera())return false
  stopCameraSlide()
  Object.assign(camera,boundedCamera(pos,scale))
  invalidate()
+ return true
 }
 function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt){
+ if(syncNightCamera())return false
  const scale=clamp(camera.scale*f,minZoom(),maxCameraZoom)
  // Keep the projected point under the moving midpoint of a pinch.
  const anchor=project(worldAt(previousPt))
@@ -183,6 +210,7 @@ function zoomLevelAt(scale){
  return zoomLevels.findIndex(value=>Math.abs(value-ratio)<1e-8)+1
 }
 function nextZoomLevel(direction){
+ if(syncNightCamera())return nightCamera.level+direction
  if(cameraSlide?.level)return cameraSlide.level+direction
  // Find, overview and other camera presets may land between or outside the stops.
  const ratio=camera.scale/cameraZoom.overview()
@@ -190,31 +218,46 @@ function nextZoomLevel(direction){
   :zoomLevels.filter(value=>value<ratio-1e-8).length
 }
 function zoomToLevel(level){
+ if(syncNightCamera()){
+  if(nightCamera.setLevel(level)){syncCameraHUD();invalidate()}
+  return
+ }
  if(!zoomLevels[level-1]||cameraSlide?.level===level||!cameraSlide&&zoomLevelAt(camera.scale)===level)return
  const pos=camera.pos.slice()
- slideCamera(()=>({pos,scale:zoomLevels[level-1]*cameraZoom.overview()}),null,zoomDuration)
+ if(!slideCamera(()=>({pos,scale:zoomLevels[level-1]*cameraZoom.overview()}),null,zoomDuration))return
  cameraSlide.level=level
  syncCameraHUD()
 }
 let shownZoom
 function syncCameraHUD(){
  if(!desktopHUD)return
- const goal=cameraSlide?.level?cameraSlide.to.scale:camera.scale
+ const locked=syncNightCamera()
+ const goal=locked?zoomLevels[nightCamera.level-1]*cameraZoom.overview():cameraSlide?.level?cameraSlide.to.scale:camera.scale
  const ratio=goal/cameraZoom.overview()
- if(ratio===shownZoom)return
- shownZoom=ratio
- const level=cameraSlide?.level??zoomLevelAt(goal)
+ const stamp=ratio+'/'+locked
+ if(stamp===shownZoom)return
+ shownZoom=stamp
+ const level=locked?nightCamera.level:cameraSlide?.level??zoomLevelAt(goal)
+ $('#mapZoom').classList.toggle('nightLocked',locked)
+ $('#mapZoom').setAttribute('aria-label',locked?(islandLocale.lang==='en'?'Night camera locked':'Camera ban đêm · Khóa theo nhân vật'):(islandLocale.lang==='en'?'Map zoom':'Thu phóng bản đồ'))
+ for(const b of $$('#places button')){
+  if(locked){b.dataset.nightDisabled='true';b.setAttribute('aria-disabled','true')}
+  else if(b.dataset.nightDisabled){delete b.dataset.nightDisabled;b.removeAttribute('aria-disabled')}
+ }
  for(const stop of $$('#mapZoom [data-zoom-level]')){
+  stop.disabled=locked&&Number(stop.dataset.zoomLevel)<3
   const active=String(Number(stop.dataset.zoomLevel)===level)
   if(stop.getAttribute('aria-pressed')!==active)stop.setAttribute('aria-pressed',active)
  }
- $('#zoomOut').disabled=ratio<=zoomLevels[0]+1e-8
- $('#zoomIn').disabled=ratio>=zoomLevels.at(-1)-1e-8
+ $('#zoomOut').disabled=locked?level===3:ratio<=zoomLevels[0]+1e-8
+ $('#zoomIn').disabled=locked?level===4:ratio>=zoomLevels.at(-1)-1e-8
 }
 function slideCamera(destination,done,duration=740){
+ if(syncNightCamera())return false
  const {pos,scale}=destination()
  cameraSlide={from:{...camera},to:boundedCamera(pos,scale),destination,done,duration,start:performance.now()}
  invalidate()
+ return true
 }
 function stepCamera(){
  const {from,to,start,duration,done,level}=cameraSlide
@@ -331,8 +374,10 @@ function invalidate(){
 }
 function draw(){
  if(!rendered)return
- if(cameraSlide)stepCamera()
- Object.assign(camera,boundedCamera(camera.pos,camera.scale))
+ if(!applyNightCamera()){
+  if(cameraSlide)stepCamera()
+  Object.assign(camera,boundedCamera(camera.pos,camera.scale))
+ }
  syncCameraHUD()
  renderer.draw(panels())
  buildingInteractions.layout()

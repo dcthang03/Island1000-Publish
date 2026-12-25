@@ -491,3 +491,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #spiritStation button:first-child{background:#183945;color:#ffebbc}
 #spiritStation i{display:inline-block;width:14px;height:38px;border:1px solid #ebcc8d;border-radius:6px;box-shadow:inset 3px 0 #fff3}
 #spiritStation button:disabled{opacity:.58}
+
+/* CAMERA-NIGHT-01: unavailable map overview and distant zoom stops. */
+.hudPC #mapZoom.nightLocked [data-zoom-level]:disabled{opacity:.25;cursor:not-allowed}
+.hudPC #places button[data-night-disabled=true]{opacity:.42;cursor:not-allowed}

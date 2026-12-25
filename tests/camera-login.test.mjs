@@ -11,7 +11,8 @@ test('CAMERA-01: first controlled login centers the actor at the exact third zoo
   desktopHUD:true,zoomLevels:Array.from({length:4},(_,i)=>4*phi**i),
   cameraZoom:{overview:()=>overview},mapViewport:{w:1920,h:1080},project:p=>p,
   boundedCamera:(pos,scale)=>({pos,scale}),cameraSlide:null,
-  slideCamera:(destination,done)=>{globalThis.cameraSlide={destination,to:destination(),done}},
+  syncNightCamera:()=>false,
+  slideCamera:(destination,done)=>{globalThis.cameraSlide={destination,to:destination(),done};return true},
   stopCameraSlide:()=>{globalThis.cameraSlide=null}
  })
  const c=new CharacterCameraController(actor)
@@ -35,8 +36,8 @@ test('CAMERA-01: first controlled login centers the actor at the exact third zoo
  actor.position=[90,90];c.update(.1)
  assert.equal(cameraSlide,null,'finding a moving character never locks the camera after arrival')
  const room=read('js/characters/crowd/room.js')
- assert.match(room,/this\.encounters\.manualCamera\(\);this\.link\?\.unfollow\(\)\s*this\.camera\.focus\(3\)/)
- assert.match(room,/if\(this\.focusOnJoin&&f\.active&&this\.actor\)\{\s*if\(!draft&&!visiting&&!\$\('dialog\[open\]'\)\)this\.camera\.focus\(3\)\s*this\.focusOnJoin=false/)
+ assert.match(room,/this\.encounters\.manualCamera\(\);this\.link\?\.unfollow\(\)\s*if\(syncNightCamera\(\)\)zoomToLevel\(3\)\s*else this\.camera\.focus\(3\)/)
+ assert.match(room,/if\(this\.focusOnJoin&&f\.active&&this\.actor\)\{[^]*?else this\.camera\.focus\(3\)\s*\}\s*this\.focusOnJoin=false/)
 })
 test('CAMERA-01: zoom rail has four unlabeled clickable stops and keeps its plus/minus',()=>{
  const app=read('js/app.js'),css=read('css/hud.css')

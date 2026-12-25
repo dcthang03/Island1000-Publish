@@ -1,6 +1,7 @@
 function mapControls(){
- const releaseFollow=()=>{npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
+ const releaseFollow=()=>{if(syncNightCamera())return;npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
  for(const el of $$('#places button')){
+  el.addEventListener('click',e=>{if(syncNightCamera()){e.preventDefault();e.stopImmediatePropagation()}},true)
   el.addEventListener('click',releaseFollow)
   el.addEventListener('click',stopCameraSlide)
  }
@@ -133,7 +134,7 @@ function mapControls(){
    zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer),mid(prev,peer))
   }else if(drag&&fingers.size===1){
    if(moving&&draft){draft.locked=true;moveDraft(plus(worldAt(now),offset))}
-   else{
+   else if(!syncNightCamera()){
     setCamera(plus(camera.pos,minus(prev,now),1/camera.scale))
    }
   }
