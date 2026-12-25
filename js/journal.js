@@ -25,7 +25,13 @@ function resetComposer(){
 function journalControls(){
  residentPanel.bind()
  $('#posts').onclick=()=>showJournal('wall')
- $('#mail').onclick=()=>showJournal('mail')
+ $('#mail').onclick=()=>{
+  if(!shared)return showJournal('mail')
+  if(!visiting)return
+  const to=islandMailbox.house(visiting)
+  if(to)islandMailbox.compose(to)
+  else if(identity.current().record?.house_id===visiting.remote?.id)islandMailbox.inbox()
+ }
  $('#discard').onclick=resetComposer
  $('#composer textarea').onfocus=()=>{
   $('#composer').classList.add('writing')

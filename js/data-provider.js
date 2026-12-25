@@ -230,7 +230,13 @@ const islandData=(()=>{
   if(error)throw error
   return data
  }
- return {enabled,open,homes,community,wallet,access,managementList,moderate:(...args)=>trackWrite(moderate,...args),
+ async function mail(action,member,fields={}){
+  if(!api||!island||!member||identity.current().record?.membership_id!==member)throw Error('resident_required')
+  const {data,error}=await api.rpc('diary_mail',{...fields,p_island:island.id,p_action:action}).abortSignal(AbortSignal.timeout(12000))
+  if(error)throw error
+  return data
+ }
+ return {enabled,open,homes,community,wallet,mail:(action,...args)=>['send','read'].includes(action)?trackWrite(mail,action,...args):mail(action,...args),access,managementList,moderate:(...args)=>trackWrite(moderate,...args),
   send:(...args)=>trackWrite(send,...args),
   build:spec=>trackWrite(build,spec),choices:member=>trackWrite(choices,member),watch,get client(){return api}}
 })()
