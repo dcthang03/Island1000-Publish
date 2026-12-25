@@ -1,0 +1,16 @@
+{
+  "name": "diary-island-media",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "diary-island-assets"
+    }
+  ],
+  "vars": {
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_W0COPMPTEtR_Z-L9cVYvLw_dcIP83hP"
+  }
+}
