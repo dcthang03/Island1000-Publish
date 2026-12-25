@@ -331,7 +331,7 @@ export class Link{
      this.diag.values.auth='Đã xác minh'
      this.down('Đang chờ khung nhân vật')
      this.expect(ws,'FRAME')
-     this.social=f.social===true&&desktop()
+     this.social=f.social===true&&(desktop()||mobileHUD)
      this.pointer=this.social&&f.pointer===true
      this.outdoors=outdoors()
      this.post(ws,{op:'ready',map:f.map,...(this.social?{social:true,outdoors:this.outdoors}:{}),...(this.pointer?{pointer:true}:{}),...(this.social&&f.speech===1?{speech:1}:{}),...(this.social&&f.actions===1?{actions:1}:{})})

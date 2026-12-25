@@ -1,4 +1,4 @@
-import {focusSpirit} from '../spirit/ai.js?v=17fc0f35bd94fb0f'
+import {focusSpirit} from '../spirit/ai.js?v=0d3df5f8b2341bbf'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){
  const {balance,units}=islandMoney

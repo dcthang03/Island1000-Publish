@@ -85,6 +85,7 @@ if(desktopHUD){
   button('zoomIn','Phóng to bản đồ','','plus')+'<div class="zoomStops">'+stops+'</div>'+
   button('zoomOut','Thu nhỏ bản đồ','','minus')+'</div>')
  const zoomControl=column.querySelector('#mapZoom')
+ if(mobileHUD)zoomControl.hidden=zoomControl.inert=true
  for(const type of ['pointerdown','pointerup','click','dblclick','contextmenu','wheel']){
   zoomControl.addEventListener(type,e=>e.stopPropagation())
  }
@@ -270,7 +271,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=46293b16cdd16212'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=4a9c6f6e597b7584'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

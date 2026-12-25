@@ -1,5 +1,5 @@
 import {clipOffsets} from './character.js?v=013605594ba1a8c5'
-import {CharacterNameplates} from './nameplates.js?v=c6163d8dc3368788'
+import {CharacterNameplates} from './nameplates.js?v=f74ffbf37409decc'
 
 // This layer belongs to VillageRenderer. It has no canvas, renderer or ticker
 // of its own. Sprite frames and all texture references die with the session.

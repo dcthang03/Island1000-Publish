@@ -8,12 +8,13 @@ class NightCameraLock{
  phase=null
  level=3
  suspended=false
- touchPan=false
+ compact=false
  get period(){return this.phase==='NIGHT'?'night':'day'}
- get locked(){return !!this.actor&&!this.suspended&&this.config.lock&&this.config[this.period+'Lock']&&!(this.touchPan&&this.period==='day'&&this.config.manualPan)}
+ get locked(){return !!this.actor&&!this.suspended&&(this.compact||this.config.lock&&this.config[this.period+'Lock'])}
  get min(){return Math.max(2,this.actor?this.config[this.period+'Min']:2)}
  get max(){return Math.max(this.min,this.actor?this.config[this.period+'Max']:4)}
  get canPan(){return !this.locked&&(!this.actor||this.config.manualPan)}
+ get loginLevel(){return this.compact?3:this.config.login}
  limit(n){return Math.max(this.min,Math.min(this.max,n))}
  configure(config){
   this.config=config
@@ -31,7 +32,7 @@ class NightCameraLock{
    this.changed=false
    this.center=null
    if(login)this.last=null
-   this.level=this.limit(login?this.config.login:transition?this.config[this.period+'Default']:this.level)
+   this.level=this.limit(login?this.loginLevel:transition?this.config[this.period+'Default']:this.level)
   }
   return changed&&!!(prior||actor)
  }

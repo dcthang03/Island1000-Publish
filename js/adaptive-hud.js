@@ -120,12 +120,15 @@
   '#mapZoom'
  ]
  const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
- function residentFits(bounds,parts,restoring){
+ // The phone has one compact top cluster and one bottom control strip.
+ // Use the same visibility, overlap and restore logic as the desktop HUD.
+ const touchDocks=[[...baseDocks.slice(0,3),'header nav'].join(','),['#places',baseDocks[4],'#touchActions'].join(',')]
+ function residentFits(bounds,parts,restoring,groups=baseDocks){
   if(!bounds.width||!bounds.height)return false
   const boxes=[]
   for(const el of parts.keys()){
-   const dock=el.matches('#residentMailbox')&&el.closest('#hudIdentity')?1:
-    baseDocks.findIndex(selector=>el.matches(selector))
+   const dock=groups===baseDocks&&el.matches('#residentMailbox')&&el.closest('#hudIdentity')?1:
+    groups.findIndex(selector=>el.matches(selector))
    if(dock<0)continue
    const r=el.getBoundingClientRect()
    if(!r.width||!r.height)continue
@@ -163,21 +166,16 @@
 
  function start(){
   if(!body.classList.contains('hudPC'))return life.abort()
-  if(body.dataset.device==='iphone'){
-   // Mobile has its own explicit compact docks; don't let the desktop collision
-   // policy hide every control. Expanded slots use one safe-area sheet at a time.
-   body.dataset.hudMode=full
-   layoutNow=()=>{
-    const vv=window.visualViewport,w=vv?.width||innerWidth,h=vv?.height||innerHeight
-    for(const slot of slots){
-     const width=Math.min(slot.maxWidth,w-24),height=Math.min(slot.maxHeight,h*.58)
-     slot.rect=width>=Math.min(slot.minWidth,w-24)&&height>=slot.minHeight?{width,height}:null
-     if(!slot.rect){if(active===slot)closeAll();continue}
-     slot.panel.setAttribute('data-hud-slot','mobile')
-     slot.panel.style.width=width+'px';slot.panel.style.maxHeight=height+'px'
-    }
+  const compact=body.dataset.device==='iphone'
+  function touchSlots(area){
+   const vv=window.visualViewport,w=Math.min(area.width,vv?.width||innerWidth),h=Math.min(area.height,vv?.height||innerHeight)
+   for(const slot of slots){
+    const width=Math.min(slot.maxWidth,w),height=Math.min(slot.maxHeight,h*.58)
+    slot.rect=width>0&&width>=Math.min(slot.minWidth,w)&&height>=slot.minHeight?{width,height}:null
+    if(!slot.rect){if(active===slot)closeAll();continue}
+    slot.panel.setAttribute('data-hud-slot','mobile')
+    slot.panel.style.width=width+'px';slot.panel.style.maxHeight=height+'px'
    }
-   addEventListener('resize',layoutNow,{signal});window.visualViewport?.addEventListener('resize',layoutNow,{signal});layoutNow();return
   }
   const stage=document.querySelector('#stage')
   // Multiple rectangles per dock: don't count internal gaps or fill empty space
@@ -195,12 +193,21 @@
    '#minimap,#mpBar'
   ]
   const panels='#mapZoom,#mpBar,#toast,#mpDebug,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
-  const selector=[...docks,panels,...baseDocks].join(',')
+  const selector=[...docks,panels,...(compact?touchDocks:baseDocks)].join(',')
   const layers='body > :not(script,style,link,template,#stage,#tools,#busy,#residentClaim),#tools > :not(#room),#room > :not(canvas)'
   const parts=new Map(),muted=new Set()
   let frame=0,dirty=true,layersChanged=true,focus=null
   const resize=new ResizeObserver(schedule)
   resize.observe(stage)
+  // Inset changes need not resize the stage or any individual button.
+  let safeArea
+  if(compact){
+   safeArea=document.createElement('div')
+   safeArea.id='touchSafeArea'
+   safeArea.inert=true
+   stage.append(safeArea)
+   resize.observe(safeArea)
+  }
   const changes=new MutationObserver(records=>{
    for(const record of records){
     if(record.type==='childList'){
@@ -311,7 +318,7 @@
    const portrait=document.getElementById('captainTools')
    if(!portrait)return
    const energy=portrait.querySelector('.spiritEnergy')
-   if(meter.hasAttribute('data-multi')){
+   if(compact||meter.hasAttribute('data-multi')){
     const track=energy?.querySelector('.spiritTrack')?.getBoundingClientRect()
     const mail=document.querySelector('#residentMailbox')?.getBoundingClientRect()
     const rect=track?.width?track:portrait.getBoundingClientRect()
@@ -322,7 +329,11 @@
      if(home.style.getPropertyValue('--row-end')!==offset)home.style.setProperty('--row-end',offset)
     }
     const right=Math.max(rect.right,home?.getBoundingClientRect().right||0)
-    for(const [key,n] of Object.entries({left:rect.left,width:rect.width,top:bottom+8,notice:right-rect.left+12})){
+    // iOS may update its safe-area insets after the viewport resize. Keep
+    // offsets relative to the same CSS origin as the portrait on iPhone.
+    const anchor=compact?portrait.getBoundingClientRect():null
+    const left=rect.left-(anchor?.left||0),top=compact?bottom-anchor.top+12:bottom+8
+    for(const [key,n] of Object.entries({left,width:rect.width,top,notice:right-rect.left+12})){
      if(meter.style.getPropertyValue('--spirit-'+key)!==n+'px')meter.style.setProperty('--spirit-'+key,n+'px')
     }
     return
@@ -346,8 +357,13 @@
    if(dirty)collect()
    positionSpirit()
    const bounds=stage.getBoundingClientRect()
-   positionRail(bounds)
    const restoring=body.dataset.hudMode===world
+   if(compact){
+    const area=safeArea.getBoundingClientRect()
+    touchSlots(area)
+    return residentFits(area,parts,restoring,touchDocks)
+   }
+   positionRail(bounds)
    const resident=document.querySelector('#walletCluster:not([hidden])')
    let safe=resident?residentFits(bounds,parts,restoring):fits(restoring)
    // A wide calendar can be the reason fixed controls collide. Dismiss it
@@ -374,6 +390,7 @@
    closeAll();slots.clear()
    life.abort()
    resize.disconnect()
+   safeArea?.remove()
    changes.disconnect()
    attributes.disconnect()
    cancelAnimationFrame(frame)

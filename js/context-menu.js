@@ -31,6 +31,94 @@ const mapMenu=(()=>{
   svg.append(p);parent.append(svg)
   return p
  }
+ // Touch shortcuts are bound to one local view. CAR + the server catalogue
+ // remain authoritative, including when the resident changes character.
+ function touchControls(v){
+  const life=new AbortController(),{signal}=life
+  const dock=make(document.body,'div')
+  dock.id='touchActions';dock.hidden=true;dock.translate=false
+  dock.setAttribute('role','group')
+  const direct=make(dock,'div','quickDirect')
+  const more=make(dock,'button','quickMore')
+  const pace=make(dock,'button','quickPace')
+  const sheet=make(dock,'div','quickSheet')
+  sheet.id='touchGestures';more.setAttribute('aria-controls',sheet.id)
+  more.type=pace.type='button'
+  glyph(more,'spark')
+  const moreLabel=make(more,'span')
+  const paceIcon=glyph(pace,'walk'),label=make(pace,'span')
+  let running=false,actor,asset,allowed,catalog,buttons=[],lang
+  function expand(open){
+   sheet.hidden=!open
+   more.setAttribute('aria-expanded',String(open))
+  }
+  function setPace(run){
+   running=run
+   paceIcon.setAttribute('d',paths[run?'run':'walk'])
+   label.textContent=islandLocale.text(run?'Chạy':'Đi bộ')
+   pace.setAttribute('aria-pressed',String(run))
+  }
+  pace.onclick=()=>{expand(false);setPace(!running)}
+  more.onclick=()=>expand(sheet.hidden)
+  document.addEventListener('pointerdown',e=>{
+   if(!sheet.hidden&&!dock.contains(e.target))expand(false)
+  },{capture:true,signal})
+  document.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!sheet.hidden){
+    e.stopPropagation();expand(false);more.focus({preventScroll:true})
+   }
+  },{capture:true,signal})
+  function rebuild(){
+   expand(false)
+   lang=islandLocale.lang
+   dock.setAttribute('aria-label',lang==='en'?'Character actions':'Động tác nhân vật')
+   moreLabel.textContent=lang==='en'?'More':'Thêm'
+   setPace(running)
+   direct.replaceChildren();sheet.replaceChildren()
+   const wave=item=>item.icon==='wave'||item.actionKey==='wave'||item.animationKey==='wave'
+   const targeted=/^(?:mail|send_mail|wall|view_wall|chat|talk|target|interaction)(?:_|$)/
+   const items=v.actions.list(v.engine.car,actor).filter(item=>!item.requiresTarget&&
+    ![item.actionKey,item.animationKey,item.category].some(key=>targeted.test(key)))
+   items.sort((a,b)=>Number(wave(b))-Number(wave(a)))
+   more.hidden=items.length<=2
+   buttons=items.map((item,i)=>{
+    const host=i===0||more.hidden?direct:sheet
+    const b=make(host,'button')
+    b.type='button';b.dataset.action=item.actionKey
+    glyph(b,wave(item)?'greet':item.icon)
+    const name=islandLocale.text(item.displayName||item.actionKey)
+    make(b,'span','',name);b.setAttribute('aria-label',name)
+    b.onclick=()=>{
+     expand(false)
+     if(!dock.hidden&&v.player===actor&&v.link.outdoors&&!interiorActive())
+      v.actions.invoke(v,item.actionKey,catalog)
+    }
+    return {b,item}
+   })
+  }
+  function sync(force=false){
+   const player=v.player,link=v.link
+   const hidden=!player||!link.outdoors||visiting||draft||interiorActive()
+   if(dock.hidden!==!!hidden)dock.hidden=!!hidden
+   if(hidden){if(!sheet.hidden)expand(false);return}
+   if(force||player!==actor||asset!==player.assetId||allowed!==v.actions.allowed||catalog!==v.actions.catalog||lang!==islandLocale.lang){
+    actor=player;asset=player.assetId;allowed=v.actions.allowed;catalog=v.actions.catalog
+    rebuild()
+   }
+   const disabled=!link.pace||!link.pointer||!link.pointNow||!v.canCommand()||
+    !!(v.chat.session||v.chat.starting||v.encounters.current||v.encounters.pending)
+   if(pace.disabled!==disabled)pace.disabled=disabled
+   for(const {b,item} of buttons){
+    const available=v.actions.available(v,item)
+    if(b.disabled===available)b.disabled=!available
+   }
+  }
+  addEventListener('languagechange',()=>sync(true),{signal})
+  expand(false)
+  return {sync,get pace(){return running?'run':'walk'},
+   reset(){running=false;actor=allowed=null;expand(false);dock.hidden=true},
+   destroy(){life.abort();dock.remove()}}
+ }
  function avatar(parent,a,interactive=false){
   const face=make(parent,interactive?'button':'div','miAvatar')
   glyph(face,'person')
@@ -157,10 +245,12 @@ const mapMenu=(()=>{
   }
   // Capture the world coordinate before the ring is fitted or the camera moves.
   const goal=!target&&v.cursor(pt)==='move'?[...worldAt(pt)]:null
-  const runner=action('Chạy','run',()=>v.runTo(target,goal),ring)
-  if(!mobileHUD)runner.caption.remove()
-  position(runner.b,4)
-  bind(runner.b)
+  const runner=mobileHUD?null:action('Chạy','run',()=>v.runTo(target,goal),ring)
+  if(runner){
+   runner.caption.remove()
+   position(runner.b,4)
+   bind(runner.b)
+  }
   const talk=action('Nói chuyện','talk',()=>{
    if(conversation()[0]!=='available')return
    if(target.npcId)v.chat.start(target)
@@ -181,10 +271,12 @@ const mapMenu=(()=>{
   const mailButton=fixed('Gửi thư','mail',2,()=>islandMailbox.compose(mailTarget),mailTarget)
   function update(){
    if(actor!==v.player||catalog!==v.actions.catalog||actor&&v.engine.car?.getCharacter(actor.assetId)!==model)return close(true)
-   const enabled=v.canRun(target,goal)
-   runner.b.disabled=!enabled
-   runner.b.setAttribute('aria-label',islandLocale.text(enabled?(target?'Chạy đến gần nhân vật':'Chạy đến điểm đã chọn'):'Chạy · Chưa có đích hợp lệ hoặc quyền điều khiển'))
-   if(described===runner.b)describe(runner.b)
+   if(runner){
+    const enabled=v.canRun(target,goal)
+    runner.b.disabled=!enabled
+    runner.b.setAttribute('aria-label',islandLocale.text(enabled?(target?'Chạy đến gần nhân vật':'Chạy đến điểm đã chọn'):'Chạy · Chưa có đích hợp lệ hoặc quyền điều khiển'))
+    if(described===runner.b)describe(runner.b)
+   }
    const [state,source]=conversation(),text=islandLocale.text(source)
    if(bubble.dataset.state!==state||bubble.getAttribute('aria-label')!==text){
     bubble.dataset.state=state
@@ -207,7 +299,7 @@ const mapMenu=(()=>{
   }
   function draw(){
    buttons.length=0
-   if(![runner.b,bubble,face,wallButton,mailButton].includes(described))describe(null)
+   if(![runner?.b,bubble,face,wallButton,mailButton].includes(described))describe(null)
    for(const prior of ring.querySelectorAll('[data-slot]'))if(!['0','1','2','4'].includes(prior.dataset.slot))prior.remove()
    if(wave){
     const a=action('Vẫy tay','greet',()=>v.actions.invoke(v,wave.actionKey,catalog,target),ring)
@@ -420,7 +512,7 @@ const mapMenu=(()=>{
    v.link.face(target.actor?.position??worldAt(pt))
   open(pt,target)
  }
- return {open,context,close,refresh,register,publicTarget,visitPublic,hoverPublic,
+ return {touchControls,open,context,close,refresh,register,publicTarget,visitPublic,hoverPublic,
   get selectedActor(){return current?.target.kind==='character'?current.target.actor:null},
   get isHouse(){return !!current?.target.house},get panel(){return current?panel:null},get active(){return !!current}}
 })()

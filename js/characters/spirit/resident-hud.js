@@ -1,4 +1,4 @@
-import {aiSpirit} from './ai.js?v=17fc0f35bd94fb0f'
+import {aiSpirit} from './ai.js?v=0d3df5f8b2341bbf'
 import {mountProgression} from './progression.js?v=b94cd517b31a4875'
 
 // Only the authenticated local resident gets a progression HUD.

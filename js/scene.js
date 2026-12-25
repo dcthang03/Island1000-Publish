@@ -12,7 +12,7 @@ const phi=(1+Math.sqrt(5))/2
 const zoomLevels=Array.from({length:4},(_,index)=>baseCameraScale*Math.pow(phi,index))
 const zoomDuration=450
 const nightCamera=new NightCameraLock()
-nightCamera.touchPan=mobileHUD
+nightCamera.compact=mobileHUD
 function cameraLimit(){
  // 4K needs more than 44 pixels per projected unit for the highest stop. Pan still uses the terrain bounds.
  return desktopHUD?Math.max(maxCameraZoom,cameraZoom.overview()*zoomLevels.at(-1)):maxCameraZoom
@@ -184,7 +184,7 @@ function configureCamera(config){
 function focusResident(controller,preset){
  if(!desktopHUD)return controller.focus(3)
  const locked=syncNightCamera()
- const level=nightCamera.limit(nightCamera.config[preset])
+ const level=nightCamera.limit(preset==='login'?nightCamera.loginLevel:nightCamera.config[preset])
  if(!locked){nightCamera.setLevel(level);return controller.focus(level)}
  nightCamera.center=null
  zoomToLevel(level)

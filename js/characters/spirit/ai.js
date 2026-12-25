@@ -50,7 +50,7 @@ function styleVessel(el,v,key,tint,row,name,pending=false){
 export function worldSpirit(label,actor,primary){
  const id=actor.npcId,row=!current?.data?.personal?.count&&current?.data?.npcs?.[id],v=current?.visual
  let mini=label.mini
- if(!current?.active||!v.show||!row||!primary||Math.hypot(actor.position[0]-primary.position[0],actor.position[1]-primary.position[1])>v.distance){
+ if(!current?.active||!v.show||!row||document.body.dataset.device==='iphone'||!primary||Math.hypot(actor.position[0]-primary.position[0],actor.position[1]-primary.position[1])>v.distance){
   if(mini&&!mini.hidden)mini.hidden=true
   return
  }
@@ -241,7 +241,7 @@ export function aiSpirit(session){
  addEventListener('resize',position,{signal})
  function draw(){
   const {data,visual:v}=ui
-  const row=data?.npcs?.[focus]
+  const row=document.body.dataset.device!=='iphone'&&data?.npcs?.[focus]
   const multi=!!data?.personal?.count
   hud.toggleAttribute('data-multi',multi)
   if(multi){

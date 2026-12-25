@@ -324,13 +324,14 @@ async function speechCheck(page,socket,packets){
  assert.equal(packets.filter(op=>op==='speechView').length,count)
  console.log('PASS speech, simultaneous speakers, NPC, private, viewport exit/entry, GAME_ONLY, zoom, realtime, expiry, stable view traffic',count)
 }
-async function play(browser){
+async function loadWorld(browser,context,onPacket){
  const sockets=[],packets=[];let viewBytes=0
- const {page,errors}=await loadGame(browser,null,'mode=local&artSource=local',ws=>{
+ const {page,errors}=await loadGame(browser,context,'mode=local&artSource=local',ws=>{
   sockets.push(ws)
   ws.onMessage(data=>{
-   const {op}=JSON.parse(data)
+   const packet=JSON.parse(data),{op}=packet
    packets.push(op)
+   onPacket?.(packet)
    if(op==='speechView')viewBytes+=Buffer.byteLength(data)
   })
  })
@@ -360,20 +361,25 @@ async function play(browser){
  const frame=no=>{
   const person=(id,offset)=>[id,1,'NPC_001',id,x+offset+no,y,1,'Idle',1,0,0,1,'idle',0,0,0,6]
   sockets[0].send(JSON.stringify({type:'frame',full:no===1,no,epoch:'e',map:'map',time:Date.now(),seat:1,
-   active:true,own:'resident',online:2,people:[person('resident',0),person('npc',3)],
+   ...(context?{pointNow:true,pace:1}:{}),active:true,own:'resident',online:2,people:[person('resident',0),person('npc',3)],
    instances:{npc:{npcId:'captain'}},tracks:{},routes:{}}))
  }
- sockets[0].send(JSON.stringify({type:'map',map:'map',social:true,speech:1}))
+ sockets[0].send(JSON.stringify({type:'map',map:'map',social:true,speech:1,pointer:!!context,actions:1}))
  await page.waitForFunction(()=>roomView.link.social)
  frame(1)
- await page.waitForFunction(()=>roomView.ready&&!cameraSlide)
+ await page.waitForFunction(()=>roomView.ready&&!cameraSlide&&zoomLevelAt(camera.scale)===3)
+ return {page,errors,frame,sockets,packets,x,get viewBytes(){return viewBytes}}
+}
+async function play(browser){
+ const worldTest=await loadWorld(browser)
+ const {page,errors,frame,sockets,packets,x}=worldTest
  await mode(page,full)
  const level=()=>page.evaluate(()=>zoomLevelAt(camera.scale))
  assert.equal(await level(),3)
  const rail=page.locator('#mapZoom')
  const fixed=await rail.boundingBox()
  await speechCheck(page,sockets[0],packets)
- console.log('Speech viewport payload bytes',viewBytes)
+ console.log('Speech viewport payload bytes',worldTest.viewBytes)
  await page.evaluate(()=>{
   configureCamera({...cameraDefaults,lock:false});draw()
   const r=houseBounds(entries[0])
@@ -404,7 +410,8 @@ async function play(browser){
   },{phase,dayStart})
   await page.waitForFunction(p=>islandClock.read()?.light?.phase===p,phase)
   await page.locator('[data-zoom-level="4"]').click()
-  await page.waitForFunction(()=>!cameraSlide)
+  // Locked zoom is applied in draw() on the next frame, without a slide.
+  await page.waitForFunction(()=>!cameraSlide&&zoomLevelAt(camera.scale)===4)
   assert.equal(await level(),4)
   assert.equal(await page.locator('[data-zoom-level="1"]').count(),0)
   await resize(page,520,390,world)
@@ -568,4 +575,5 @@ async function run(){
   await play(browser)
  }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={loadWorld}
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})

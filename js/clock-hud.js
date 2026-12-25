@@ -77,6 +77,13 @@ function clockDetails(panel){
   time.textContent=civil.time
  }
 }
+function compactCountdown(light,en){
+ if(!light)return ''
+ const minutes=Math.max(1,Math.ceil(light.remaining/60000))
+ const day=light.phase==='DAY'
+ if(en)return (day?'Nightfall':'Sunrise')+' in '+minutes+(minutes===1?' minute.':' minutes.')
+ return (day?'Trời tối':'Trời sáng')+' sau '+minutes+' phút.'
+}
 function bindClockHUD(){
  const panel=$('#gameClock')
  if(!panel||panel.dataset.ready)return
@@ -86,18 +93,25 @@ function bindClockHUD(){
  panel.translate=false
  panel.setAttribute('role','timer')
  panel.setAttribute('aria-live','off')
- panel.innerHTML='<div class="lightScale" aria-hidden="true">'+
+ const compact=document.body.dataset.device==='iphone'
+ if(!compact)panel.innerHTML='<div class="lightScale" aria-hidden="true">'+
   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.7"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg>'+
   '<svg viewBox="0 0 24 24"><path d="M20.9 14.4A9.3 9.3 0 0 1 9.6 3.1a9.4 9.4 0 1 0 11.3 11.3Z"/></svg></div>'
- const details=clockDetails(panel)
- const ruler=bindIslandRuler(panel)
+ const details=compact?null:clockDetails(panel)
+ const ruler=compact?null:bindIslandRuler(panel)
  let timer
  function paint(){
   clearTimeout(timer)
   if(document.hidden)return
   const state=islandClock.read(),light=state?.light
-  details(state,islandLocale.lang==='en')
-  ruler(state)
+  if(compact){
+   const text=compactCountdown(light,islandLocale.lang==='en')
+   if(panel.textContent!==text)panel.textContent=text
+   panel.hidden=!text
+  }else{
+   details(state,islandLocale.lang==='en')
+   ruler(state)
+  }
   let delay=500
   if(light){
    if(panel.dataset.phase!==light.phase)panel.dataset.phase=light.phase

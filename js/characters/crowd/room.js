@@ -1,22 +1,22 @@
 import {characterMenu} from '../owner/menu.js?v=2150c02096587cd7'
-import {ResidentHUD} from '../spirit/resident-hud.js?v=c5f0b779ecb53772'
-import {NpcDialog} from './npc-dialog.js?v=8f3654e30e0ae0d8'
+import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
+import {NpcDialog} from './npc-dialog.js?v=c558d868e047f589'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
-import {loadAtlas,FrameBank} from '../engine.js?v=ec255b18277c310e'
+import {loadAtlas,FrameBank} from '../engine.js?v=aa0e5c2f9996be39'
 import {captain,foreground,makeCaptain} from '../captain.js?v=99126ab917f7e6c7'
 import {CharacterCameraController} from '../owner/camera.js?v=711290f330411deb'
 import {NavigationController} from '../owner/navigation.js?v=dfefd613cea8fbfa'
 import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=b6a7c599f5c02315'
 import {paintRoutes,trail} from '../owner/route-preview.js?v=d522d246c66d73a3'
-import {CrowdRenderer} from './renderer.js?v=f69bfc4679c01ce7'
+import {CrowdRenderer} from './renderer.js?v=1736da8e9edabbb9'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
-import {inspect as inspectCaptain} from '../preview.js?v=50c5e302404b665e'
+import {inspect as inspectCaptain} from '../preview.js?v=2840d4b811bc776d'
 import {Encounters} from './meet.js?v=5837e81f9769a0c4'
-import {Link} from './link.js?v=afea49c106872428'
+import {Link} from './link.js?v=d6695f8b6e0eefd7'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -31,6 +31,7 @@ class RoomView{
   this.diag=mpInfo
   this.encounters=new Encounters(this)
   this.chat=new NpcDialog(this)
+  if(mobileHUD)this.quick=mapMenu.touchControls(this)
   $('#mpTake').onclick=()=>this.link?.send('take')
   $('#mpCancel').onclick=()=>this.halt()
   document.addEventListener('visibilitychange',()=>{
@@ -84,7 +85,7 @@ class RoomView{
    return
   }
   if(islandData.client?.channel){
-   this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();mapMenu.refresh();invalidate()}}).start()
+   this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();this.quick?.sync(true);mapMenu.refresh();invalidate()}}).start()
   }
   if(this.engine.car)this.switcher=new CharacterAssets(this,this.engine.car)
   this.diag.joining()
@@ -229,11 +230,13 @@ class RoomView{
   this.hud?.sync(this.actor,show)
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
+  this.quick?.sync()
   this.encounters.controls()
   if(!this.player&&!this.guest&&!mapMenu.isHouse)mapMenu.close(true)
  }
  empty(){
   this.chat.reset();this.talkAllowed=false;this.npcOffers=null
+  this.quick?.reset()
   this.actions.reset()
   mapMenu.close(true)
   this.switcher?.reset()
@@ -295,6 +298,10 @@ class RoomView{
   if(groundPace(dist(p,this.actor.position))!=='idle'&&(harbour.overShip(pt)||this.engine.occluders.some(o=>polyDist(project(p),o.outline)<=0))){
    if(!this.player.action)this.halt()
    return notice('Không tìm thấy lối đi phù hợp.')
+  }
+  if(this.quick&&this.link.pointNow&&this.canRun(null,p)){
+   this.release();this.link.intent.push('pointNow',{goal:p,pace:this.quick.pace})
+   return
   }
   this.release();this.link.intent.push('point',{goal:p})
  }
@@ -382,7 +389,7 @@ class RoomView{
   if(a.wait){ctx.save();ctx.scale(1/camera.scale,1/camera.scale);pin(a.position,13,'#ffae4e',true);ctx.restore()}
  }
 
- destroy(){this.reset();this.encounters.destroy()}
+ destroy(){this.reset();this.quick?.destroy();this.encounters.destroy()}
 }
 
 export async function start(){

@@ -61,12 +61,13 @@ globalThis.islandChart=(()=>{
   for(const [name,value] of Object.entries({width,height,x:cfg.insetX,y:cfg.insetY,reserve:height+cfg.insetY+90}))
    style.setProperty('--chart-'+name,value+'px')
   dock.style.opacity=cfg.opacity
-  dock.hidden=!enabled||!cfg.minimap&&!cfg.full&&!cfg.connection
+  const compact=body().dataset.device==='iphone'
+  dock.hidden=compact||!enabled||!cfg.minimap&&!cfg.full&&!cfg.connection
   body().toggleAttribute('data-chart',!dock.hidden)
   body().toggleAttribute('data-chart-bottom',cfg.position==='bottom-right')
-  body().toggleAttribute('data-chart-icon',cfg.connection)
+  body().toggleAttribute('data-chart-icon',!compact&&cfg.connection)
   details(false)
-  mini.hidden=!height
+  mini.hidden=compact||!height
   $('#chartFold').hidden=!cfg.minimap
   $('#chartFold').textContent=folded?'＋':'−'
   $('#chartFold').setAttribute('aria-expanded',String(!folded))

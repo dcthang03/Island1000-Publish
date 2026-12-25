@@ -38,18 +38,21 @@ async function test(browser,mobile,viewport){
   assert.equal(await page.evaluate(()=>desktopHUD),true)
   assert.equal(await page.locator('body').getAttribute('data-device'),mobile?'iphone':null)
   assert.deepEqual(await page.locator('#mapZoom [data-zoom-level]').evaluateAll(els=>els.map(e=>Number(e.dataset.zoomLevel))),[4,3,2])
-  for(const level of [3,2,4,3]){
+  if(!mobile)for(const level of [3,2,4,3]){
    const stop=page.locator('#mapZoom [data-zoom-level="'+level+'"]')
-   if(mobile)await stop.tap();else await stop.click()
+   await stop.click()
    await page.waitForFunction(level=>document.querySelector('#mapZoom [data-zoom-level="'+level+'"]').getAttribute('aria-pressed')==='true',level)
   }
   if(mobile){
-   const before=await page.evaluate(()=>camera.pos.slice())
-   const session=await ctx.newCDPSession(page),x=Math.round(viewport.width*.55),y=Math.round(viewport.height*.58)
-   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]})
-   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-45,y:y-35,id:1}]})
-   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-   await page.waitForFunction(before=>camera.pos.some((n,i)=>Math.abs(n-before[i])>0.01),before,{timeout:5000})
+   assert.equal(await page.locator('#mapZoom:visible,#minimap:visible,#gameClock .lightScale').count(),0)
+   assert.equal(await page.locator('#mapZoom').evaluate(e=>e.inert),true)
+   assert.deepEqual(await page.evaluate(()=>{
+    const lock=new NightCameraLock(),actor={}
+    lock.compact=nightCamera.compact;lock.sync(actor,'DAY')
+    const day=[lock.locked,lock.level,lock.canPan]
+    lock.sync(actor,'NIGHT')
+    return [...day,lock.locked,lock.level,lock.canPan]
+   }),[true,3,false,true,3,false])
    const checks=await page.evaluate(()=>[...document.querySelectorAll('#hudIdentity,#hudTime,#mapZoom,#places,#zoom')].filter(e=>e.getBoundingClientRect().width&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom,innerWidth,innerHeight]}))
    for(const [id,l,t,r,b,w,h] of checks)assert(l>=-1&&t>=-1&&r<=w+1&&b<=h+1,id+' outside viewport')
   }else{
@@ -58,7 +61,7 @@ async function test(browser,mobile,viewport){
    await page.waitForFunction(()=>document.querySelector('#mapZoom [data-zoom-level="4"]').getAttribute('aria-pressed')==='true')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS production '+name+' '+viewport.width+'x'+viewport.height+' — admitted, 3 levels, '+(mobile?'touch pan and viewport':'mouse wheel')+' verified')
+  console.log('PASS production '+name+' '+viewport.width+'x'+viewport.height+' — admitted, '+(mobile?'compact HUD, camera lock and viewport':'mouse wheel')+' verified')
  }finally{
   fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,name+'-'+viewport.width+'.png')}).catch(()=>{});await ctx.close()
  }
