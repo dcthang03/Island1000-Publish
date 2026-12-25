@@ -8,7 +8,7 @@ export function talkMode(parent,view){
  const root=node(parent,'div','talkMode')
  const picker=node(root,'select')
  picker.setAttribute('aria-label','Chế độ hội thoại')
- for(const [value,title] of [['private','Private Talk'],['public','Public Talk']]){
+ for(const [value,title] of [['private','Riêng tư / Private'],['public','Công khai / Public']]){
   const option=node(picker,'option','',title)
   option.value=value
  }
@@ -20,9 +20,10 @@ export function talkMode(parent,view){
   picker.lastChild.disabled=!publicOK
   if(!publicOK)picker.value='private'
   note.textContent=picker.value==='public'?
-   'Người xung quanh trong '+c.distance+' m có thể đọc lời bạn và câu trả lời.':'Chỉ người tham gia nhận tin nhắn.'
+   'Bạn trò chuyện với người đối diện; cư dân trong '+c.distance+' m cũng có thể đọc.':'Chỉ người tham gia nhận tin nhắn.'
  }
- picker.value=settings()?.mode==='public'?'public':'private'
+ // Never inherit a public preference into a newly opened private meeting.
+ picker.value='private'
  picker.onchange=refresh
  refresh()
  return {root,refresh,get value(){return picker.value}}
@@ -79,6 +80,7 @@ export class SpeechClouds{
   const elapsed=Math.max(0,Math.max(now(),f.serverTime)-f.startAt),duration=f.expiresAt-f.startAt
   if(duration<=elapsed||duration>30000||prior?.messageId===f.messageId||
    prior&&prior.expiresAt>now()&&(prior.startAt>f.startAt||prior.participant&&!f.participant))return
+  this.owner.view.localSocial?.hear(f)
   this.remove(id)
   const c=this.cfg
   // #stage is the world layer. Adaptive HUD may independently mute the chat.
@@ -155,7 +157,7 @@ export class SpeechClouds{
    }
   }
   if(document.body.dataset.hudMode!=='GAME_ONLY'){
-   for(const el of [$('#localSocial:not([hidden])'),owner.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
+   for(const el of [$('#localSocial:not([hidden])'),v.localSocial?.chat?.panel,owner.chat?.panel,owner.menu,owner.banner,v.chat?.box,$('#hudTime'),$('#minimap'),$('#mapZoom'),$('#mpBar'),
     $('#captainTools'),$('#spiritVessel'),$('#walletInfo:not([inert])'),$('#hudIdentity'),$('#resident[data-state=open]'),$('#zoom')]){
     if(!el||el.hidden||area&&getComputedStyle(el).visibility==='hidden')continue
     const r=el.getBoundingClientRect()
@@ -225,3 +227,4 @@ export class SpeechClouds{
   }
  }
 }
+

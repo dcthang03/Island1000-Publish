@@ -400,7 +400,7 @@ class RoomView{
   if(a.wait){ctx.save();ctx.scale(1/camera.scale,1/camera.scale);pin(a.position,13,'#ffae4e',true);ctx.restore()}
  }
 
- destroy(){this.reset();this.quick?.destroy();this.encounters.destroy()}
+ destroy(){this.reset();this.quick?.destroy();this.localSocial.destroy();this.encounters.destroy()}
 }
 
 export async function start(){
@@ -414,3 +414,4 @@ export async function start(){
  npcSystem=engine
  view.sync()
 }
+

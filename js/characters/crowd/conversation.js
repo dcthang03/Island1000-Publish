@@ -19,47 +19,66 @@ export class Conversation{
  unread=0
  mini=false
  composing=false
- constructor(owner,f){
+ constructor(owner,f,local=null){
   this.owner=owner
-  this.id=f.meeting
+  this.local=local
+  this.id=f?.meeting
+  this.life=new AbortController()
   const panel=this.panel=node(document.body,'section','gh ghChat')
   try{
-   panel.setAttribute('aria-label','Trò chuyện với '+f.name)
+   panel.setAttribute('aria-label',local?'Chat gần':'Trò chuyện với '+f.name)
+   panel.dataset.channel=local?'nearby':'pair'
    const head=node(panel,'div','ghRow ghChatTop')
-   const person=node(head,'div','chatPerson')
-   const avatar=portrait(person,f.model)
-   const target=owner.view.roster.get(f.target)
-   const car=owner.view.engine.car,model=car?.getCharacter(target?.assetId)
-   if(model?.avatarUrl)car.avatar(model).then(url=>{if(avatar.isConnected)avatar.src=url},()=>{})
-   if(!target?.npcId)this.money=new Payment(this,person,avatar,f)
+   const en=islandLocale.lang==='en'
+   if(!local){
+    const person=node(head,'div','chatPerson')
+    const avatar=portrait(person,f.model)
+    const target=owner.view.roster.get(f.target)
+    const car=owner.view.engine.car,model=car?.getCharacter(target?.assetId)
+    if(model?.avatarUrl)car.avatar(model).then(url=>{if(avatar.isConnected)avatar.src=url},()=>{})
+    if(!target?.npcId)this.money=new Payment(this,person,avatar,f)
+   }
    const info=node(head,'div','ghInfo')
-   node(info,'strong','',f.name).translate=false
-   node(info,'small','','Trò chuyện')
-   this.fold=button(head,'−',()=>this.toggle(),'ghClose')
-   this.fold.setAttribute('aria-label','Thu nhỏ')
-   this.end=button(head,'Kết thúc',()=>owner.halt(),'ghFinish')
-   this.end.title='Kết thúc trò chuyện'
+   this.title=node(info,'strong','',local?(en?'Nearby chat':'Chat gần'):f.name)
+   this.title.translate=!!local
+   this.subtitle=node(info,'small','',local?(en?'Public · Nearby':'Công khai · Xung quanh'):(en?'Conversation':'Trò chuyện'))
+   this.fold=button(head,local?'×':'−',()=>local?local.close():this.toggle(),'ghClose')
+   this.fold.setAttribute('aria-label',local?'Close nearby chat':'Thu nhỏ')
+   if(!local){
+    this.end=button(head,'Kết thúc',()=>owner.halt(),'ghFinish')
+    this.end.title='Kết thúc trò chuyện'
+   }
    this.body=node(panel,'div','ghConversation')
    const log=this.log=node(this.body,'div','ghLines')
    log.setAttribute('role','log')
    log.setAttribute('aria-label','Hội thoại')
    log.tabIndex=0
-   node(log,'div','ghStart','Hai bạn đã chào nhau. Chọn chế độ cho từng tin nhắn.')
+   node(log,'div','ghStart',local?(en?'Messages from nearby characters appear here.':'Lời nói của nhân vật xung quanh xuất hiện ở đây.'):'Hai bạn đã chào nhau. Chọn chế độ cho từng tin nhắn.')
    this.jump=button(this.body,'',()=>this.latest(),'ghJump')
    this.jump.hidden=true
    log.onscroll=()=>{if(!this.mini&&this.atEnd())this.read()}
-   this.visibility=talkMode(this.body,owner.view)
+   if(local){
+    const mode=node(this.body,'div','talkMode ghNearbyMode')
+    this.modeLabel=node(mode,'strong','',en?'Nearby':'Chat gần')
+    this.modeNote=node(mode,'small','',en?'Nearby residents can read your messages.':'Cư dân ở gần có thể đọc lời bạn.')
+    const opt=this.aiOption=node(this.body,'label','ghNearbyAI')
+    this.ai=node(opt,'input');this.ai.type='checkbox'
+    this.aiLabel=node(opt,'span','',en?'Allow AI replies (uses Spirit)':'Cho phép AI trả lời (dùng Spirit)')
+    this.ai.checked=false
+   }else this.visibility=talkMode(this.body,owner.view)
    const form=node(this.body,'div','ghComposer')
    const input=this.input=node(form,'textarea')
-   input.placeholder='Viết lời nhắn…'
-   input.setAttribute('aria-label','Tin nhắn')
+   input.placeholder=en?'Write a message…':'Viết lời nhắn…'
+   input.setAttribute('aria-label',en?'Message':'Tin nhắn')
+   input.enterKeyHint='send'
    input.rows=2
    input.autocomplete='off'
    input.spellcheck=false
    const tools=node(form,'div','ghRow')
    this.counter=node(tools,'small')
    this.counter.setAttribute('aria-live','polite')
-   this.submit=button(tools,'Gửi ↑',()=>this.send(),'ghPrimary')
+   this.submit=button(tools,en?'Send ↑':'Gửi ↑',()=>this.send(),'ghPrimary')
+   if(local){this.status=node(form,'small','ghSendStatus');this.status.setAttribute('role','status')}
    input.oncompositionstart=()=>{this.composing=true}
    input.oncompositionend=()=>{this.composing=false;this.imeEnd=performance.now();this.measure()}
    input.oninput=()=>this.measure()
@@ -67,11 +86,22 @@ export class Conversation{
     if(this.composing||e.isComposing||e.keyCode===229)return
     if(e.key==='Enter'&&!e.shiftKey&&performance.now()-this.imeEnd<65){e.preventDefault();return}
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!e.repeat)this.send()}
+    if(local&&e.key==='Escape'){e.preventDefault();local.close()}
    }
-   for(const event of ['keydown','keyup','wheel','pointerdown','click'])panel.addEventListener(event,e=>e.stopPropagation())
+   for(const event of ['keydown','keyup','keypress','wheel','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu'])panel.addEventListener(event,e=>e.stopPropagation())
+   // Keep the same shared composer in view when the iPhone keyboard opens.
+   const viewport=()=>{const v=window.visualViewport;if(v)panel.style.setProperty('--chat-keyboard',Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px')}
+   window.visualViewport?.addEventListener('resize',viewport,{signal:this.life.signal})
+   window.visualViewport?.addEventListener('scroll',viewport,{signal:this.life.signal})
+   viewport()
    this.measure()
    this.latest()
-  }catch(e){panel.remove();throw e}
+  }catch(e){this.life.abort();panel.remove();throw e}
+ }
+ focusInput(){
+  if(this.money?.box)return false
+  if(this.mini)this.toggle()
+  this.input.focus({preventScroll:true});return true
  }
  focus(other){
   if(!other)return
@@ -108,7 +138,7 @@ export class Conversation{
  read(){this.unread=0;this.badge()}
  badge(){
   const n=this.unread
-  this.fold.textContent=this.mini?(n?'Mở · '+n:'Mở'):'−'
+  this.fold.textContent=this.local?'×':this.mini?(n?'Mở · '+n:'Mở'):'−'
   this.jump.hidden=!n
   this.jump.textContent=n+' tin mới ↓'
  }
@@ -118,13 +148,14 @@ export class Conversation{
   const tooBig=size>240||length(value)>762
   this.counter.textContent=(size===Infinity?'240+':size)+' / 240'+(tooBig?' · Cần rút gọn':'')
   this.counter.classList.toggle('ghLimit',tooBig)
-  this.submit.disabled=!value||tooBig
+  this.submit.disabled=!value||tooBig||!!this.local?.pending
   return !tooBig&&value
  }
  send(){
   if(this.composing||this.owner.pending)return
   const text=this.measure()
   if(!text)return
+  if(this.local)return this.local.submit(text,this)
   const link=this.owner.link
   if(!this.owner.enabled||this.owner.current?.meeting!==this.id||link.ws?.readyState!==1)return notice('Chưa gửi. Kiểm tra kết nối.')
   const mid=++this.mid,seq=link.seq+1
@@ -149,6 +180,9 @@ export class Conversation{
   this.last=f.messageId
   const mine=f.speaker===this.owner.view.actor?.id
   if(mine)for(const [seq,item] of this.pending)if(item.mid===f.mid)this.settle(seq)
+  this.line(f,mine)
+ }
+ line(f,mine){
   const stick=!this.mini&&this.atEnd()
   const log=this.log
   const line=node(log,'div',f.final?'ghFinal':'ghLine'+(mine?' ghMine':''))
@@ -156,7 +190,8 @@ export class Conversation{
    this.final=f.name+' · '+f.text
    line.textContent=this.final
   }else{
-   node(line,'small','',(mine?'Bạn':f.name)+(f.visibility==='public'?' · Public':' · Private')).translate=mine
+   const en=islandLocale.lang==='en'
+   node(line,'small','',(mine?(en?'You':'Bạn'):f.name)+(f.visibility==='public'?(en?' · Public':' · Công khai'):(en?' · Private':' · Riêng tư'))).translate=mine
    node(line,'div','',f.text).translate=false
   }
   if(log.childElementCount>100){
@@ -168,6 +203,7 @@ export class Conversation{
   else{this.unread++;this.badge()}
  }
  close(){
+  this.life.abort()
   this.money?.close()
   for(const entry of this.pending.values())clearTimeout(entry.timer)
   if(this.pending.size)notice('Chưa xác nhận được tin nhắn trước khi đóng.')
@@ -287,3 +323,4 @@ class Payment{
  }
  close(){this.life.abort();this.dismiss()}
 }
+
