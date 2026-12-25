@@ -12,7 +12,25 @@ async function test(browser,mobile,viewport){
  const page=await ctx.newPage(),name=mobile?'iphone':'desktop',errors=[]
  page.on('pageerror',e=>errors.push(String(e.message)))
  await page.addInitScript(mobile=>{if(mobile)Object.defineProperty(navigator,'platform',{value:'iPhone'})},mobile)
- const u=new URL(url);u.searchParams.set('mode','local');u.searchParams.set('smoke',String(Date.now()))
+ const u=new URL(url);u.searchParams.set('smoke',String(Date.now()))
+ // Real production guest: verify the actual form with no map or room.
+ await page.goto(u.href,{waitUntil:'domcontentloaded',timeout:90000})
+ await page.locator('#gateEmail').waitFor({timeout:90000})
+ await page.waitForFunction(()=>!document.querySelector('#gateSubmit').disabled,null,{timeout:90000})
+ assert.equal(await page.locator('#stage,#view,#mapZoom').count(),0)
+ assert.equal(await page.locator('#gateSubmit').isVisible(),true)
+ const form=await page.locator('#islandLoginGate .loginCard').boundingBox()
+ assert(form.x>=0&&form.x+form.width<=viewport.width+1,'login card clips horizontally')
+ fs.mkdirSync(shots,{recursive:true})
+ await page.screenshot({path:path.join(shots,name+'-'+viewport.width+'-login.png')})
+ console.log('PASS production '+name+' '+viewport.width+'x'+viewport.height+' — login required, no guest map')
+ // Camera regressions use a local-mode authorized SDK fixture, not a real resident.
+ // No mock credentials are transmitted to Supabase.
+ await page.route('**/vendor/supabase-2.120.1.js*',route=>route.fulfill({
+  contentType:'application/javascript',
+  body:"globalThis.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user:{id:'smoke-fixture'}}}}),getUser:async()=>({data:{user:{id:'smoke-fixture'}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}})};"
+ }))
+ u.searchParams.set('mode','local')
  try{
   await page.goto(u.href,{waitUntil:'domcontentloaded',timeout:90000})
   await page.waitForFunction(()=>typeof mobileHUD!=='undefined'&&!!document.querySelector('#mapZoom')&&typeof document.querySelector('#view')?.onpointerup==='function',null,{timeout:90000})
@@ -46,3 +64,4 @@ async function test(browser,mobile,viewport){
  }
 }
 ;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
+

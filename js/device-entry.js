@@ -1,6 +1,7 @@
 // Only this file and the device classifier run before admission.
 ;(async()=>{
  'use strict'
+ const entryRoot=new URL('../',document.currentScript.src)
  const templates=document.querySelectorAll('template[data-device]')
  const mobile=document.getElementById('exclusive')
  const desktop=document.getElementById('gameplay')
@@ -49,7 +50,10 @@
  }
  async function start(){
   const content=desktop.content
-  const scripts=[...content.querySelectorAll('script[src]')]
+  const scripts=[...content.querySelectorAll('script[src]')].filter(tag=>{
+   if(globalThis.IslandEntryAuthClient&&new URL(tag.getAttribute('src'),location.href).pathname.endsWith('/data/supabase.js')){tag.remove();return false}
+   return true
+  })
   const styles=[...content.querySelectorAll('link[rel=stylesheet]')]
   // Allow parallel downloads, but preserve the original order and currentScript metadata.
   for(const tag of scripts){
@@ -86,8 +90,21 @@
   redirect(entry)
   return
  }
- start().catch(()=>{
+ async function open(){
+  // Local development remains available; hosted routes cannot bypass login via a query parameter.
+  if(/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script')
+    script.src=new URL('js/auth-gate.js?v=6c708f45889d2023',entryRoot).href
+    script.onload=resolve;script.onerror=reject;document.head.append(script)
+   })
+   await globalThis.IslandLoginGate.admit()
+  }
+  await start()
+ }
+ open().catch(()=>{
   const status=document.getElementById('busy')
   if(status){status.hidden=false;status.textContent='Chưa tải được Diary Island. Hãy tải lại trang.'}
+  else{const message=document.createElement('p');message.textContent='Chưa tải được trang đăng nhập. Hãy tải lại trang.';message.setAttribute('role','alert');document.body.append(message)}
  })
 })()

@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 24
       - name: Test release consistency and update retries
-        run: node --test tests/release.test.mjs tests/hud04.test.mjs tests/resident-spirit-token.test.mjs tests/camera-wheel.test.mjs tests/camera-login.test.mjs tests/night-camera.test.mjs tests/device-access.test.mjs tests/iphone-camera.test.mjs
+        run: node --test tests/release.test.mjs tests/hud04.test.mjs tests/resident-spirit-token.test.mjs tests/camera-wheel.test.mjs tests/camera-login.test.mjs tests/night-camera.test.mjs tests/device-access.test.mjs tests/iphone-camera.test.mjs tests/login-gate.test.mjs
       - name: Scan audio and prepare the static site
         run: node .github/scripts/audio.cjs --pages
       - name: Version static assets and validate the Pages artifact
@@ -69,3 +69,4 @@ jobs:
           name: iphone-production-smoke
           path: iphone-smoke
           if-no-files-found: ignore
+

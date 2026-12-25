@@ -32,6 +32,7 @@ const islandData=(()=>{
  }
  async function connect(){
   if(api)return
+  if(globalThis.IslandEntryAuthClient){api=globalThis.IslandEntryAuthClient;return}
   if(!diaryCloud||!/^https:\/\/[a-z]{20}\.supabase\.co$/.test(diaryCloud.url)||
     !/^sb_publishable_[\w-]+$/.test(diaryCloud.publishableKey))throw Error('configuration')
   if(!window.supabase)await new Promise((ok,no)=>{
@@ -243,3 +244,4 @@ const islandData=(()=>{
   send:(...args)=>trackWrite(send,...args),
   build:spec=>trackWrite(build,spec),choices:member=>trackWrite(choices,member),watch,get client(){return api}}
 })()
+
