@@ -65,6 +65,11 @@ async function run(){
    setCamera(project(fixture.goal),cameraZoom.overview())
    draw()
   })
+  if(process.argv.includes('--wallet-only')){
+   await verifyWallet()
+   assert.deepEqual(errors,[])
+   return
+  }
   const liveState=()=>page.evaluate(()=>[camera,fixture.actor.position,fixture.actor===npcSystem.entities[0],fixture.moves.length])
   const snapshot=await liveState()
   await vi.click()
@@ -200,7 +205,11 @@ async function run(){
    return Math.abs(ox+(r.x+r.w)*scale-w-1)<1e-7&&Math.abs(oy+r.y*scale+1)<1e-7
   }))
   await page.evaluate(()=>{if(fixture.moves.length!==4)throw Error('Unexpected ground input')})
+  await verifyWallet()
+  assert.deepEqual(errors,[])
+  console.log('PASS rapid retarget, 450 ms cubic, no follow, pan bounds, saved language')
   // Mount the same portrait and wallet as a resident, with a local read-only RPC fixture.
+  async function verifyWallet(){
   await page.setViewportSize({width:1920,height:1080})
   await page.waitForFunction(()=>mapViewport.w===1920)
   await page.evaluate(async()=>{
@@ -225,6 +234,7 @@ async function run(){
   })
   await page.waitForFunction(()=>islandWallet.balance===1234567890n)
   const wallet=$('#walletBalance'),panel=$('.walletInfo')
+  assert.equal(await wallet.textContent(),'$012.34')
   const before=await page.evaluate(()=>[camera,fixture.moves.length,fixture.wallet.reads])
   await wallet.click()
   await panel.waitFor()
@@ -253,8 +263,9 @@ async function run(){
   await panel.locator('footer button').first().click()
   assert.equal(await panel.locator('li').count(),15)
   await page.evaluate(async()=>{fixture.wallet.amount='10.00000001';await islandWallet.refresh()})
-  assert.match(await wallet.innerText(),/10\.00000001/)
-  assert.match(await panel.innerText(),/10\.00000001/)
+  assert.equal(await wallet.innerText(),'$010.00')
+  assert.deepEqual(await panel.locator('dd').allTextContents(),['$010.00','$000.00','$010.00'])
+  assert.equal(await page.evaluate(()=>islandWallet.balance),1000000001n)
   await page.evaluate(()=>islandWallet.sync(null))
   assert.equal(await $('#walletCluster').isHidden(),true)
   assert.equal(await panel.locator('li,dd').count(),0)
@@ -262,8 +273,7 @@ async function run(){
   await page.waitForFunction(()=>!cameraSlide)
   assert.deepEqual(await page.evaluate(()=>camera.pos),await page.evaluate(()=>fixture.tracking.view().pos))
   console.log('PASS wallet anchor, cache, timing, dismissal, pagination, live balance, logout and portrait focus')
-  assert.deepEqual(errors,[])
-  console.log('PASS rapid retarget, 450 ms cubic, no follow, pan bounds, saved language')
+  }
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

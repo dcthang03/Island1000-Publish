@@ -91,7 +91,22 @@ async function makePage(browser,context,resident=zoomOnly){
    globalThis.openChat=()=>v.encounters.receive({seat:'seat',event:'meeting',meeting:'m',phase:'chat',
     target:'b',ticket:'123',name:'Hủy',model:'RES_M001',side:'sender'})
   },resident)
-  await page.waitForFunction(()=>document.querySelector('#walletBalance')?.textContent==='$1.23456789')
+  await page.waitForFunction(()=>document.querySelector('#walletBalance')?.textContent==='$001.23')
+  assert.equal(await page.evaluate(()=>islandWallet.balance),123456789n)
+  const wallet=page.locator('#walletBalance')
+  assert.equal(await wallet.innerText(),'$001.23')
+  const geometry=await wallet.evaluate(button=>{
+   const bounds=()=>[button,button.parentElement].map(el=>{
+    const {x,y,width,height}=el.getBoundingClientRect()
+    return [x,y,width,height]
+   })
+   const actual=bounds(),amount=button.firstElementChild
+   button.textContent='$1.23456789'
+   const original=bounds()
+   button.replaceChildren(amount)
+   return {actual,original}
+  })
+  assert.deepEqual(geometry.actual,geometry.original)
   return {page,errors}
 }
 async function verifyPeers(browser){
@@ -138,8 +153,8 @@ async function verifyPeers(browser){
    assert.equal(await p.locator('.ghLine').count(),0)
    assert.equal(await to.page.locator('.ghLine').count(),0)
   }
-  await transfer(a,b,'0,25','$0.98456789','$1.48456789')
-  await transfer(b,a,'0.25','$1.23456789','$1.23456789')
+  await transfer(a,b,'0,25','$000.98','$001.48')
+  await transfer(b,a,'0.25','$001.23','$001.23')
   await a.page.locator('.sendMoney').click()
   await a.page.locator('.moneyPanel input').fill('0.01')
   await a.page.evaluate(()=>testView.encounters.reset())
@@ -295,6 +310,8 @@ async function run(){
   }
   const click=q=>page.locator(q).click()
   await click('#walletBalance')
+  assert.deepEqual(await page.locator('.walletInfo dd').allTextContents(),['$001.23','$000.00','$001.23'])
+  assert.match(await page.locator('#walletBalance').getAttribute('aria-label'),/\$001\.23$/)
   assert.match(await page.locator('.walletInfo').innerText(),/không thể rút/)
   assert.match(await page.locator('.walletInfo li').innerText(),/Thu \$0.01/)
   await click('#hudIdentity [data-language=en]')
@@ -311,7 +328,9 @@ async function run(){
    assert.equal(await page.locator('[data-slot="4"]').isEnabled(),true)
    if(n===1)await click('.miPages button:last-child')
   }
-  assert.equal(await page.locator('.miVacant').count(),3)
+  // The current wheel has three dynamic slots per page for the nine fixture actions.
+  assert.equal(await page.locator('.miPages span').innerText(),'2/3')
+  assert.equal(await page.locator('.miVacant').count(),0)
   await click('[data-slot="4"]')
   assert.deepEqual(await page.evaluate(()=>sent.pop().g),at)
   await page.evaluate(()=>mapMenu.open([650,600],{kind:'character',actor:testView.roster.get('b')}))
@@ -334,7 +353,8 @@ async function run(){
   await page.locator('.languagePicker [data-language=en]').press('Enter')
   assert.equal(await page.locator('html').getAttribute('lang'),'en')
   assert.equal(await confirm.innerText(),'Confirm sending $0.25')
-  assert.match(await page.locator('.moneyPanel').innerText(),/Remaining balance\s+\$0\.98456789/)
+  assert.match(await page.locator('.moneyPanel').innerText(),/Available balance\s+\$001\.23/)
+  assert.match(await page.locator('.moneyPanel').innerText(),/Remaining balance\s+\$000\.98/)
   assert.equal(await page.locator('.ghInfo strong').innerText(),'Hủy')
   assert.equal(await field.inputValue(),'0,25')
   await field.press('Escape')
@@ -356,7 +376,8 @@ async function run(){
    receipts.set(request,'sent');funds='0.98456789'
    testView.encounters.receive({seat:'seat',event:'payment',request,status:'sent'})
   })
-  await page.waitForFunction(()=>document.querySelector('#walletBalance').textContent==='$0.98456789')
+  await page.waitForFunction(()=>document.querySelector('#walletBalance').textContent==='$000.98')
+  assert.equal(await page.evaluate(()=>islandWallet.balance),98456789n)
   await page.locator('.ghComposer textarea').press('Enter')
   assert.equal(await page.evaluate(()=>sent.at(-1).op),'say')
   await page.evaluate(()=>{
@@ -375,7 +396,8 @@ async function run(){
   assert.match(await page.locator('#address').innerText(),/Nhà số 001.*Từ/)
   await page.evaluate(()=>islandLocale.select('en'))
   await page.locator('.wallGift').dblclick()
-  await page.waitForFunction(()=>document.querySelector('#walletBalance').textContent==='$0.97456789')
+  await page.waitForFunction(()=>document.querySelector('#walletBalance').textContent==='$000.97')
+  assert.equal(await page.evaluate(()=>islandWallet.balance),97456789n)
   assert.equal(await page.evaluate(()=>sent.filter(x=>x.p_channel==='wall').length),1)
   assert.equal(await page.evaluate(()=>time),'sun')
   assert.equal(await page.locator('#time button:enabled').count(),0)

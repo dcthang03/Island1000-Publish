@@ -1,7 +1,7 @@
 'use strict'
 // Credits travel as decimal strings. All arithmetic is in 10^-8 units.
 globalThis.islandWallet=(()=>{
- const {units:parse,decimal,balance:money,money:short}=islandMoney,cent=1000000n
+ const {units:parse,decimal,balance:exact,money:short,walletBalance}=islandMoney,cent=1000000n
  let booked=null,held=null,chatMax=null,wall=false,panel,page=0,history=null,stamp=0,latest,locked=false
  const descriptions={
   wall:['Quà trên tường','Wall gift'],chat:['Chuyển trong chat','Chat transfer'],reward:['Thưởng từ quỹ','Reward'],
@@ -33,7 +33,7 @@ globalThis.islandWallet=(()=>{
   const top=panel.querySelector('dl')
   top.replaceChildren()
   for(const [label,n] of [[t('Đã ghi sổ','Booked'),booked],[t('Tạm giữ','On hold'),held],[t('Khả dụng','Available'),balance]]){
-   node(top,'dt',label);node(top,'dd',money(n))
+   node(top,'dt',label);node(top,'dd',walletBalance(n))
   }
   panel.querySelector('.walletState').textContent=locked?t('Đang khóa chi','Spending locked'):!enabled?t('Chưa thể gửi tiền','Sending unavailable'):''
   const log=panel.querySelector('ol')
@@ -45,7 +45,7 @@ globalThis.islandWallet=(()=>{
    const status=item.status==='legacy'?t('Trước chuyển đổi','Earlier record'):t('Đã ghi sổ','Posted')
    node(info,'small',new Date(item.time).toLocaleString(islandLocale.locale,{timeZone:'Asia/Ho_Chi_Minh'})+' · '+status)
    const side=item.incoming?t('Thu','In'):t('Chi','Out')
-   node(line,'b',side+' '+(item.kind==='service'?money:short)(parse(item.amount))).className=item.incoming?'in':'out'
+   node(line,'b',side+' '+(item.kind==='service'?exact:short)(parse(item.amount))).className=item.incoming?'in':'out'
   }
   const [prev,next]=panel.querySelectorAll('footer button')
   prev.textContent=t('Trang trước','Previous');prev.disabled=!page||history===null
@@ -130,7 +130,10 @@ globalThis.islandWallet=(()=>{
   if(output){
    output.parentElement.hidden=!member
    output.hidden=!member
-   output.textContent=member?money(balance):''
+   const amount=output.firstElementChild
+   amount.textContent=member?walletBalance(balance):''
+   // Keep the old footprint even when the active font has proportional digits.
+   amount.dataset.measure=member?exact(balance):''
    output.title=t('Ví của tôi','My wallet')
    output.setAttribute('aria-label',output.title+' · '+output.textContent)
   }
@@ -166,6 +169,7 @@ globalThis.islandWallet=(()=>{
   output=document.createElement('button')
   output.type='button';output.onclick=toggle
   output.id='walletBalance'
+  output.append(document.createElement('span'))
   output.setAttribute('aria-expanded','false')
   output.setAttribute('aria-controls','walletInfo')
   panel=dropdown()
@@ -289,6 +293,6 @@ globalThis.islandWallet=(()=>{
  document.addEventListener('keydown',e=>{
   if(e.repeat&&e.target.closest?.('.wallGift,.moneyPanel,.sendMoney')&&['Enter',' '].includes(e.key))e.preventDefault()
  },true)
- return {parse,decimal,money,short,cent,sync,mount,unmount,characterName,gift,begin,receive,paint,refresh,canSend,
+ return {parse,decimal,money:walletBalance,short,cent,sync,mount,unmount,characterName,gift,begin,receive,paint,refresh,canSend,
   get wall(){return wall},get chatMax(){return chatMax},get balance(){return balance},get chat(){return chat},get pending(){return !!pending}}
 })()

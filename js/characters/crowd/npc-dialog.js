@@ -42,11 +42,11 @@ export class NpcDialog{
   }
   const offer=v.npcOffers?.[a.npcId],en=islandLocale.lang==='en'
   if(offer?.billing==='PAID'){
-   const {balance,units}=islandMoney
+   const {balance,units,walletBalance}=islandMoney
    if(!units(offer.available))return notice(en?'Insufficient balance.':'Số dư khả dụng không đủ.')
    const description=[a.displayName,servicePrice(offer.price,en),
     (en?'Maximum per reply · ':'Tối đa mỗi lượt trả lời · ')+balance(units(offer.maximum)),
-    (en?'Available · ':'Khả dụng · ')+balance(units(offer.available)),
+    (en?'Available · ':'Khả dụng · ')+walletBalance(units(offer.available)),
     en?'No charge for the greeting. Confirm each paid reply separately. Start?':'Mở đầu miễn phí. Bạn sẽ xác nhận trước từng lượt trả phí. Bắt đầu?'].join('\n')
    if(!confirm(description)||v.npcOffers?.[a.npcId]!==offer||this.availability(a)[0]!=='available')return
   }
@@ -60,8 +60,8 @@ export class NpcDialog{
   const actor=this.view.roster.get(this.target),offer=this.view.npcOffers?.[actor?.npcId]
   const label=this.box.querySelector('.nt-head small')
   if(offer?.billing!=='PAID'){label.textContent=actor?.occupation||'';return}
-  const en=islandLocale.lang==='en',{balance,units}=islandMoney
-  label.textContent=(en?'Session ':'Phiên ')+balance(units(offer.paid))+(en?' · Available ':' · Khả dụng ')+balance(units(offer.available))
+  const en=islandLocale.lang==='en',{balance,units,walletBalance}=islandMoney
+  label.textContent=(en?'Session ':'Phiên ')+balance(units(offer.paid))+(en?' · Available ':' · Khả dụng ')+walletBalance(units(offer.available))
  }
  post(task,extra={}){
   return this.session&&this.view.link.send('npcTalk',{task,session:this.session,...extra})

@@ -16,13 +16,24 @@ test('05 · Talk visibility, busy, private balances and consent before paid star
  globalThis.islandLocale={lang:'vi'}
  const price={method:'FIXED_REQUEST_PRICE',version:17,fixed:'0.00000005'}
  view.npcOffers.n={allowed:true,billing:'PAID',price,available:'0.01000000',maximum:'0.00500000'}
- globalThis.confirm=text=>{assert.match(text,/\$0\.00000005/);return false}
+ globalThis.confirm=text=>{
+  assert.match(text,/\$0\.00000005/)
+  assert.match(text,/\$0\.00500000/)
+  assert.match(text,/Khả dụng · \$000\.01\n/)
+  return false
+ }
  ui.start(npc)
  assert.equal(sent.length,0)
  globalThis.confirm=()=>true
  ui.start(npc)
  assert.equal(sent[0].offer,17)
  assert.equal(sent[0].available,undefined)
+ const label={}
+ ui.target=npc.id
+ ui.box={querySelector:()=>label}
+ Object.assign(view.npcOffers.n,{paid:'0.00000005',available:'1234.56999999'})
+ ui.billing()
+ assert.equal(label.textContent,'Phiên $0.00000005 · Khả dụng $1,234.56')
  assert.doesNotMatch(servicePrice({method:'METERED',markup:'150'},true),/150/)
 })
 

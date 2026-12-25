@@ -28,5 +28,13 @@ function money(v,fixed=false){
  return '$'+(fixed?s:s.replace(/(\.\d\d\d*?)0+$/,'$1'))
 }
 const balance=(v)=>money(v,true)
-return {units,decimal,money,balance}
+const dollars=new Intl.NumberFormat('en-US',{minimumIntegerDigits:3,useGrouping:true})
+// Display only. Divide in 10^-8 units so a partial cent never rounds up.
+function walletBalance(v){
+ const n=valueOfMoney(v)
+ if(n==null||n<0n)return '—'
+ const cents=n/1000000n
+ return '$'+dollars.format(cents/100n)+'.'+String(cents%100n).padStart(2,'0')
+}
+return {units,decimal,money,balance,walletBalance}
 })()

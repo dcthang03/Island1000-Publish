@@ -1,5 +1,5 @@
 import {ResidentHUD} from '../spirit/resident-hud.js?v=200e90eaa0f37389'
-import {NpcDialog} from './npc-dialog.js?v=e76058960e3ba501'
+import {NpcDialog} from './npc-dialog.js?v=bb01d5fbe4ced8fb'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=d066c15d73610d67'
