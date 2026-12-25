@@ -1,9 +1,11 @@
+import {tokenMode,formatTokens} from './token-format.js?v=91cb3addeee2f717'
 import {mountVessel,worldTexture} from './vessel.js?v=d95fbbee470df049'
 import {watchSpirit} from './ai-live.js?v=bd5c4bb97ca05453'
-import {refillPanel} from './refill.js?v=a37e5d3ef89ac158'
+import {refillPanel} from './refill.js?v=8d9e22ee24522be0'
 
 const defaults={"personalWidth":42,"personalHeight":140,"personalX":0,"personalY":0,"publicWidth":42,"publicHeight":140,"publicX":0,"publicY":0,"gap":14,"linked":true,"worldWidth":12,"worldHeight":40,"x":0,"y":0,"show":true,"distance":60,"color":"#26e7ff","glow":1,"opacity":1,"refill":true,"background":false,"percent":false,"label":false,"expand":true}
 const gold='#ffcf28'
+const validColor=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)
 const t=(vi,en)=>islandLocale.lang==='en'?en:vi
 const level=row=>row?.status==='Unlimited'?1:(row?.pct??0)/100
 const percent=row=>row?.status==='Unlimited'?'∞':row?.pct==null?'—':Number(row.pct.toFixed(2))+'%'
@@ -77,7 +79,7 @@ export function aiSpirit(session){
  info.innerHTML='<div><span></span><strong id="aiSpiritTitle"></strong></div><output aria-live="polite"></output>'+
   '<dl></dl><small></small><em></em><button type="button" aria-haspopup="dialog">Refill</button>'
  const [head,pct,list,state,note,refill]=info.children
- let refresh,focus=null,opened,frame=0,connection='Connecting'
+ let refresh,focus=null,opened,frame=0,connection='Connecting',residentColor=gold
  const purchase=refillPanel(session,()=>refresh?.())
  const ui=current={active:false,data:null,visual:defaults,toggle,focus(id){
   if(opened?.id&&(id!==focus||!id))close()
@@ -115,11 +117,12 @@ export function aiSpirit(session){
    const n=total-BigInt(index)*10000000000n
    const amount=n<0n?0n:n>10000000000n?10000000000n:n
    const pct=Number(amount)/1e8
-   update({...row,pct},gold,'Spirit '+(index+1))
+   const quantity=value=>tokenMode(ui.data.sale)?formatTokens(value,islandLocale.locale):value+' Spirit Units'
+   update({...row,pct},residentColor,'Resident Spirit '+(index+1))
    el.style.removeProperty('width');el.style.removeProperty('height')
    el.querySelector('span').hidden=el.querySelector('b').hidden=true
-   el.title=t('Bình ','Vessel ')+(index+1)+' · '+pct.toFixed(8)+'% · '+t('Tổng ','Total ')+row.balance+' Spirit Units'+
-    (ui.data.sale?.pending?' · '+t('Khả dụng ','Available ')+row.available:'')
+   el.title=t('Bình ','Vessel ')+(index+1)+' · '+pct.toFixed(8)+'% · '+t('Tổng ','Total ')+quantity(row.balance)+
+    (ui.data.sale?.pending?' · '+t('Khả dụng ','Available ')+quantity(row.available):'')
    el.setAttribute('aria-label',el.title)
    el.setAttribute('aria-controls','spiritRefill')
    el.removeAttribute('aria-expanded')
@@ -188,9 +191,9 @@ export function aiSpirit(session){
   const {id}=opened,data=ui.data
   const row=id?data?.npcs?.[id]:data?.personal
   if(!ui.visual.expand||(id&&!row))return close()
-  info.style.setProperty('--ink',id?ui.visual.color:gold)
+  info.style.setProperty('--ink',id?ui.visual.color:residentColor)
   head.children[0].textContent=id?'Public Spirit':'Diary Island'
-  head.children[1].textContent=id?row.name:'Personal Spirit'
+  head.children[1].textContent=id?row.name:'Resident Spirit'
   pct.textContent=percent(row)
   const rows=id?[
     [t('Đặt lại tiếp theo','Next reset'),resetTime(row)]
@@ -251,7 +254,7 @@ export function aiSpirit(session){
   hud.style.setProperty('--personal-x',v.personalX+'px')
   hud.style.setProperty('--personal-y',v.personalY+'px')
   hud.style.gap=v.gap+'px'
-  personal.update(data?.personal,gold,'Personal Spirit')
+  personal.update(data?.personal,residentColor,'Resident Spirit')
   if(!npc)return details()
   npc.el.hidden=!row
   npc.el.style.marginLeft=v.publicX+'px';npc.el.style.marginTop=v.publicY+'px'
@@ -278,9 +281,11 @@ export function aiSpirit(session){
   hud.classList.toggle('stale',s!=='Live')
   note.textContent=s==='Live'?'':s
  })
- return enabled=>{
+ const sync=enabled=>{
   if(ui.active===enabled)return
   ui.active=enabled;hud.hidden=!enabled;inbox()
   if(!enabled){close();purchase.hide()}
  }
+ sync.color=value=>{const next=validColor(value)?value:gold;if(next!==residentColor){residentColor=next;draw()}}
+ return sync
 }

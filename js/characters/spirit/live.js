@@ -27,7 +27,7 @@ const messages={
  primary:['Đã đổi bình trên HUD.','HUD vessel changed.']
 }
 
-export function liveSpirit(el,tip,glass,t,signal,send){
+export function liveSpirit(el,tip,glass,t,signal,send,residentColor=()=>{}){
  let packet,chosen,opened,last=0,room,info='',current,hadLive=false
  const panel=document.createElement('div')
  panel.className='spiritEnergy'
@@ -36,6 +36,8 @@ export function liveSpirit(el,tip,glass,t,signal,send){
   '<div class="spiritTrack" role="meter" aria-label="Spirit Energy"><i></i></div>'
  const home=document.createElement('div')
  home.className='spiritHome'
+ home.hidden=true
+ el.hidden=true
  home.append(...el.children)
  el.append(panel,home)
  const value=home.querySelector('.spiritValue'),percent=value.querySelector('strong'),title=value.querySelector('span')
@@ -54,8 +56,10 @@ export function liveSpirit(el,tip,glass,t,signal,send){
   const level=h?h.amount/h.capacity:0,low=h&&level*100<=r.low,critical=h&&level*100<=r.critical
   el.dataset.live='true'
   panel.hidden=!v.hudEnabled
-  home.hidden=!v.reservoirEnabled||!r.enabled
-  el.hidden=panel.hidden&&home.hidden
+  // Old Home Spirit Reservoir is no longer displayed; energy and house data remain intact.
+  home.hidden=true
+  el.hidden=panel.hidden
+  residentColor(v.liquidColor)
   // Absolute stack follows the intrinsic width of #captainTools, without contributing to it.
   const scale=v.scale
   Object.assign(panel.style,{left:px(v.positionX),top:px(v.positionY),

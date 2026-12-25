@@ -1,4 +1,4 @@
-import {worldSpirit} from './spirit/ai.js?v=698a318b8d5023ef'
+import {worldSpirit} from './spirit/ai.js?v=f88eefce2189eaff'
 // Use the same world-space silhouettes as house picking.
 function covers(house,x,y){
  const u=(x-house.x)/house.w,v=(y-house.y)/house.h

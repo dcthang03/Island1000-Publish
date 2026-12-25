@@ -1,6 +1,6 @@
 import {SmartTargets} from './targets.js?v=fd62f823e0398c41'
 import {characterOutline,paintOutline} from './outline.js?v=3f9c56f4f53997d2'
-import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=ff65ae6622808726'
+import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=37f5e0799d4b8ad2'
 
 // Insert pooled sprites in reverse order. Restore static group indices after rendering.
 export class CrowdRenderer extends CharacterEngine{

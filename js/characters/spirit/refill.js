@@ -1,3 +1,4 @@
+import {tokenMode,unitsToTokens,tokensToUnits,formatTokens} from './token-format.js?v=91cb3addeee2f717'
 // Preview conversions are fixed-point. Only a current server quote can be paid.
 const format=(n,places=8)=>{
  const digits=n.toString().padStart(places+1,'0')
@@ -23,7 +24,7 @@ export function refillPanel(session,refresh){
   '<div class="rfPrice"></div><div class="rfTrack"><i></i><b></b></div>'+
   '<div class="rfInputs"><label>USD<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0.00"></label>'+
   '<label>Spirit (%)<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label>'+
-  '<label hidden>Spirit Units<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label></div>'+
+  '<label hidden><span>Spirit Units</span><input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label></div>'+
   '<button class="rfFull" type="button"></button><dl></dl>'+
   '<p role="status"></p><div class="rfActions"><button class="rfHistory" type="button"></button>'+
   '<button type="button" class="rfPay"></button></div><div class="rfList" hidden></div>'
@@ -75,9 +76,10 @@ export function refillPanel(session,refresh){
   invitation.hidden=!item||!!pending||confirmed
   if(invitation.hidden){reviewed=null;return}
   const q=item.quote
+  const amount=value=>tokenMode(snapshot?.sale)?formatTokens(value,islandLocale.locale):value+' U'
   if(reviewed!==item.id)reviewed=null
   $('.rfInvite b').textContent=q.mode==='upgrade'?t('Đề nghị mua bình trống','Empty vessel offer'):t('Đề nghị nạp từ ICC','Refill offer from ICC')
-  $('.rfInvite p').textContent=(q.mode==='upgrade'?q.count+' → '+q.next+' · ':q.current+' → '+q.after+' · +'+q.added+' Spirit · ')+t('Trừ từ ví của bạn ','From your wallet ')+'$'+q.charge+
+  $('.rfInvite p').textContent=(q.mode==='upgrade'?q.count+' → '+q.next+' · ':amount(q.current)+' → '+amount(q.after)+' · +'+amount(q.added)+' · ')+t('Trừ từ ví của bạn ','From your wallet ')+'$'+q.charge+
    ' · '+t('Hết hạn ','Expires ')+new Date(item.expires).toLocaleString(islandLocale.locale)
   approve.textContent=reviewed?t('Xác nhận trả ','Confirm payment ')+'$'+q.charge:t('Xem đề nghị','Review offer')
   decline.textContent=t('Từ chối','Decline')
@@ -107,15 +109,17 @@ export function refillPanel(session,refresh){
   showOffer()
   const s=snapshot?.sale
   const frozen=busy||confirmed||!!pending
-  const p=snapshot?.personal,count=p?.count
+  const p=snapshot?.personal,count=p?.count,asTokens=tokenMode(s)
+  const quantity=value=>asTokens?formatTokens(value,islandLocale.locale):value+' U'
+  units.parentElement.firstElementChild.textContent=asTokens?'Token':'Spirit Units'
   const buying=q?.mode==='upgrade'
   dialog.toggleAttribute('data-multi',!!count)
   summary.hidden=upgrade.hidden=units.parentElement.hidden=!count
   if(count){
    $('#refillTitle').textContent=t('Quản lý Spirit','Spirit Management')
    full.textContent=t('Nạp đầy tất cả bình','Fill all vessels')
-   summary.textContent=count+'/6 · '+p.balance+' / '+p.capacity+' Spirit Units'+
-    (s.pending?' · '+t('Khả dụng ','Available ')+p.available:'')+
+   summary.textContent=count+'/6 · '+quantity(p.balance)+' / '+quantity(p.capacity)+
+    (s.pending?' · '+t('Khả dụng ','Available ')+quantity(p.available):'')+
     (!s.configured?' · '+t('Chưa đặt hệ số','Rate not set'):'')
    upgrade.disabled=!!(frozen||count>=6||!s.upgradePrice||!s.enabled||!s.configured||p.status==='Locked')
    upgrade.textContent=count>=6?reason('maximum'):t('Mua thêm 1 bình trống','Buy one empty vessel')+' · '+
@@ -127,7 +131,7 @@ export function refillPanel(session,refresh){
   full.disabled=!!(frozen||blocked||!s.full)
   full.setAttribute('aria-pressed',String(mode==='full'))
   const values=buying?{current:p.balance,after:p.balance,added:'0',charge:q.charge}:q??{current:s?.level??p?.pct}
-  for(const k of keys)cells[k].textContent=values[k]==null?'—':k==='charge'?'$'+values[k]:values[k]+(count?' U':'%')
+  for(const k of keys)cells[k].textContent=values[k]==null?'—':k==='charge'?'$'+values[k]:count?quantity(values[k]):values[k]+'%'
   $('.rfTrack i').style.width=(Number(values.current)||0)/(count||1)+'%'
   $('.rfTrack b').style.width=(Number(values.after??values.current)||0)/(count||1)+'%'
   pay.disabled=busy||(!pending&&(!quote||code!=='ready'||!s?.enabled))
@@ -154,14 +158,16 @@ export function refillPanel(session,refresh){
    s.pending?'pending':s.fullNow?'full':!s.price||!s.usd&&!s.percent&&!s.full?'unavailable':null
   if(issue&&mode!=='upgrade')return render(null,issue)
   if(!mode)return render(null,s.enabled?'':'disabled')
-  const value=mode==='full'||mode==='upgrade'?'':fields[mode].value.trim().replace(',','.')
+  const raw=mode==='full'||mode==='upgrade'?'':fields[mode].value.trim().replace(',','.')
+  const asTokens=tokenMode(s)
+  const value=mode==='units'&&asTokens?tokensToUnits(raw):raw
   if(mode!=='full'&&mode!=='upgrade'){
    const other=mode==='usd'?percent:usd
    const valid=/^[0-9]{1,16}([.][0-9]{1,8})?$/.test(value)
    other.value=valid?convertRefill(mode,value,s.price):''
-   if(mode!=='units')units.value=mode==='usd'?percent.value:value
+   if(mode!=='units'){const u=mode==='usd'?percent.value:value;units.value=u&&asTokens?unitsToTokens(u):u}
    if(mode==='units')percent.value=value
-   if(!other.value)return render(null,value?'invalid_amount':'')
+   if(!other.value)return render(null,raw?'invalid_amount':'')
   }else usd.value=percent.value=units.value=''
   const id=seq
   render(null,'',t('Đang lấy báo giá…','Getting quote…'))
@@ -171,7 +177,7 @@ export function refillPanel(session,refresh){
     if(signal.aborted||id!==seq)return
     const q=result.quote
     if(q&&q.member!==member)throw Error()
-    if(q&&mode==='full'){usd.value=q.charge;percent.value=units.value=q.added}
+    if(q&&mode==='full'){usd.value=q.charge;percent.value=q.added;units.value=asTokens?unitsToTokens(q.added):q.added}
     if(result.status==='ready'&&q)quote=q
     render(q,result.status)
    }catch{if(!signal.aborted&&id===seq)render(null,'offline')}
@@ -235,7 +241,7 @@ export function refillPanel(session,refresh){
     const line=document.createElement('p')
     const label={BUY_VESSEL:t('Mua bình','Vessel purchase'),GIFT_VESSEL:t('Tặng bình','Vessel gift'),ADMIN_GIFT:t('Quà tặng','Gift'),BULK_GIFT:t('Quà tặng hàng loạt','Bulk gift'),
      ADMIN_PAID:t('Đề nghị đã xác nhận','Approved offer'),SELF_REFILL:t('Tự nạp','Self refill')}[r.kind]
-    const delta=r.added_pct==null?'—':'+'+String(r.added_pct).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')+'%'
+    const delta=r.added_pct==null?'—':'+'+(tokenMode(snapshot?.sale)?formatTokens(r.added_pct,islandLocale.locale):String(r.added_pct).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')+'%')
     line.textContent=[new Date(r.at).toLocaleString(islandLocale.locale),label,delta,'$'+r.charge].filter(Boolean).join(' · ')+'\n'+r.id
     list.append(line)
    }
@@ -265,6 +271,7 @@ export function refillPanel(session,refresh){
    const previous=snapshot
    snapshot=next
    if(!dialog.open||busy||pending)return
+   if(tokenMode(previous?.sale)!==tokenMode(next.sale)){mode='';usd.value=percent.value=units.value='';labels()}
    if(JSON.stringify(previous?.sale)!==JSON.stringify(next.sale)||previous?.personal.status!==next.personal.status||
       JSON.stringify(previous?.inbox)!==JSON.stringify(next.inbox)){
     receipt=null

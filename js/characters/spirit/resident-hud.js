@@ -1,5 +1,5 @@
-import {aiSpirit} from './ai.js?v=698a318b8d5023ef'
-import {liveSpirit} from './live.js?v=3e8dc53b7fd192c4'
+import {aiSpirit} from './ai.js?v=f88eefce2189eaff'
+import {liveSpirit} from './live.js?v=280c0e396f48b262'
 import {mountVessel,localFile} from './vessel.js?v=d95fbbee470df049'
 import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'
 
@@ -18,7 +18,7 @@ export function ResidentHUD(group,session,send){
   '<div class="spiritValue"><strong></strong><span>SPIRIT</span></div>'+
   '<div id="spiritTip" role="tooltip"><b></b><span></span><small></small></div>'
  const glass=el.firstElementChild,tip=el.querySelector('#spiritTip'),percent=el.querySelector('strong')
- const live=liveSpirit(el,tip,glass,t,signal,send)
+ const live=liveSpirit(el,tip,glass,t,signal,send,syncAI.color)
  const still=new Image()
  still.alt=''
  still.draggable=false
@@ -59,7 +59,7 @@ export function ResidentHUD(group,session,send){
  }
  async function open(){
   if(menu){close();return}
-  if(!active||!data.owner())return
+  if(!active||!data.owner()||glass.closest('.spiritHome')?.hidden)return
   const ticket=++pending
   // Recheck the existing read-only membership endpoint, including demotions.
   const row=await islandData.access(session.uid).catch(()=>null)
@@ -78,7 +78,7 @@ export function ResidentHUD(group,session,send){
    b.textContent=n+'%'
    b.dataset.level=n
    b.onclick=()=>{
-    if(!active||!data.owner())return close()
+    if(!active||!data.owner()||glass.closest('.spiritHome')?.hidden)return close()
     data.preview(n)
     refresh()
    }
