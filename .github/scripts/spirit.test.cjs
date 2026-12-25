@@ -74,7 +74,7 @@ async function run(){
   globalThis.paintLog=[]
   const draw=CanvasRenderingContext2D.prototype.drawImage
   CanvasRenderingContext2D.prototype.drawImage=function(...args){
-   if(this.canvas.width===192&&this.canvas.height===640&&args[0].width===384&&args[0].height===1280&&args.length===5)paintLog.push(performance.now())
+   if(this.canvas.closest('.spiritGlass')&&this.canvas.width===192&&this.canvas.height===640&&args[0].width===384&&args[0].height===1280&&args.length===5)paintLog.push(performance.now())
    return draw.apply(this,args)
   }
  })
@@ -95,6 +95,19 @@ async function run(){
   const src=performance.getEntriesByType('resource').find(r=>r.name.includes('/crowd/link.js'))
   const {Link}=await import(src.name)
   const entry={membership_id:'m',user_id:'u',role:'owner',display_name:'Profile'}
+  const db=islandData.client,rpc=db.rpc.bind(db),channel=db.channel.bind(db),remove=db.removeChannel.bind(db)
+  globalThis.aiTest={reads:0,revision:1,level:85}
+  db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
+   aiTest.reads++
+   const {revision,level}=aiTest
+   const row={pct:level,status:'Active',name:'Arthur',day:new Date(Date.now()+600000),month:new Date(Date.now()+600000)}
+   return {data:{revision,at:new Date(),personal:{id:'m',pct:level,status:'Active',available:150},npcs:{arthur:row},
+    visual:{color:'#26e7ff',refill:true,scale:1,show:true,x:0,y:0,distance:60,min:24,max:54,percent:true,glow:1}}}
+  }}
+  db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
+   mocked:true,on(_,__,fn){aiTest.change=fn;return this},subscribe(fn){aiTest.connect=fn;fn('SUBSCRIBED')}
+  }
+  db.removeChannel=c=>c.mocked?Promise.resolve():remove(c)
   globalThis.login=role=>{
    entry.role=role
    identity.current=()=>({phase:'ready',record:entry})
@@ -140,6 +153,57 @@ async function run(){
  await waitReady()
  await p.evaluate(()=>document.fonts.ready)
  await settle()
+ // One shared projection drives the nameplate and the chat gauge.
+ await p.waitForFunction(()=>document.querySelector('#aiSpirit b')?.textContent==='85%')
+ const metrics=await evaluate(async()=>{
+  const url=performance.getEntriesByType('resource').find(r=>r.name.includes('/spirit/ai.js?')).name
+  const {focusSpirit,worldSpirit}=await import(url)
+  focusSpirit('arthur')
+  const parent=document.createElement('div')
+  document.getElementById('stage').append(parent)
+  const labels=Array.from({length:100},(_,i)=>{
+   const node=document.createElement('span')
+   node.className='characterNameplate';node.textContent='Arthur'
+   node.style.transform='translate('+(200+155*(i%10))+'px,'+(100+80*Math.floor(i/10))+'px)'
+   parent.append(node)
+   return {node}
+  })
+  const npc={position:[1,2],npcId:'arthur'},actor={position:[0,0]}
+  const draw=()=>{for(const l of labels)worldSpirit(l,npc,actor,40)}
+  const w=labels[0].node.offsetWidth
+  draw()
+  const first=labels[0].mini,reads=aiTest.reads,start=performance.now()
+  for(let k=0;k<100;k++)draw()
+  const ms=performance.now()-start
+  globalThis.miniFixture={parent,draw,first}
+  const stable=first===labels[0].mini&&labels[0].node.offsetWidth===w
+  npc.position=[100,100];draw()
+  const culled=first.hidden
+  npc.position=[1,2];draw()
+  return {ms,stable,culled,extraReads:aiTest.reads-reads,pointer:getComputedStyle(first).pointerEvents}
+ })
+ assert.ok(metrics.stable&&metrics.culled&&!metrics.extraReads&&metrics.pointer==='none')
+ await evaluate(()=>{aiTest.level=42;aiTest.revision=2;aiTest.change({new:{revision:2}})})
+ await p.waitForFunction(()=>document.querySelector('#aiSpirit section:nth-child(2) b')?.textContent==='42%')
+ assert.equal(await evaluate(()=>{miniFixture.draw();return miniFixture.first.innerText.trim()}),'42%')
+ const [ai,places]=await Promise.all(['#aiSpirit','#places'].map(s=>$(s).boundingBox()))
+ assert.ok(ai.y+ai.height<places.y)
+ await p.waitForFunction(()=>document.querySelector('#aiSpirit section:nth-child(2) canvas'))
+ await p.waitForTimeout(700)
+ if(shots)await p.screenshot({path:path.join(shots,'AI-filled.png'),clip:{x:0,y:640,width:540,height:440}})
+ await evaluate(()=>{aiTest.connect('CHANNEL_ERROR');aiTest.change({new:{revision:1}})})
+ assert.equal(await $('#aiSpirit em').textContent(),'Reconnecting')
+ await evaluate(()=>{aiTest.level=0;aiTest.revision=3;aiTest.connect('SUBSCRIBED')})
+ await p.waitForFunction(()=>document.querySelector('#aiSpirit b').textContent==='0%')
+ if(shots)await p.screenshot({path:path.join(shots,'AI.png')})
+ await evaluate(async()=>{
+  miniFixture.parent.remove()
+  const url=performance.getEntriesByType('resource').find(r=>r.name.includes('/spirit/ai.js?')).name
+  ;(await import(url)).focusSpirit(null)
+ })
+ assert.ok(await $('#aiSpirit section:nth-child(2)').isHidden())
+ assert.ok(await $('#aiSpirit section:first-child').isVisible())
+ console.log('AI · 100 labels / 100 passes',metrics)
  const layout=[]
  for(const width of [1920,2560,3840]){
   const height=width*9/16

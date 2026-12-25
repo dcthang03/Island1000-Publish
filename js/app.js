@@ -269,7 +269,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=b3c7d00a62837842'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=35fe600281cff3b0'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

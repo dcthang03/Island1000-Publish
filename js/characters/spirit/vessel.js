@@ -190,12 +190,34 @@ function create(images,settings={}) {
   },release(){canvas.remove();canvas.width=scratch.width=0}};
 }
 
-// One canvas per active resident, outside the map and its Pixi ticker.
+// Share decoded Nautilus textures across Home and AI gauges for one session.
+const banks=new WeakMap()
+function texturesFor(signal){
+  if(!banks.has(signal)){
+    const promise=load(signal).then(bank=>{
+      if(signal.aborted){bank.close();return}
+      signal.addEventListener('abort',()=>bank.close(),{once:true})
+      return bank
+    })
+    banks.set(signal,promise)
+  }
+  return banks.get(signal)
+}
+// Render the same unfilled glass and caps once for the entire nameplate layer.
+export async function worldTexture(signal){
+  const bank=await texturesFor(signal)
+  if(!bank||signal.aborted)return
+  const v=create(bank.images,{spiritLevel:0})
+  const small=document.createElement('canvas')
+  small.width=60;small.height=200
+  small.getContext('2d').drawImage(v.canvas,0,0,60,200)
+  v.release()
+  return small.toDataURL()
+}
 export async function mountVessel(host,signal,settings={}) {
-  const bank=await load(signal)
-  if(signal.aborted){bank.close();return}
-  let vessel
-  try{vessel=create(bank.images,settings)}catch(e){bank.close();throw e}
+  const bank=await texturesFor(signal)
+  if(!bank||signal.aborted)return
+  const vessel=create(bank.images,settings)
   const {motion,canvas}=vessel
   host.querySelector('img')?.remove()
   host.append(canvas)
@@ -228,7 +250,6 @@ export async function mountVessel(host,signal,settings={}) {
     cancelAnimationFrame(raf)
     observer.disconnect()
     vessel.release()
-    bank.close()
   },{once:true})
   return {
     hover(value){motion.hover=value;wake()},

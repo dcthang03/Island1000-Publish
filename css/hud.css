@@ -495,3 +495,39 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 /* CAMERA-NIGHT-01: unavailable map overview and distant zoom stops. */
 .hudPC #mapZoom.nightLocked [data-zoom-level]:disabled{opacity:.25;cursor:not-allowed}
 .hudPC #places button[data-night-disabled=true]{opacity:.42;cursor:not-allowed}
+
+/* Desktop AI gauges share the Nautilus renderer with Home Spirit. */
+.hudPC #aiSpirit{
+ display:flex;align-items:start;position:fixed;bottom:86px;left:24px;z-index:11;
+ gap:5px;color:#fff7dc;text-align:center;pointer-events:none;font:600 12px/1.35 var(--sans)
+}
+.hudPC #aiSpirit[hidden],#aiSpirit [hidden],.aiMini[hidden],body:not(.hudPC) #aiSpirit,
+.placing #aiSpirit,.visiting #aiSpirit,body:has(dialog[open]) #aiSpirit{display:none!important}
+.hudPC:not(.shared):has(header nav.glass) #aiSpirit{bottom:140px}
+@media(max-height:720px){.hudPC #aiSpirit{transform:scale(.82);transform-origin:bottom left}}
+#aiSpirit section{
+ position:relative;width:91px;padding:9px 3px;border-radius:20px;pointer-events:auto;
+ background:linear-gradient(#0c2639cf,#061d2ee6);box-shadow:inset 0 0 0 1px #fff7bf4a,0 4px 14px #0a1a302f
+}
+#aiSpirit span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding-inline:3px}
+#aiSpirit [role=img]{height:clamp(100px,15vh,150px);aspect-ratio:0.3;margin:2px auto;position:relative}
+#aiSpirit canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--ink) 22%,transparent))}
+#aiSpirit b{display:block;color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+#aiSpirit small{font-size:10px;display:block;color:#fff5e8}
+#aiSpirit button{font:inherit;color:#ffdf80;border:1px solid #fadc7859;background:#85682040;border-radius:16px;margin-top:6px;padding:3px 13px}
+#aiSpirit em:not(:empty){position:absolute;bottom:100%;padding:4px 9px;background:#142732;color:#ffd695;white-space:nowrap;border-radius:7px}
+#aiSpirit.stale section{opacity:.78}
+.aiHint{
+ white-space:pre-line;position:absolute;left:calc(100% + 110px);bottom:0;text-align:left;width:max-content;
+ background:#112838f7;color:#fff1ba;padding:12px 16px;line-height:1.75;border:1px solid #e0c38352;border-radius:12px;
+ visibility:hidden;pointer-events:none
+}
+#aiSpirit section:is(:hover,:focus-within) .aiHint{visibility:visible}
+.aiMini{position:absolute;pointer-events:none;left:calc(100% + 5px);top:50%;transform:translateY(-50%);aspect-ratio:0.3;isolation:isolate}
+.aiMini i,.aiFallback{display:block;position:absolute;inset:0;background:var(--mini-glass,none) center/100% 100%;pointer-events:none}
+.aiMini i:before,.aiFallback:before{
+ content:"";position:absolute;left:21%;bottom:19%;width:58%;height:calc(var(--fill)*.62);background:var(--ink);
+ border-radius:20%;box-shadow:0 0 var(--glow,4px) var(--ink);transition:height .65s ease-in-out;z-index:-1
+}
+.aiFallback{border:1px solid #d8eef86e;border-block:8px solid #c19851;border-radius:10px;isolation:isolate}
+.aiMini b{position:absolute;top:50%;transform:translateY(-50%);left:calc(100% + 3px);font:700 11px/1.12 var(--sans);color:var(--ink)}

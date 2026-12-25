@@ -1,3 +1,4 @@
+import {worldSpirit} from './spirit/ai.js?v=68f67534cab0824d'
 // Use the same world-space silhouettes as house picking.
 function covers(house,x,y){
  const u=(x-house.x)/house.w,v=(y-house.y)/house.h
@@ -80,7 +81,9 @@ export class CharacterNameplates{
   node.dataset.characterId=a.assetId??a.characterId??a.appearanceId
   node.dataset.instanceId=a.instanceId??a.id
   if(node.hidden)node.hidden=false
-  if(node.textContent!==a.displayName)node.textContent=a.displayName
+  if(node.firstChild?.nodeValue!==a.displayName){
+   node.textContent=a.displayName;label.mini=label.aiValue=label.aiSize=null
+  }
   if(label.color!==a.nameplateColor){
    label.color=a.nameplateColor
    node.style.color=label.color||''
@@ -101,6 +104,7 @@ export class CharacterNameplates{
    }
    this.placed.push({x,y,half})
   }
+  if(a.npcId||label.mini)worldSpirit(label,a,this.primary,camera.scale)
   if(label.x!==x||label.y!==y){
    label.x=x;label.y=y
    node.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-100%)'

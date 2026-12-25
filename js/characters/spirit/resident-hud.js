@@ -1,10 +1,12 @@
+import {aiSpirit} from './ai.js?v=68f67534cab0824d'
 import {liveSpirit} from './live.js?v=3e8dc53b7fd192c4'
-import {mountVessel,localFile} from './vessel.js?v=33081f1875ac7fe7'
+import {mountVessel,localFile} from './vessel.js?v=f95260bc8907cc15'
 import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'
 
 // Installed only for the authenticated local character, after the existing portrait.
 export function ResidentHUD(group,session,send){
  const {signal}=session.life
+ const syncAI=aiSpirit(session)
  const data=spiritData(session,id=>live.read(id))
  const t=(vi,en)=>islandLocale.lang==='en'?en:vi
  group.classList.add('residentHUD')
@@ -136,6 +138,7 @@ export function ResidentHUD(group,session,send){
    if(p&&!p.snapshot)el.hidden=true
   },
   sync(actor,enabled){
+   syncAI(enabled)
    if(active!==enabled){
     active=enabled
     if(!enabled){live.receive(null);over=false;renderer?.hover(false);close()}
