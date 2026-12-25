@@ -7,15 +7,17 @@ const transitionMS=800
 export class CharacterCameraController{
  mode=FREE_CAMERA
  flight=null
+ focusLevel=0
  constructor(actor){this.actor=actor}
  view(){
   const {position,height,visualScale}=this.actor
   const [x,y]=project(position)
   const projectedHeight=height*2*.53
-  const zoom=mapViewport.h*CHARACTER_CAMERA_ZOOM/(projectedHeight*referenceScale)
+  const zoom=this.focusLevel&&desktopHUD?zoomLevels[this.focusLevel-1]*cameraZoom.overview():mapViewport.h*CHARACTER_CAMERA_ZOOM/(projectedHeight*referenceScale)
   return boundedCamera([x,y-projectedHeight*visualScale/2],zoom)
  }
- focus(){
+ focus(level=0){
+  this.focusLevel=level
   this.mode=FOCUS_CHARACTER
   slideCamera(()=>this.view(),()=>this.free(),transitionMS)
   this.flight=cameraSlide
@@ -23,6 +25,7 @@ export class CharacterCameraController{
  free(){
   if(this.flight&&this.flight===cameraSlide)stopCameraSlide()
   this.flight=null
+  this.focusLevel=0
   this.mode=FREE_CAMERA
  }
  update(dt){

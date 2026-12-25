@@ -230,7 +230,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #hudTop.islandConnectionHUD{top:20px;left:auto;right:max(24px,var(--hud-right));width:228px}
 .hudPC #hudTop #mapZoom{
  position:fixed;left:auto;right:max(20px,var(--hud-right));top:50%;transform:translateY(-50%);
- display:flex;flex-direction:column;align-items:stretch;gap:2px;width:63px;height:auto;
+ display:flex;flex-direction:column;align-items:stretch;gap:2px;width:36px;height:auto;
  padding:4px;border-radius:19px;user-select:none
 }
 .hudPC:has(.ghChat:not(.ghMini,[hidden])) #hudTop #mapZoom{
@@ -241,14 +241,13 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #mapZoom>button svg{stroke-width:2}
 .hudPC #mapZoom .zoomStops{position:relative;display:grid;gap:2px}
 .hudPC #mapZoom .zoomStops::before{
- content:"";position:absolute;left:8px;inset-block:16px;width:1px;background:var(--hud-accent);opacity:.4
+ content:"";position:absolute;left:50%;transform:translateX(-50%);inset-block:16px;width:1px;background:var(--hud-accent);opacity:.4
 }
 .hudPC #mapZoom [data-zoom-level]{
- position:relative;height:32px;justify-content:flex-end;padding-right:5px;border-radius:10px;gap:0;
- font:650 11px var(--sans);font-variant-numeric:tabular-nums
+ position:relative;height:32px;justify-content:center;padding:0;border-radius:10px;gap:0
 }
 .hudPC #mapZoom [data-zoom-level]::before{
- content:"";position:absolute;left:6px;width:5px;height:5px;border-radius:50%;background:var(--hud-accent)
+ content:"";position:absolute;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--hud-accent)
 }
 .hudPC #mapZoom [aria-pressed=false]:not(:hover,:focus-visible){opacity:.68}
 .hudPC #hudTop #mapZoom [aria-pressed=true]{

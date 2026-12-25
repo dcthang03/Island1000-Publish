@@ -77,10 +77,9 @@ if(desktopHUD){
  identityBar.append($('#brand'))
  islandLocale.mount(identityBar)
  const column=IslandConnectionHUD()
- const stops=zoomLevels.map((ratio,index)=>{
-  const label=Math.round(ratio/baseCameraScale*100)+'%'
-  return '<button type="button" data-zoom-level="'+(index+1)+'" title="'+label+'" aria-label="'+label+'">'+label+'</button>'
- }).reverse().join('')
+ const stops=zoomLevels.map((_,index)=>
+  '<button type="button" data-zoom-level="'+(index+1)+'" aria-label="Mức zoom '+(index+1)+'"></button>'
+ ).reverse().join('')
  column.insertAdjacentHTML('beforeend','<div id="mapZoom" class="glass" role="group" aria-label="Thu phóng bản đồ">'+
   button('zoomIn','Phóng to bản đồ','','plus')+'<div class="zoomStops">'+stops+'</div>'+
   button('zoomOut','Thu nhỏ bản đồ','','minus')+'</div>')
@@ -270,7 +269,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=a7e6b8adbdc39165'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=52fc006799ffd858'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

@@ -4,7 +4,7 @@ import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=a1b26ece7fd4ebda'
 import {captain,foreground,makeCaptain} from '../captain.js?v=99126ab917f7e6c7'
-import {CharacterCameraController} from '../owner/camera.js?v=f01162c313c95726'
+import {CharacterCameraController} from '../owner/camera.js?v=d4c72d83dfaefb80'
 import {NavigationController} from '../owner/navigation.js?v=dfefd613cea8fbfa'
 import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=f61896fb12676d78'
@@ -201,7 +201,10 @@ class RoomView{
   if(this.actor!==next.get(f.own)){
    this.actor=next.get(f.own);this.camera.free()
    this.camera=new CharacterCameraController(this.actor)
-   if(this.focusOnJoin&&f.active&&!draft&&!visiting&&!$('dialog[open]'))this.camera.focus()
+  }
+  // Apply the login preset once, when this session first controls its resident.
+  if(this.focusOnJoin&&f.active&&this.actor){
+   if(!draft&&!visiting&&!$('dialog[open]'))this.camera.focus(3)
    this.focusOnJoin=false
   }
   this.portrait.sync(this.actor)
