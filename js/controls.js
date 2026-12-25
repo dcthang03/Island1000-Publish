@@ -93,7 +93,7 @@ function mapControls(){
   }
   if(shared&&!dismiss)office.dismissInvite()
   if(!dismiss&&(fingers.size||!npcSystem?.control?.encounters?.chatting&&cameraSlide!==npcSystem?.control?.camera.flight))stopCameraSlide()
-  hoverHouse(null)
+  hoverHouse(null);if(shared)mapMenu.hoverPublic(null)
   if(e.isTrusted)view.setPointerCapture(e.pointerId)
   if(!fingers.size){
    start=xy(e);drag=false
@@ -111,13 +111,14 @@ function mapControls(){
   const cursor=target.kind==='ground'?(activePlayer()?npcSystem.control.cursor(pt):'grab'):
    target.house?undefined:'interact'
   hoverHouse(target.house||null,cursor)
+  if(shared)mapMenu.hoverPublic(target)
  }
  view.onpointermove=e=>{
   const now=xy(e)
   if(right?.id===e.pointerId){if(dist(now,right.start)>4||e.buttons&1)right.drag=true;return}
   if(!fingers.has(e.pointerId)){
    if(e.pointerType==='mouse'&&draft&&!draft.locked&&!fingers.size)moveDraft(worldAt(now))
-   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden){
+   else if(e.pointerType==='mouse'&&!fingers.size&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')){
     pointAt(now)
    }
    return
@@ -138,7 +139,7 @@ function mapControls(){
   }
   fingers.set(e.pointerId,now)
  }
- view.onpointerleave=()=>{if(!right){targets()?.clear();npcSystem?.control?.highlight?.(null)}hoverHouse(null)}
+ view.onpointerleave=()=>{if(!right){targets()?.clear();npcSystem?.control?.highlight?.(null)}hoverHouse(null);if(shared)mapMenu.hoverPublic(null)}
  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
   if(right?.id===e.pointerId){
    const r=right

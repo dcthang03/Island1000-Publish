@@ -81,7 +81,7 @@ function houseFilter(){
    }
   }
   house.rgb=min(house.rgb*(1.0+uGlow*.05),vec3(house.a));
-  finalColor=house+vec4(1.0,.976,.884,1.0)*(1.0-house.a)*edge*uOutline;
+  finalColor=house+vec4(161.0/255.0,1.0,188.0/255.0,1.0)*(1.0-house.a)*edge*uOutline;
  }`
  return new PIXI.Filter({
   glProgram:PIXI.GlProgram.from({vertex:PIXI.defaultFilterVert,fragment}),
@@ -128,22 +128,21 @@ function updateHouseEffects(slot){
   const filter=fx.filter??=houseFilter()
   const uniforms=filter.resources.effect.uniforms
   uniforms.uGlow=fx===houseFX.hover?amount:0
-  uniforms.uOutline=fx===houseFX.focus?amount:0
+  uniforms.uOutline=amount
   if(item.node.filters?.[0]!==filter)item.node.filters=[filter]
  }
 }
 // Canvas2D fallback uses the same alpha silhouette, including on tainted file: images.
 let outlineSource,outlineCanvas
 function paintHouseEffect(ctx,item,scale){
- if(item.house===houseFX.hover.e){ctx.filter='brightness(105%)';return}
- if(item.house!==houseFX.focus.e)return
+ if(item.house!==houseFX.focus.e&&item.house!==houseFX.hover.e)return
  if(outlineSource!==item.art.source){
   outlineSource=item.art.source
   outlineCanvas=board(outlineSource.width,outlineSource.height)
   const c=outlineCanvas.getContext('2d')
   c.drawImage(outlineSource,0,0)
   c.globalCompositeOperation='source-in'
-  c.fillStyle='#fff9e1';c.fillRect(0,0,outlineCanvas.width,outlineCanvas.height)
+  c.fillStyle='#A1FFBC';c.fillRect(0,0,outlineCanvas.width,outlineCanvas.height)
  }
  for(let i=0;i<12;i++){
   const a=tau*i/12

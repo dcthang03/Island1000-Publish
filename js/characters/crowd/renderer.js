@@ -1,4 +1,4 @@
-import {SmartTargets} from './targets.js?v=15ed17fd78f184e4'
+import {SmartTargets} from './targets.js?v=fd62f823e0398c41'
 import {characterOutline,paintOutline} from './outline.js?v=3f9c56f4f53997d2'
 import {CharacterEngine,FrameBank,cutout} from '../engine.js?v=a1b26ece7fd4ebda'
 

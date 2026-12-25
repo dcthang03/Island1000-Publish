@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {groundPace} from '../js/characters/owner/rules.js'
-import {SmartTargets,canHighlight} from '../js/characters/crowd/targets.js'
+import {SmartTargets,canHighlight,canOutline} from '../js/characters/crowd/targets.js'
 
 test('HUD-03 · Bấm đất chỉ dừng trong dung sai, đi bộ ở mọi khoảng cách',()=>{
  for(const d of [0,.1,.179])assert.equal(groundPace(d),'idle')
@@ -82,7 +82,7 @@ test('Ưu tiên tên, điểm chạm trực tiếp, khoảng cách, thứ tự v
  assert.equal(t.pick([40,30]),me.actor)
 })
 
-test('Không viền bản thân, người bận hoặc ngoại tuyến, NPC chưa được phép',()=>{
+test('Vùng hỗ trợ chỉ chọn người có thể nói chuyện',()=>{
  const {v,a,me}=scene()
  const person=a.actor
  assert.equal(canHighlight(v,me.actor),false)
@@ -120,4 +120,21 @@ test('Theo người đang chạy, giữ mục tiêu lúc nhấn, hủy nếu m�
  const ground=t.begin([230,80])
  v.link.epoch++
  assert.equal(t.finish(ground),false)
+})
+
+test('INTERACT-01 · Viền mục tiêu trực tiếp còn có hành động khác khi bận nói chuyện',()=>{
+ const {v,a,me,engine,t}=scene()
+ a.actor.action={key:'wave'}
+ assert.equal(canHighlight(v,a.actor),false)
+ assert.equal(canOutline(v,a.actor),true)
+ t.move([40,40])
+ assert.equal(t.selected(),a.actor)
+ a.actor.visible=false
+ assert.equal(t.selected(),null)
+ a.actor.visible=true
+ engine.order=[me]
+ t.move([40,40])
+ assert.equal(t.selected(),me.actor)
+ v.link.online=false
+ assert.equal(t.selected(),null)
 })

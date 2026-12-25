@@ -1,7 +1,7 @@
 'use strict'
 // Một bảng cho toàn bản đồ. Dữ liệu từ CAR, nhà và người chơi chỉ được đưa vào nút bằng textContent.
 const mapMenu=(()=>{
- let panel,current,fade,observer
+ let panel,current,fade,observer,hoveredPublic
  const buildings=new Map()
  const paths={
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 5 0 0 1 16 0v2',
@@ -241,6 +241,14 @@ const mapMenu=(()=>{
   menu.update=update
   draw()
  }
+ // Public buildings/objects use the same hit provider for menu and hover.
+ function hoverPublic(target){
+  const provider=target&&buildings.get(target.kind)
+  if(hoveredPublic?.provider===provider&&hoveredPublic?.target?.kind===target?.kind)return
+  if(hoveredPublic)hoveredPublic.provider.hover?.(false,hoveredPublic.target)
+  hoveredPublic=provider?{provider,target}:null
+  provider?.hover?.(true,target)
+ }
  function register(kind,provider){buildings.set(kind,provider)}
  function publicTarget(pt){
   for(const [kind,provider] of buildings)if(provider.hit(pt))return {kind}
@@ -354,7 +362,7 @@ const mapMenu=(()=>{
    v.link.face(target.actor?.position??worldAt(pt))
   open(pt,target)
  }
- return {open,context,close,refresh,register,publicTarget,visitPublic,
+ return {open,context,close,refresh,register,publicTarget,visitPublic,hoverPublic,
   get selectedActor(){return current?.target.kind==='character'?current.target.actor:null},
   get panel(){return current?panel:null},get active(){return !!current}}
 })()
