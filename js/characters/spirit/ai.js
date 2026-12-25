@@ -1,7 +1,7 @@
-import {tokenMode,formatTokens} from './token-format.js?v=91cb3addeee2f717'
+import {tokenMode,formatTokens} from './token-format.js?v=d0f3e25444b0fc28'
 import {mountVessel,worldTexture} from './vessel.js?v=d95fbbee470df049'
 import {watchSpirit} from './ai-live.js?v=bd5c4bb97ca05453'
-import {refillPanel} from './refill.js?v=8d9e22ee24522be0'
+import {refillPanel} from './refill.js?v=58426a1753dc1364'
 
 const defaults={"personalWidth":42,"personalHeight":140,"personalX":0,"personalY":0,"publicWidth":42,"publicHeight":140,"publicX":0,"publicY":0,"gap":14,"linked":true,"worldWidth":12,"worldHeight":40,"x":0,"y":0,"show":true,"distance":60,"color":"#26e7ff","glow":1,"opacity":1,"refill":true,"background":false,"percent":false,"label":false,"expand":true}
 const gold='#ffcf28'

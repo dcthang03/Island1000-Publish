@@ -52,3 +52,21 @@ test('07 · older diagnostics stay private and access notices retain their meani
   assert.equal(seen.pop(),'access')
  }
 })
+
+test('DIALOGUE-01 · empty open unlocks input, private greeting delivered once, no restart on restore',()=>{
+ const ui=new NpcDialog({}),rows=[]
+ Object.assign(ui,{session:'captain',box:{classList:{contains:()=>true}},input:{disabled:true},finish(){},add(text){rows.push(text)}})
+ ui.receive({session:'captain',phase:'CONVERSATION_ACTIVE',greeting:''})
+ assert.equal(ui.input.disabled,false)
+ assert.deepEqual(rows,[])
+ const greeting={session:'captain',event:'greeting',greeting:'Ahoy!'}
+ ui.receive({...greeting,session:'stale'})
+ ui.receive(greeting);ui.receive(greeting)
+ assert.deepEqual(rows,['Ahoy!'])
+ ui.receive({session:'captain',phase:'CONVERSATION_ACTIVE',greeting:''})
+ ui.receive(greeting)
+ assert.deepEqual(rows,['Ahoy!'])
+ ui.greetingPending=true;ui.turn={request:'sent'}
+ ui.receive(greeting)
+ assert.deepEqual(rows,['Ahoy!'])
+})

@@ -1,4 +1,4 @@
-import {tokenMode,unitsToTokens,tokensToUnits,formatTokens} from './token-format.js?v=91cb3addeee2f717'
+import {tokenMode,unitsToTokens,tokensToUnits,formatTokens} from './token-format.js?v=d0f3e25444b0fc28'
 // Preview conversions are fixed-point. Only a current server quote can be paid.
 const format=(n,places=8)=>{
  const digits=n.toString().padStart(places+1,'0')

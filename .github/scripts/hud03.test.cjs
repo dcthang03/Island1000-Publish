@@ -437,7 +437,17 @@ async function run(){
    const {NpcDialog}=await import('./js/characters/crowd/npc-dialog.js')
    const dialog=new NpcDialog(testView)
    dialog.show(testView.roster.get('b'))
+   dialog.session='captain'
+   dialog.receive({session:'captain',phase:'CONVERSATION_ACTIVE',greeting:''})
+   globalThis.captainDialog=dialog
   })
+  const greetingLog=page.locator('.npc-dialog [role=log] p')
+  assert.equal(await greetingLog.count(),0)
+  assert.ok(await page.locator('.npc-dialog textarea').isEnabled())
+  await page.evaluate(()=>{
+   for(let i=0;i<2;i++)captainDialog.receive({session:'captain',event:'greeting',greeting:'Ahoy, my friend.'})
+  })
+  assert.deepEqual(await greetingLog.allTextContents(),['Ahoy, my friend.'])
   assert.equal(await page.locator('.npc-dialog .nt-memory,.npc-dialog .sendMoney').count(),0)
   assert.equal(await page.locator('.npc-dialog textarea').getAttribute('placeholder'),'Write a message…')
   // Use the actual NPC composer. Quote and socket are both fakes.

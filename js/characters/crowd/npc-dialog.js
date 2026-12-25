@@ -1,4 +1,4 @@
-import {focusSpirit} from '../spirit/ai.js?v=f88eefce2189eaff'
+import {focusSpirit} from '../spirit/ai.js?v=17fc0f35bd94fb0f'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){
  const {balance,units}=islandMoney
@@ -100,7 +100,7 @@ export class NpcDialog{
    box.addEventListener(event,e=>e.stopPropagation())
   document.body.append(box)
   this.billing()
-  this.typing()
+  this.greetingPending=false
   this.send.disabled=this.input.disabled=true
  }
  add(text,side='npc'){
@@ -158,6 +158,7 @@ export class NpcDialog{
   }finally{if(input===this.input)this.quoting=false}
   if(!valid())return
   if(!this.post('say',{text,request,retry:retry?1:0}))return notice('Mất kết nối với máy chủ.')
+  this.greetingPending=false
   if(!retry){this.add(text,'me');this.input.value=''}
   this.retry=null
   this.turn={request,text,bubble:this.typing()}
@@ -194,6 +195,7 @@ export class NpcDialog{
    }
    this.phase=f.phase
    if(f.phase!=='CONVERSATION_ACTIVE')return
+   this.greetingPending=false
    this.finish();this.transcript.replaceChildren()
    for(const row of f.history)this.add(row.text,row.side)
    this.input.disabled=false
@@ -211,10 +213,17 @@ export class NpcDialog{
   }
   if(!this.box||this.session!==f.session)return
   if(f.phase)this.phase=f.phase
-  if(f.phase==='CONVERSATION_REQUEST'&&!this.dots)this.typing()
+  if(f.event==='greeting'){
+   if(this.phase==='CONVERSATION_ACTIVE'&&this.greetingPending&&!this.turn&&typeof f.greeting==='string'&&f.greeting){
+    this.greetingPending=false
+    this.add(f.greeting)
+   }
+   return
+  }
   if(f.phase==='CONVERSATION_ACTIVE'){
    if(!this.input.disabled)return
-   this.add(f.greeting)
+   this.greetingPending=!f.greeting
+   if(f.greeting)this.add(f.greeting)
    this.input.disabled=false;this.finish()
    if(!this.box.classList.contains('compact'))this.input.focus({preventScroll:true})
   }
