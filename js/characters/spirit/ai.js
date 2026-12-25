@@ -1,59 +1,225 @@
-import {mountVessel} from './vessel.js?v=f173c600fb29759e'
-import {watchSpirit} from './ai-live.js?v=46b59240862009a5'
-
+import {mountVessel,worldTexture} from './vessel.js?v=d95fbbee470df049'
+import {watchSpirit} from './ai-live.js?v=bd5c4bb97ca05453'
 import {refillPanel} from './refill.js?v=0893ed248c863486'
-// The session owns one personal meter and subscription, independent of NPC focus.
+
+const defaults={"personalWidth":42,"personalHeight":140,"personalX":0,"personalY":0,"publicWidth":42,"publicHeight":140,"publicX":0,"publicY":0,"gap":14,"linked":true,"worldWidth":12,"worldHeight":40,"x":0,"y":0,"show":true,"distance":60,"color":"#26e7ff","glow":1,"opacity":1,"refill":true,"background":false,"percent":false,"label":false,"expand":true}
+const gold='#ffcf28'
+const t=(vi,en)=>islandLocale.lang==='en'?en:vi
+const level=row=>row?.status==='Unlimited'?1:(row?.pct??0)/100
+const percent=row=>row?.status==='Unlimited'?'∞':row?.pct==null?'—':Number(row.pct.toFixed(2))+'%'
+const tokens=n=>n==null?'—':BigInt(n).toLocaleString(islandLocale.lang==='en'?'en-US':'vi-VN')
+const quota=(left,cap)=>cap==null?t('Chưa cấu hình','Not configured'):String(cap)==='-1'?t('Không giới hạn','Unlimited'):tokens(left)+' / '+tokens(cap)
+const statuses={'Not Configured':'Chưa cấu hình',Locked:'Đã khóa',Exhausted:'Đã hết',Connecting:'Đang kết nối',
+ Active:'Khả dụng',Blocked:'Tạm ngưng','Budget Blocked':'Đã hết ngân sách',Unlimited:'Không giới hạn'}
+function status(row,pending){
+ const s=row?.status??'Connecting'
+ if(pending&&s==='Exhausted')return t('Đang tạm giữ','On hold')
+ return t(statuses[s]??s,s)
+}
+function resetTime(row){
+ const when=Math.min(...[row.day,row.month].map(Date.parse).filter(Number.isFinite))
+ return Number.isFinite(when)?new Date(when).toLocaleString(islandLocale.lang==='en'?'en-GB':'vi-VN',{
+  timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'
+ })+' GMT+7':'—'
+}
+let current
+export function focusSpirit(id){current?.focus(id)}
+
+function styleVessel(el,v,key,tint,row,name,pending=false){
+ const h=Math.min(v[key+'Height'],v[key+'Width']/0.3)
+ el.style.height=h+'px'
+ el.style.width=h*.3+'px'
+ el.style.setProperty('--ink',tint)
+ el.style.setProperty('--glow',v.glow*4+'px')
+ el.style.setProperty('--fill',100*level(row)+'%')
+ el.style.opacity=v.opacity
+ el.classList.toggle('withBack',v.background)
+ el.classList.toggle('passive',!v.expand)
+ el.tabIndex=v.expand?0:-1
+ el.setAttribute('aria-disabled',String(!v.expand))
+ el.setAttribute('aria-label',name+' · '+percent(row)+' · '+status(row,pending))
+ el.setAttribute('aria-controls','aiSpiritInfo')
+ el.setAttribute('aria-haspopup','dialog')
+ const title=el.querySelector('span'),value=el.querySelector('b')
+ title.textContent=name;title.hidden=!v.label
+ value.textContent=percent(row);value.hidden=!v.percent
+}
+
+// This child is out of flow. Only its own pixels accept input, the nameplate still passes clicks through.
+export function worldSpirit(label,actor,primary){
+ const id=actor.npcId,row=current?.data?.npcs?.[id],v=current?.visual
+ let mini=label.mini
+ if(!current?.active||!v.show||!row||!primary||Math.hypot(actor.position[0]-primary.position[0],actor.position[1]-primary.position[1])>v.distance){
+  if(mini&&!mini.hidden)mini.hidden=true
+  return
+ }
+ if(!mini){
+  mini=label.mini=document.createElement('button')
+  mini.type='button';mini.className='aiMini aiBottle';mini.translate=false
+  mini.innerHTML='<span hidden></span><i></i><b hidden></b>'
+  mini.onclick=e=>{e.stopPropagation();current?.toggle(mini,mini.dataset.npc)}
+  mini.onkeydown=e=>e.stopPropagation()
+ }
+ if(mini.parentElement!==label.node)label.node.append(mini)
+ if(mini.hidden)mini.hidden=false
+ if(label.spiritRow===row&&label.spiritVisual===v&&mini.dataset.npc===id)return
+ label.spiritRow=row;label.spiritVisual=v;mini.dataset.npc=id
+ styleVessel(mini,v,'world',v.color,row,row.name)
+ mini.style.marginLeft=v.x+'px';mini.style.marginTop=v.y+'px'
+}
+
 export function aiSpirit(session){
  const {signal}=session.life
  const hud=document.createElement('aside')
  hud.id='aiSpirit';hud.translate=false;hud.hidden=true
- hud.innerHTML='<section><span>Private Spirit</span><div tabindex="0" role="button" aria-haspopup="dialog"></div>'+
-  '<b aria-live="polite"></b><small></small><button type="button" disabled aria-haspopup="dialog">Refill</button><em></em></section>'
- const [name,body,pct,state,refill,note]=hud.firstElementChild.children
- let refresh
- const panel=refillPanel(session,()=>refresh?.())
- body.onclick=refill.onclick=()=>panel.open()
- body.onkeydown=e=>{
-  if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();panel.open()}
+ const info=document.createElement('aside')
+ info.id='aiSpiritInfo';info.hidden=true;info.translate=false
+ info.setAttribute('role','dialog');info.setAttribute('aria-labelledby','aiSpiritTitle')
+ info.innerHTML='<div><span></span><strong id="aiSpiritTitle"></strong></div><output aria-live="polite"></output>'+
+  '<dl></dl><small></small><em></em><button type="button" aria-haspopup="dialog">Refill</button>'
+ const [head,pct,list,state,note,refill]=info.children
+ let refresh,focus=null,opened,frame=0,connection='Connecting'
+ const purchase=refillPanel(session,()=>refresh?.())
+ const ui=current={active:false,data:null,visual:defaults,toggle,focus(id){
+  if(opened?.id&&(id!==focus||!id))close()
+  focus=id;draw()
+ }}
+ function bottle(key){
+  const el=document.createElement('button')
+  el.type='button';el.className='aiBottle';el.dataset.vessel=key
+  el.innerHTML='<span hidden></span><b hidden></b>'
+  el.setAttribute('aria-expanded','false')
+  hud.append(el)
+  let art
+  el.onclick=()=>toggle(el,key==='public'?focus:null)
+  el.onkeydown=e=>e.stopPropagation()
+  el.onpointerenter=()=>art?.hover(true)
+  el.onpointerleave=()=>art?.hover(false)
+  mountVessel(el,signal,{spiritLevel:0,screenSpace:true}).then(result=>{
+   if(signal.aborted||!result)return
+   art=result;draw()
+  }).catch(()=>el.classList.add('aiFallback'))
+  return {el,update(row,tint,name){
+   styleVessel(el,ui.visual,key,tint,row,name,key==='personal'&&ui.data?.sale?.pending)
+   art?.style({reservoirIncreaseMs:430,reservoirDecreaseMs:680,glowIntensity:ui.visual.glow},tint)
+   art?.level(level(row))
+  }}
  }
- document.body.append(hud)
- signal.addEventListener('abort',()=>hud.remove(),{once:true})
- const tint='#ffcf28'
- let render,row,pending=false
- body.addEventListener('pointerenter',()=>render?.hover(true),{signal})
- body.addEventListener('pointerleave',()=>render?.hover(false),{signal})
+ const personal=bottle('personal'),npc=bottle('public')
+ const stage=document.getElementById('stage')
+ worldTexture(signal).then(url=>{
+  if(!url||signal.aborted)return
+  for(const host of [stage,hud])host?.style.setProperty('--mini-glass','url("'+url+'")')
+ }).catch(()=>{})
+ document.body.append(hud,info)
+
+ function close(restore=false){
+  if(!opened)return
+  const {anchor}=opened
+  anchor.setAttribute('aria-expanded','false')
+  opened=null;info.hidden=true;cancelAnimationFrame(frame)
+  if(restore&&anchor.isConnected)anchor.focus({preventScroll:true})
+ }
+ function position(){
+  cancelAnimationFrame(frame)
+  if(!opened)return
+  const {anchor}=opened
+  if(hud.hidden||!anchor.isConnected||!anchor.getClientRects().length)return close()
+  const world=anchor.classList.contains('aiMini')
+  const rect=anchor.getBoundingClientRect()
+  const edge=world?rect.right:Math.max(rect.right,hud.getBoundingClientRect().right)
+  const left=Math.min(edge+14,innerWidth-info.offsetWidth-10)
+  let top=rect.top
+  if(world&&left<edge)top=rect.bottom+10
+  info.style.left=Math.max(10,left)+'px'
+  info.style.top=Math.max(10,Math.min(top,innerHeight-info.offsetHeight-10))+'px'
+  if(world)frame=requestAnimationFrame(position)
+ }
+ function details(){
+  if(!opened)return
+  const {id}=opened,data=ui.data
+  const row=id?data?.npcs?.[id]:data?.personal
+  if(!ui.visual.expand||(id&&!row))return close()
+  info.style.setProperty('--ink',id?ui.visual.color:gold)
+  head.children[0].textContent=id?'Public Spirit':'Diary Island'
+  head.children[1].textContent=id?row.name:'Personal Spirit'
+  pct.textContent=percent(row)
+  const rows=id?[
+    [t('Token ngày','Daily tokens'),quota(row.dayLeft,row.daily)],
+    [t('Token tháng','Monthly tokens'),quota(row.monthLeft,row.monthly)],
+    [t('Đặt lại tiếp theo','Next reset'),resetTime(row)]
+   ]:[
+    [t('Token khả dụng','Available tokens'),tokens(row?.available)],
+    [t('Dung lượng','Capacity'),tokens(row?.capacity)],
+    [t('Đang giữ','Reserved'),tokens(row?.held)]
+   ]
+  list.replaceChildren()
+  for(const [label,text] of rows){
+   const dt=document.createElement('dt'),dd=document.createElement('dd')
+   dt.textContent=label;dd.textContent=text;list.append(dt,dd)
+  }
+  state.textContent=status(row,!id&&data?.sale?.pending)
+  note.textContent=connection==='Live'?'':connection
+  refill.hidden=!!id||!ui.visual.refill
+  refill.disabled=!!id||!data?.sale||(!data.sale.pending&&!!data.sale.fullNow)
+  position()
+ }
+ function toggle(anchor,id){
+  if(!ui.active||!ui.visual.expand)return
+  if(opened?.anchor===anchor)return close()
+  close()
+  opened={anchor,id};info.hidden=false
+  anchor.setAttribute('aria-expanded','true')
+  details()
+ }
+ refill.onclick=()=>{
+  if(!opened||opened.id||!ui.visual.refill||refill.disabled)return
+  close(true);purchase.open()
+ }
+ function outside(e){
+  if(opened&&!info.contains(e.target)&&!opened.anchor.contains(e.target))close()
+ }
+ for(const event of ['pointerdown','click'])document.addEventListener(event,outside,{capture:true,signal})
+ addEventListener('keydown',e=>{
+  if(!opened||e.key!=='Escape'||e.isComposing||e.defaultPrevented||document.querySelector('dialog[open]'))return
+  e.preventDefault();e.stopImmediatePropagation();close(true)
+ },{capture:true,signal})
+ addEventListener('resize',position,{signal})
  function draw(){
-  const status=row?.status??'Connecting'
-  const level=(row?.pct??0)/100
-  pct.textContent=row?.pct==null?'—':Number(row.pct.toFixed(1))+'%'
-  const labels={'Not Configured':'Chưa cấu hình',Locked:'Đã khóa',Exhausted:'Đã hết',Connecting:'Đang kết nối'}
-  state.textContent=pending&&status==='Exhausted'?(islandLocale.lang==='en'?'On hold':'Đang tạm giữ'):
-   status==='Active'?'':islandLocale.lang==='en'?status:labels[status]??status
-  hud.style.setProperty('--fill',level*100+'%')
-  body.setAttribute('aria-label',[name.textContent,pct.textContent,state.textContent,'Refill'].filter(Boolean).join(' · '))
-  render?.level(level)
+  const {data,visual:v}=ui
+  const row=data?.npcs?.[focus]
+  hud.style.setProperty('--personal-x',v.personalX+'px')
+  hud.style.setProperty('--personal-y',v.personalY+'px')
+  hud.style.gap=v.gap+'px'
+  personal.update(data?.personal,gold,'Personal Spirit')
+  npc.el.hidden=!row
+  npc.el.style.marginLeft=v.publicX+'px';npc.el.style.marginTop=v.publicY+'px'
+  if(row)npc.update(row,v.color,row.name)
+  details()
  }
- hud.style.setProperty('--ink',tint)
- mountVessel(body,signal,{spiritLevel:0,tint}).then(v=>{
-  if(!v||signal.aborted)return
-  render=v
-  render.style({reservoirIncreaseMs:430,reservoirDecreaseMs:680},tint)
-  draw()
- }).catch(()=>{body.className='aiFallback'})
- draw()
  addEventListener('languagechange',draw,{signal})
+ signal.addEventListener('abort',()=>{
+  close();hud.remove();info.remove()
+  if(current===ui){
+   current=null;stage?.style.removeProperty('--mini-glass')
+   for(const el of document.querySelectorAll('.aiMini'))el.hidden=true
+  }
+ },{once:true})
+ draw()
  if(islandData.client?.channel)refresh=watchSpirit(islandData.client,signal,next=>{
   if(next.personal.id!==session.member)return
-  if(row&&row.refilled!==next.personal.refilled)void islandWallet.refresh()
-  row=next.personal
-  pending=!!next.sale?.pending
-  refill.hidden=next.visual?.refill===false
-  refill.disabled=!next.sale||(!pending&&!!next.sale.fullNow)
-  panel.update(next)
-  draw()
+  if(ui.data&&ui.data.personal.refilled!==next.personal.refilled)void islandWallet.refresh()
+  ui.data=next;ui.visual={...defaults,...next.visual}
+  purchase.update(next);draw()
+  if(typeof invalidate==='function')invalidate()
  },s=>{
+  connection=s
   hud.classList.toggle('stale',s!=='Live')
   note.textContent=s==='Live'?'':s
  })
- return enabled=>{if(hud.hidden===enabled){hud.hidden=!enabled;if(!enabled)panel.hide()}}
+ return enabled=>{
+  if(ui.active===enabled)return
+  ui.active=enabled;hud.hidden=!enabled
+  if(!enabled){close();purchase.hide()}
+ }
 }

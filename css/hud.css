@@ -507,36 +507,57 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #mapZoom.nightLocked [data-zoom-level]:disabled{opacity:.25;cursor:not-allowed}
 .hudPC #places button[data-night-disabled=true]{opacity:.42;cursor:not-allowed}
 
-/* SPIRIT-UI-03. Mail, energy and the private meter share the portrait dock. */
+/* SPIRIT-AI-01I. Both HUD and nameplate art stay in CSS pixels. */
 .hudPC #aiSpirit{
- position:fixed;left:max(20px,env(safe-area-inset-left));top:var(--spirit-top,100px);z-index:11;
- color:#fff7dc;text-align:center;font:600 12px/1.35 var(--sans)
+ display:flex;align-items:flex-start;position:fixed;pointer-events:none;z-index:11;
+ left:max(20px,env(safe-area-inset-left));top:var(--spirit-top,100px)
 }
-.hudPC #aiSpirit[hidden],#aiSpirit [hidden],body:not(.hudPC) #aiSpirit{display:none!important}
+#aiSpirit[hidden],#aiSpirit [hidden],.aiBottle[hidden],.aiBottle [hidden],#aiSpiritInfo[hidden],#aiSpiritInfo [hidden],
+body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 .hudPC:has(#aiSpirit:not([hidden])) #spiritVessel[data-live] .spiritHome,
 .hudPC:has(#aiSpirit:not([hidden])) #spiritVessel:not([data-live]){margin-left:168px}
 .hudPC:has(#aiSpirit:not([hidden])) .walletInfo{left:calc(100% + 24px)}
 .hudPC:has(#aiSpirit:not([hidden])) #captainTools #characterChoices{left:calc(100% + 24px)}
-#aiSpirit section{
- display:grid;grid-template-columns:auto 86px;grid-template-rows:1fr auto auto auto 1fr;column-gap:5px;justify-items:center;
- padding:8px;border-radius:20px;background:linear-gradient(#0c2639cf,#061d2ee6);
- box-shadow:inset 0 0 0 1px #fff7bf4a,0 4px 14px #0a1a302f
+.hudPC button.aiBottle,.hudPC button.aiBottle:is(:hover,:active,:disabled){
+ display:block;box-sizing:border-box;position:relative;isolation:isolate;flex:none;
+ margin:0;padding:0;border:0;min-width:0;min-height:0;border-radius:0;
+ background:none;box-shadow:none;transform:none;pointer-events:auto;cursor:pointer;
+ font:600 12px/1.22 var(--sans);color:var(--ink);-webkit-text-stroke:0;text-shadow:0 1px 3px #00151c
 }
-#aiSpirit span{align-self:end}
-#aiSpirit [role=button]{
- cursor:pointer;border-radius:10px;
- grid-column:1;grid-row:1/6;align-self:center;position:relative;
- height:clamp(94px,25vh - 120px,150px);aspect-ratio:0.3
+.hudPC button.aiBottle.passive{pointer-events:none;cursor:default}
+.hudPC button.aiBottle:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+.hudPC button.aiBottle.withBack{background:#092430bb;box-shadow:0 0 0 5px #092430bb;border-radius:12px}
+.aiBottle canvas{display:block;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 var(--glow) color-mix(in srgb,var(--ink) 28%,transparent))}
+.aiBottle :is(span,b){position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+.aiBottle span{bottom:calc(100% + 3px);color:#fff6e3;max-width:96px;text-overflow:ellipsis;overflow:hidden}
+.aiBottle b{top:calc(100% + 3px);font-variant-numeric:tabular-nums}
+.hudPC button.aiMini,.hudPC button.aiMini:is(:hover,:active){
+ position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);font-size:10px
 }
-#aiSpirit canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--ink) 22%,transparent))}
-#aiSpirit b{padding-top:3px;color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
-#aiSpirit button{grid-row:4}
-#aiSpirit em{align-self:start}
-#aiSpirit small,#aiSpirit em{font-size:11px;color:#fff5e8}
-#aiSpirit small:empty,#aiSpirit em:empty{display:none}
-#aiSpirit button{align-self:start;font:inherit;color:#ffdf80;border:1px solid #fadc7859;background:#85682040;border-radius:16px;margin-top:5px;padding:3px 13px}
-#aiSpirit.stale section{opacity:.78}
-#aiSpirit [role=button]:focus-visible{outline:2px solid #ffcf28}
+.aiMini i,.aiFallback::after{
+ content:"";display:block;position:absolute;inset:0;background:var(--mini-glass,none) center/100% 100% no-repeat;pointer-events:none
+}
+.aiMini::before,.aiFallback::before{
+ content:"";position:absolute;left:21%;bottom:19%;width:58%;height:calc(var(--fill)*.62);
+ background:var(--ink);border-radius:20%;box-shadow:0 0 var(--glow) var(--ink);transition:height .65s ease-in-out
+}
+.hudPC[data-hud-mode=GAME_ONLY] .characterNameplate .aiMini{pointer-events:none}
+#aiSpiritInfo{
+ position:fixed;z-index:24;box-sizing:border-box;width:256px;padding:16px 17px;
+ background:linear-gradient(145deg,#143747fa,#081e2bf7);border-radius:15px;color:#fffaed;
+ border:1px solid #e7dcb239;box-shadow:0 8px 22px #06152145;
+ font:500 13px/1.45 var(--sans);font-variant-numeric:tabular-nums
+}
+#aiSpiritInfo div span{display:block;letter-spacing:.12em;color:#b9d3d8;text-transform:uppercase;font-size:10px}
+#aiSpiritInfo strong{display:block;margin:3px 0;font:700 19px/1.23 var(--serif);overflow-wrap:anywhere}
+#aiSpiritInfo output{display:block;color:var(--ink);font:700 26px/1.25 var(--sans)}
+#aiSpiritInfo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;border-top:1px solid #d0e9e32b;margin:10px 0;padding-top:10px;font-size:12px}
+#aiSpiritInfo dt{color:#c2d9dd}
+#aiSpiritInfo dd{text-align:right;margin:0;overflow-wrap:anywhere}
+#aiSpiritInfo small,#aiSpiritInfo em{display:block;color:var(--ink);font-size:12px}
+#aiSpiritInfo em{color:#ffd699}
+#aiSpiritInfo button{border:0;background:#ffda84;color:#122d36;font:700 13px var(--sans);width:100%;margin-top:12px;border-radius:10px;padding:8px}
+#aiSpiritInfo button:disabled{opacity:.58;cursor:default}
 #spiritRefill{
  box-sizing:border-box;width:430px;max-width:calc(100vw - 48px);max-height:calc(100dvh - 48px);
  margin:auto;inset:0;padding:24px;border-radius:22px;border:1px solid #e7ce9261;
@@ -570,12 +591,6 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #spiritRefill .rfPay{background:#ffda7e;color:#122c37;overflow-wrap:anywhere}
 #spiritRefill .rfList{margin-top:12px;max-height:150px;overflow:auto;font-size:12px;white-space:pre-line}
 #spiritRefill .rfList p{border-top:1px solid #a5c8d43b;padding:9px 0;margin:0}
-.aiFallback:before{
- content:"";position:absolute;left:21%;bottom:19%;width:58%;height:calc(var(--fill)*.62);background:var(--ink);
- border-radius:20%;box-shadow:0 0 4px var(--ink);transition:height .65s ease-in-out;z-index:-1
-}
-.aiFallback{border:1px solid #d8eef86e;border-block:8px solid #c19851;border-radius:10px;isolation:isolate}
-
 /* UI-DISPLAY-02. Visibility keeps the same layout for ResizeObserver, including
    modal panels in the browser's top layer. Never hide the world canvases. */
 .hudPC [data-hud-layer],.hudPC dialog[data-hud-layer]::backdrop,.hudPC #stage .characterNameplate{

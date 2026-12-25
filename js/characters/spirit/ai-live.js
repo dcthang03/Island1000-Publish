@@ -1,6 +1,6 @@
 // One revision subscription per signed-in desktop. Events only invalidate a server snapshot.
 export function watchSpirit(client,signal,receive,status){
- let sub,timer,retry,busy=false,again=false,live=false,rev=-1,wanted=-1,backoff=1500
+ let sub,timer,retry,reset,busy=false,again=false,live=false,rev=-1,wanted=-1,backoff=1500
  function queue(ms=80){
   clearTimeout(timer)
   if(!signal.aborted)timer=setTimeout(read,ms)
@@ -16,6 +16,10 @@ export function watchSpirit(client,signal,receive,status){
    if(data.revision<Math.max(rev,wanted)){queue(400);return}
    rev=data.revision
    receive(data)
+   clearTimeout(reset)
+   const now=Date.parse(data.at)
+   const due=Object.values(data.npcs??{}).flatMap(n=>[Date.parse(n.day),Date.parse(n.month)]).filter(t=>t>now)
+   if(due.length)reset=setTimeout(read,Math.min(2147483647,Math.min(...due)-now+300))
    status(live?'Live':'Reconnecting')
   }catch{
    if(!signal.aborted){status('Data Stale');queue(8000)}
@@ -43,7 +47,7 @@ export function watchSpirit(client,signal,receive,status){
  addEventListener('offline',()=>{live=false;status('Data Stale')},{signal})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue(0)},{signal})
  signal.addEventListener('abort',()=>{
-  clearTimeout(timer);clearTimeout(retry)
+  clearTimeout(timer);clearTimeout(retry);clearTimeout(reset)
   if(sub)void client.removeChannel(sub)
  },{once:true})
  connect();queue(0)

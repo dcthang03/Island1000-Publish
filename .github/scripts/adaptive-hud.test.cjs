@@ -66,7 +66,7 @@ async function panels(browser){
    aiTest.pct=value
    aiTest.change({new:{revision:++aiTest.revision}})
   },w/100)
-  await page.waitForFunction(value=>document.querySelector('#aiSpirit b').textContent===value,w/100+'%')
+  await page.waitForFunction(value=>document.querySelector('#aiSpirit [data-vessel=personal] b').textContent===value,w/100+'%')
   for(const selector of ['#captainControl','#walletBalance','#spiritVessel','.spiritEnergy','#aiSpirit','#mapZoom',
    '#places','#gameClock','#mpBar','#residentMailbox','#zoom','.ghChat']){
    assert.ok(await $(selector).evaluate(el=>el.getBoundingClientRect().width>0&&el.closest('[inert]')!==null&&
@@ -79,7 +79,7 @@ async function panels(browser){
   await resize(page,w,520,world)
   await resize(page,w,h,full)
   assert.deepEqual(await $('#aiSpirit').boundingBox(),meter)
-  assert.equal(await $('#aiSpirit b').textContent(),w/100+'%')
+  assert.equal(await $('#aiSpirit [data-vessel=personal] b').textContent(),w/100+'%')
   assert.equal(await page.evaluate(()=>aiTest.channels),1)
   assert.deepEqual(await input.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,document.activeElement===el]),
    ['Chưa gửi 🌴 '+w,2,6,true])
@@ -97,15 +97,15 @@ async function panels(browser){
   return aiTest.reads
  })
  await page.waitForFunction(previous=>aiTest.reads>previous,reads)
- assert.equal(await $('#aiSpirit b').textContent(),'38.4%')
+ assert.equal(await $('#aiSpirit [data-vessel=personal] b').textContent(),'38.4%')
  await page.evaluate(()=>{
   aiTest.id='a'
   aiTest.pct=null
   aiTest.change({new:{revision:++aiTest.revision}})
  })
- await page.waitForFunction(()=>document.querySelector('#aiSpirit b').textContent==='—')
- assert.match(await $('#aiSpirit small').textContent(),/Chưa cấu hình|Not Configured/)
- assert.equal(await $('#aiSpirit section').count(),1)
+ await page.waitForFunction(()=>document.querySelector('#aiSpirit [data-vessel=personal] b').textContent==='—')
+ assert.match(await $('#aiSpirit [data-vessel=personal]').getAttribute('aria-label'),/Chưa cấu hình|Not Configured/)
+ assert.equal(await $('#aiSpirit .aiBottle:visible').count(),1)
  await page.evaluate(async()=>{
   const {NpcDialog}=await import('./js/characters/crowd/npc-dialog.js')
   testView.chat=new NpcDialog(testView)

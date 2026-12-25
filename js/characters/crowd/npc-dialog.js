@@ -1,3 +1,4 @@
+import {focusSpirit} from '../spirit/ai.js?v=6ac01eba879f7615'
 // Nội dung Talk chỉ hiển thị trong cửa sổ riêng.
 export function servicePrice(price,en){
  const {balance,units}=islandMoney
@@ -13,6 +14,7 @@ const privateReasons=new Set(["npc_pause","provider","connection","connection_ra
 export class NpcDialog{
  constructor(view){this.view=view}
  reset(){
+  if(this.box)focusSpirit(null)
   this.quoting=false
   clearTimeout(this.timer)
   this.box?.remove()
@@ -68,6 +70,7 @@ export class NpcDialog{
  }
  show(a){
   this.target=a.id
+  focusSpirit(a.npcId??null)
   const box=this.box=document.createElement('section')
   box.className='npc-dialog'
   box.setAttribute('aria-label','Hội thoại riêng với NPC')

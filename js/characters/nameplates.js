@@ -1,3 +1,4 @@
+import {worldSpirit} from './spirit/ai.js?v=6ac01eba879f7615'
 // Use the same world-space silhouettes as house picking.
 function covers(house,x,y){
  const u=(x-house.x)/house.w,v=(y-house.y)/house.h
@@ -107,6 +108,7 @@ export class CharacterNameplates{
    label.x=x;label.y=y
    node.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-100%)'
   }
+  if(a.npcId||label.mini)worldSpirit(label,a,this.primary)
  }
  draw(order,bounds,cover,primary){
   this.primary=primary

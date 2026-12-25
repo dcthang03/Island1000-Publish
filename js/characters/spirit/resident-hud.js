@@ -1,6 +1,6 @@
-import {aiSpirit} from './ai.js?v=93c1da32fab5cbf1'
+import {aiSpirit} from './ai.js?v=6ac01eba879f7615'
 import {liveSpirit} from './live.js?v=3e8dc53b7fd192c4'
-import {mountVessel,localFile} from './vessel.js?v=f173c600fb29759e'
+import {mountVessel,localFile} from './vessel.js?v=d95fbbee470df049'
 import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'
 
 // Installed only for the authenticated local character, after the existing portrait.

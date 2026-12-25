@@ -53,8 +53,8 @@ async function makePage(browser,context,resident=zoomOnly){
     const ai=globalThis.aiTest={reads:0,channels:0,revision:1,pct:83.5,id:'a'}
     db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
      ai.reads++
-     return {data:{revision:ai.revision,visual:{refill:true},npcs:{},sale:ai.sale,
-      personal:{id:ai.id,pct:ai.pct,status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active'}}}
+     return {data:{revision:ai.revision,visual:{refill:true,...ai.visual},npcs:ai.npcs??{},sale:ai.sale,
+      personal:{id:ai.id,pct:ai.pct,available:ai.available,capacity:'10000',held:'0',status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active'}}}
     }}
     db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
      mocked:true,on(_,__,fn){ai.change=fn;return this},subscribe(fn){ai.channels++;fn('SUBSCRIBED')}
@@ -227,9 +227,9 @@ async function verifyZoom(page){
   const mail=await page.locator('#residentMailbox').boundingBox()
   assert.equal(anchor.x,box.x)
   assert.ok(anchor.y>=mail.y+mail.height&&anchor.y+anchor.height+48<=box.y,JSON.stringify({anchor,mail,box}))
-  assert.equal(await meter.locator('b').textContent(),'83.5%')
-  assert.ok(await meter.locator('button').isDisabled())
-  assert.equal(await meter.locator('button').getAttribute('aria-haspopup'),'dialog')
+  assert.equal(await meter.locator('[data-vessel=personal] b').textContent(),'83.5%')
+  assert.ok(await meter.locator('[data-vessel=personal] b').isHidden())
+  assert.equal(await meter.locator('[data-vessel=personal]').getAttribute('aria-haspopup'),'dialog')
   if(process.env.SPIRIT_UI_SHOT&&page.viewportSize().width===1920){
    await page.waitForTimeout(750)
    await page.screenshot({path:process.env.SPIRIT_UI_SHOT,clip:{x:0,y:0,width:500,height:680}})
@@ -238,7 +238,7 @@ async function verifyZoom(page){
    if(selector)await page.locator(selector).waitFor()
    assert.deepEqual(await rail.boundingBox(),box,selector)
    assert.deepEqual(await meter.boundingBox(),anchor,selector)
-   assert.equal(await meter.locator('section').count(),1)
+   assert.equal(await meter.locator('.aiBottle:visible').count(),1)
    assert.equal(await page.locator('.aiMini').count(),0)
    assert.equal(await page.evaluate(()=>aiTest.channels),1)
   }

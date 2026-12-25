@@ -185,6 +185,7 @@ function create(images,settings={}) {
   paint();
   return {canvas,motion,paint,style(v,tint){
     if(v.capColor!==motion.params.capColor||v.baseColor!==motion.params.baseColor)lastFrame=-1
+    if(v.glowIntensity!=null)motion.params.glowIntensity=v.glowIntensity
     Object.assign(motion.params,{tint,capColor:v.capColor,baseColor:v.baseColor,glassOpacity:v.glassOpacity,
      increaseMs:v.reservoirIncreaseMs,decreaseMs:v.reservoirDecreaseMs})
   },release(){canvas.remove();canvas.width=scratch.width=0}};
@@ -203,6 +204,15 @@ function texturesFor(signal){
   }
   return banks.get(signal)
 }
+// One transparent Nautilus silhouette for all NPCs. Only the liquid mask changes.
+export async function worldTexture(signal){
+  const bank=await texturesFor(signal)
+  if(!bank||signal.aborted)return
+  const v=create(bank.images,{spiritLevel:0})
+  const url=v.canvas.toDataURL()
+  v.release()
+  return url
+}
 export async function mountVessel(host,signal,settings={}) {
   const bank=await texturesFor(signal)
   if(!bank||signal.aborted)return
@@ -210,6 +220,21 @@ export async function mountVessel(host,signal,settings={}) {
   const {motion,canvas}=vessel
   host.querySelector('img')?.remove()
   host.append(canvas)
+  if(settings.screenSpace){
+    // Only change the backing store. The asset has a 192 by 640 logical canvas.
+    const sharpen=()=>{
+      if(!host.clientHeight)return
+      const h=clamp(Math.ceil(host.clientHeight*Math.max(2,devicePixelRatio)/10)*10,320,1280)
+      if(canvas.height===h)return
+      canvas.height=h;canvas.width=h*3/10
+      canvas.getContext('2d').setTransform(h/640,0,0,h/640,0,0)
+      vessel.paint()
+    }
+    const size=new ResizeObserver(sharpen)
+    size.observe(host)
+    addEventListener('resize',sharpen,{signal})
+    signal.addEventListener('abort',()=>size.disconnect(),{once:true})
+  }
   let raf=0,previous=0,visible=false,next=0
   function tick(now){
     raf=0

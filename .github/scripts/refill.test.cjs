@@ -8,7 +8,10 @@ async function run(){
   const {page,errors}=await makePage(browser,null,true)
   const $=s=>page.locator('#spiritRefill '+s)
   const pay=$('.rfPay'),full=$('.rfFull'),[usd,pct]=await $('input').all()
-  const launch=()=>page.locator('#aiSpirit [role=button]').click()
+  const launch=async()=>{
+   await page.locator('#aiSpirit [data-vessel=personal]').click()
+   await page.locator('#aiSpiritInfo button').click()
+  }
   const update=async(level,price,version=1)=>{
    await page.evaluate(({level,price,version})=>{
     aiTest.pct=level
@@ -83,8 +86,13 @@ async function run(){
   assert.equal(posts.length,2);assert.equal(posts[0],posts[1])
   await $('.rfClose').click()
   await update(100,'10.00000000')
-  assert.ok(await page.locator('#aiSpirit button').isDisabled())
-  await launch();assert.ok(await full.isDisabled()&&await pay.isDisabled())
+  await page.locator('#aiSpirit [data-vessel=personal]').click()
+  assert.ok(await page.locator('#aiSpiritInfo button').isDisabled())
+  await page.keyboard.press('Escape')
+  await update(99,'10.00000000')
+  await launch()
+  await update(100,'10.00000000')
+  assert.ok(await full.isDisabled()&&await pay.isDisabled())
   await page.evaluate(()=>{
    aiTest.pct=0
    aiTest.sale={...aiTest.sale,level:'0',fullNow:true,pending:true,price:null}
@@ -92,7 +100,7 @@ async function run(){
   })
   await value('current','0%')
   assert.match(await $('[role=status]').innerText(),/tạm giữ|on hold/)
-  assert.match(await page.locator('#aiSpirit small').textContent(),/tạm giữ|On hold/)
+  assert.match(await page.locator('#aiSpirit [data-vessel=personal]').getAttribute('aria-label'),/tạm giữ|On hold/)
   assert.ok(await full.isDisabled()&&await pay.isDisabled())
   await $('.rfHistory').click();await $('.rfList').waitFor()
   assert.ok(!/token|api|provider|ngân sách/i.test(await page.locator('#spiritRefill').innerText()))
