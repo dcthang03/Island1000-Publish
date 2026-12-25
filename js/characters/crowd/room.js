@@ -1,3 +1,4 @@
+import {CharacterLOD} from '../lod.js?v=car-lod-01'
 import {characterMenu} from '../owner/menu.js?v=eb139a4e3989cefa'
 import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
 import {NpcDialog} from './npc-dialog.js?v=274175c7e8184cf0'
@@ -25,6 +26,7 @@ class RoomView{
  roster=new Map()
  constructor(engine,home){
   this.engine=engine
+  this.lod=new CharacterLOD(()=>invalidate())
   this.captain=makeCaptain(0,home)
   this.captain.bank=engine.homeBank
   this.camera=new CharacterCameraController(null)
@@ -50,6 +52,7 @@ class RoomView{
  hasControl(){return !!this.player}
  loginTime(start){this.diag.duration('loginMs',start)}
  reset(){
+  this.lod.stop()
   this.switcher?.reset()
   this.switcher=null
   this.engine.car?.dispose()
@@ -86,6 +89,7 @@ class RoomView{
    return
   }
   if(islandData.client?.channel){
+   this.lod.start(islandData.client)
    this.engine.car=new CharacterAssetLoader(islandData.client,{banks:this.engine.banks,changed:()=>{this.switcher?.refresh();this.quick?.sync(true);mapMenu.refresh();invalidate()}}).start()
   }
   if(this.engine.car)this.switcher=new CharacterAssets(this,this.engine.car)
@@ -145,6 +149,8 @@ class RoomView{
  frame(f){
   const now=performance.now(),first=!this.ready||this.world?.epoch!==f.epoch
   const people=[],next=new Map()
+  const ownRow=f.people.find(row=>row[0]===f.own)
+  const origin=ownRow?[ownRow[4],ownRow[5]]:null
   this.actions.update(f,this.diag.ping,now)
   if(f.full||f.npcAccess){
    this.talkAllowed=f.npcTalk===true
@@ -171,6 +177,7 @@ class RoomView{
    a.controllerMode=instance?.controller??(id===f.own&&f.active?'Human':'None')
    a.assetId=instance?.characterId??carId??model
    this.actions.bind(a,this.engine.car)
+   a.renderLOD=this.lod.quality(a,id===f.own,[x,y],origin)
    if(this.switcher)this.switcher.sync(a,carId,version,name,scale,id===f.own)
    else a.displayName=name
    const position=[x,y]

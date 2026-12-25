@@ -1,3 +1,4 @@
+import {facing} from './lod.js?v=car-lod-01'
 import {clipOffsets} from './character.js?v=013605594ba1a8c5'
 import {CharacterNameplates} from './nameplates.js?v=f74ffbf37409decc'
 
@@ -200,7 +201,12 @@ export class CharacterEngine{
   for(const actor of this.entities)if(actor.appearanceId==='NPC_001')actor.setVisualScale(value)
   invalidate()
  }
- packet(actor,art=(actor.bank||this.bank).frames[actor.frame]){
+ packet(actor,art){
+  const frames=(actor.bank||this.bank).frames
+  const count=actor.atlas.clips[actor.state]
+  const direction=facing(actor.direction,actor.atlas.directions.length,actor.renderLOD??16)
+  const index=actor.frame+(direction-actor.direction)*count
+  art??=frames[index]??frames[actor.frame]
   const [kx,ky]=actor.scale
   const [x,y]=project(actor.renderPosition||actor.position)
   return {actor,art,x:x-art.anchor[0]*kx,y:y-art.anchor[1]*ky,
