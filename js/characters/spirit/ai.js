@@ -1,6 +1,6 @@
 import {mountVessel,worldTexture} from './vessel.js?v=d95fbbee470df049'
 import {watchSpirit} from './ai-live.js?v=bd5c4bb97ca05453'
-import {refillPanel} from './refill.js?v=d1836e0927f386c8'
+import {refillPanel} from './refill.js?v=a37e5d3ef89ac158'
 
 const defaults={"personalWidth":42,"personalHeight":140,"personalX":0,"personalY":0,"publicWidth":42,"publicHeight":140,"publicX":0,"publicY":0,"gap":14,"linked":true,"worldWidth":12,"worldHeight":40,"x":0,"y":0,"show":true,"distance":60,"color":"#26e7ff","glow":1,"opacity":1,"refill":true,"background":false,"percent":false,"label":false,"expand":true}
 const gold='#ffcf28'
@@ -46,7 +46,7 @@ function styleVessel(el,v,key,tint,row,name,pending=false){
 
 // This child is out of flow. Only its own pixels accept input, the nameplate still passes clicks through.
 export function worldSpirit(label,actor,primary){
- const id=actor.npcId,row=current?.data?.npcs?.[id],v=current?.visual
+ const id=actor.npcId,row=!current?.data?.personal?.count&&current?.data?.npcs?.[id],v=current?.visual
  let mini=label.mini
  if(!current?.active||!v.show||!row||!primary||Math.hypot(actor.position[0]-primary.position[0],actor.position[1]-primary.position[1])>v.distance){
   if(mini&&!mini.hidden)mini.hidden=true
@@ -104,7 +104,30 @@ export function aiSpirit(session){
    art?.level(level(row))
   }}
  }
- const personal=bottle('personal'),npc=bottle('public')
+ const personal=bottle('personal'),vessels=[personal]
+ let npc
+ function drawVessels(row){
+  const total=BigInt(row.balance.replace('.',''))
+  while(vessels.length<row.count)vessels.push(bottle('personal'))
+  for(const [index,{el,update}] of vessels.entries()){
+   el.hidden=index>=row.count
+   if(el.hidden)continue
+   const n=total-BigInt(index)*10000000000n
+   const amount=n<0n?0n:n>10000000000n?10000000000n:n
+   const pct=Number(amount)/1e8
+   update({...row,pct},gold,'Spirit '+(index+1))
+   el.style.removeProperty('width');el.style.removeProperty('height')
+   el.querySelector('span').hidden=el.querySelector('b').hidden=true
+   el.title=t('Bình ','Vessel ')+(index+1)+' · '+pct.toFixed(8)+'% · '+t('Tổng ','Total ')+row.balance+' Spirit Units'+
+    (ui.data.sale?.pending?' · '+t('Khả dụng ','Available ')+row.available:'')
+   el.setAttribute('aria-label',el.title)
+   el.setAttribute('aria-controls','spiritRefill')
+   el.removeAttribute('aria-expanded')
+   el.setAttribute('aria-disabled','false')
+   el.classList.remove('passive');el.tabIndex=0
+   el.onclick=()=>{close();purchase.open()}
+  }
+ }
  const stage=document.getElementById('stage')
  worldTexture(signal).then(url=>{
   if(!url||signal.aborted)return
@@ -118,17 +141,17 @@ export function aiSpirit(session){
  hud.append(notice,gift)
  let timer,seen
  const giftKey='diary.spirit.gift.'+session.member
- try{seen=localStorage.getItem(giftKey)}catch{}
+ try{seen=localStorage.getItem(giftKey)}catch{/* Storage is optional. Keep the notification state in this session. */}
  function inbox(){
   const invitation=ui.data?.inbox?.invitation
   notice.hidden=!invitation
-  notice.textContent=t('Đề nghị nạp Spirit','Spirit refill offer')
+  notice.textContent=invitation?.quote.mode==='upgrade'?t('Đề nghị mua bình','Vessel offer'):t('Đề nghị nạp Spirit','Spirit refill offer')
   const item=ui.data?.inbox?.gift
   if(!ui.active||!item||item.id===seen)return
   seen=item.id
-  try{localStorage.setItem(giftKey,item.id)}catch{}
+  try{localStorage.setItem(giftKey,item.id)}catch{/* Storage is optional. Keep the notification state in this session. */}
   gift.hidden=false
-  gift.textContent=t('Bạn nhận được ','You received ')+'+'+item.added+'% Spirit'
+  gift.textContent=item.kind==='GIFT_VESSEL'?t('Bạn được tặng một bình trống','You received an empty vessel'):t('Bạn nhận được ','You received ')+'+'+item.added+'% Spirit'
   clearTimeout(timer)
   timer=setTimeout(()=>{gift.hidden=true},5400)
  }
@@ -216,10 +239,20 @@ export function aiSpirit(session){
  function draw(){
   const {data,visual:v}=ui
   const row=data?.npcs?.[focus]
+  const multi=!!data?.personal?.count
+  hud.toggleAttribute('data-multi',multi)
+  if(multi){
+   if(npc)npc.el.hidden=true
+   hud.style.removeProperty('gap')
+   drawVessels(data.personal)
+   return
+  }
+  if(row)npc??=bottle('public')
   hud.style.setProperty('--personal-x',v.personalX+'px')
   hud.style.setProperty('--personal-y',v.personalY+'px')
   hud.style.gap=v.gap+'px'
   personal.update(data?.personal,gold,'Personal Spirit')
+  if(!npc)return details()
   npc.el.hidden=!row
   npc.el.style.marginLeft=v.publicX+'px';npc.el.style.marginTop=v.publicY+'px'
   if(row)npc.update(row,v.color,row.name)

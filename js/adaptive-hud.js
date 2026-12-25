@@ -169,7 +169,7 @@
   const docks=[
    // Mail is in-flow in #hudIdentity until .spiritEnergy takes over. Its
    // current parent already includes it, even while character data loads.
-   '#captainTools,#walletCluster,#residentMailbox,#characterSwitch,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b',
+   '#captainTools,#walletCluster,#residentMailbox,#characterSwitch,#spiritVessel,.spiritEnergy,.spiritTrack,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b',
    '#hudIdentity,#hudTime,#clockDetails,#clockEvents,#releaseNotice',
    '#places,header nav',
    '#zoom,#archive,#clouds',
@@ -222,7 +222,7 @@
     const group=el.matches('#residentMailbox')&&el.closest('#hudIdentity')?docks[1]:docks.find(s=>el.matches(s))
     if(!parts.has(el))resize.observe(el)
     parts.set(el,group||el)
-    const filter=['class','hidden','open','data-state','data-mode']
+    const filter=['class','hidden','open','data-state','data-mode','data-multi']
     if(el.id!=='mapZoom')filter.push('style')
     attributes.observe(el,{attributeFilter:filter,attributeOldValue:true})
    }
@@ -294,6 +294,22 @@
    const portrait=document.getElementById('captainTools')
    if(!portrait)return
    const energy=portrait.querySelector('.spiritEnergy')
+   if(meter.hasAttribute('data-multi')){
+    const track=energy?.querySelector('.spiritTrack')?.getBoundingClientRect()
+    const mail=document.querySelector('#residentMailbox')?.getBoundingClientRect()
+    const rect=track?.width?track:portrait.getBoundingClientRect()
+    const bottom=Math.max(rect.bottom,mail?.bottom||0,energy?.getBoundingClientRect().bottom||0)
+    const home=portrait.querySelector('.spiritHome')
+    if(home){
+     const offset=rect.right-home.parentElement.getBoundingClientRect().left+24+'px'
+     if(home.style.getPropertyValue('--row-end')!==offset)home.style.setProperty('--row-end',offset)
+    }
+    const right=Math.max(rect.right,home?.getBoundingClientRect().right||0)
+    for(const [key,n] of Object.entries({left:rect.left,width:rect.width,top:bottom+8,notice:right-rect.left+12})){
+     if(meter.style.getPropertyValue('--spirit-'+key)!==n+'px')meter.style.setProperty('--spirit-'+key,n+'px')
+    }
+    return
+   }
    const bottom=Math.max(portrait.getBoundingClientRect().bottom,energy?.getBoundingClientRect().bottom||0)
    const top=Math.ceil(bottom+16)+'px'
    if(meter.style.getPropertyValue('--spirit-top')!==top)meter.style.setProperty('--spirit-top',top)
@@ -303,9 +319,10 @@
    if(!rail)return
    const bottle=meter?.getBoundingClientRect(),r=rail.getBoundingClientRect()
    const bottom=Math.max(bottle?.bottom||0,...Array.from(meter?.querySelectorAll('.aiBottle span,.aiBottle b')||[],label=>label.getBoundingClientRect().bottom))
+   const clearance=meter?.hasAttribute('data-multi')?restoreGap:gap
    const centered=bounds.top+(bounds.height-r.height)/2
-   const lower=bottle?.width&&bottle.left<r.right+gap&&bottle.right+gap>r.left&&bottom+gap>centered
-   const y=lower?Math.ceil(bottom+gap+r.height/2)+'px':''
+   const lower=bottle?.width&&bottle.left<r.right+gap&&bottle.right+gap>r.left&&bottom+clearance>centered
+   const y=lower?Math.ceil(bottom+clearance+r.height/2)+'px':''
    if(rail.style.top!==y)rail.style.top=y
   }
   layoutNow=()=>{

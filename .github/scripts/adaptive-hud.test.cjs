@@ -113,7 +113,12 @@ async function panels(browser){
  })
  await $('#resident[data-state=open]').waitFor()
  await mode(page,full)
- await resize(page,1250,1080,full)
+ // The Wall moves the connection dock across the clock at this width.
+ await resize(page,1250,1080,world)
+ assert.ok(await page.evaluate(()=>{
+  const r=id=>document.getElementById(id).getBoundingClientRect()
+  return r('mpBar').left<r('hudTime').right&&r('mpBar').bottom>r('hudTime').top
+ }))
  await resize(page,1920,1080,full)
  await $('#resident[data-state=open]').waitFor()
  await $('.npc-dialog').waitFor()
@@ -164,8 +169,10 @@ async function panels(browser){
  await mode(page,world)
  await page.evaluate(()=>{document.querySelector('#places').style.left=''})
  await mode(page,full)
- for(let i=0;i<18;i++)await page.setViewportSize({width:1920-i,height:580+i*12})
- await mode(page,world)
+ // Start below the rail, then grow through the 48px restore gap.
+ await resize(page,1920,580,world)
+ for(let i=1;i<18;i++)await page.setViewportSize({width:1920-i,height:580+i*12})
+ await mode(page,full)
  await resize(page,1920,1080,full)
  assert.deepEqual(await page.evaluate(()=>flips),[world,full,world,full,world,full])
  console.log('PASS 24/48px, out of bounds, enter/exit fullscreen, continuous resizes')

@@ -1,4 +1,4 @@
-import {aiSpirit} from './ai.js?v=807b9cff2d1acd93'
+import {aiSpirit} from './ai.js?v=698a318b8d5023ef'
 import {liveSpirit} from './live.js?v=3e8dc53b7fd192c4'
 import {mountVessel,localFile} from './vessel.js?v=d95fbbee470df049'
 import {previewSteps,spiritData} from './data.js?v=dda7d81f65a2adc7'

@@ -54,7 +54,7 @@ async function makePage(browser,context,resident=zoomOnly){
     db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
      ai.reads++
      return {data:{revision:ai.revision,visual:{refill:true,...ai.visual},npcs:ai.npcs??{},inbox:ai.inbox,sale:ai.sale,
-      personal:{id:ai.id,pct:ai.pct,available:ai.available,capacity:'10000',held:'0',status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active'}}}
+      personal:{id:ai.id,pct:ai.pct,available:ai.available,capacity:'10000',held:'0',status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active',...ai.multi}}}
     }}
     db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
      mocked:true,on(_,__,fn){ai.change=fn;return this},subscribe(fn){ai.channels++;fn('SUBSCRIBED')}
@@ -125,7 +125,7 @@ async function verifyPeers(browser){
   })
   const transfer=async(from,to,amount,expectedDebit,expectedCredit)=>{
    const p=from.page
-   const funds=page=>page.locator('#walletBalance').innerText()
+   const walletText=page=>page.locator('#walletBalance').innerText()
    console.log(await p.locator('.sendMoney').innerText(),amount)
    await p.locator('.sendMoney').click()
    const amountBox=p.locator('.moneyPanel input')
@@ -148,8 +148,8 @@ async function verifyPeers(browser){
     testView.encounters.receive({seat:'seat',event:'credit',meeting:f.meeting,amount:f.amount})
    },packet)
    await p.waitForFunction(()=>!islandWallet.pending)
-   assert.equal(await funds(p),expectedDebit)
-   assert.equal(await funds(to.page),expectedCredit)
+   assert.equal(await walletText(p),expectedDebit)
+   assert.equal(await walletText(to.page),expectedCredit)
    assert.equal(await p.locator('.ghLine').count(),0)
    assert.equal(await to.page.locator('.ghLine').count(),0)
   }
@@ -206,7 +206,6 @@ async function zoomBounds(page){
    return {x,y,width,height}
   })
   const box=await bounds(rail)
-  const vessel=await bounds(page.locator('#aiSpirit'))
   const bottom=await page.evaluate(()=>Math.max(...Array.from(document.querySelectorAll('#aiSpirit,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b'),e=>e.getBoundingClientRect().bottom)))
   const top=Math.max(page.viewportSize().height/2-108,Math.ceil(bottom+12))
   assert.deepEqual(box,{x:20,y:top,width:36,height:216})

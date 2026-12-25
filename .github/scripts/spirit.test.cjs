@@ -80,6 +80,7 @@ async function run(){
     super((records,observer)=>{
      const current=records.at(-1)
      if(current.target.matches('.spiritGlass')){
+      globalThis.observedGlass=current.isIntersecting?current.target:null
       if(globalThis.batchHide&&last?.isIntersecting&&!current.isIntersecting){
        records=[last,...records]
        globalThis.batchHide=false
@@ -314,6 +315,8 @@ async function run(){
  const loads=requests.filter(x=>x.endsWith('Nautilus_caps.webp')).length
  assert.equal(loads,1)
  await evaluate(()=>showPort(14,0,15))
+ // Reconnection can resolve before Chrome delivers the new visibility record.
+ await p.waitForFunction(()=>globalThis.observedGlass===document.querySelector('.spiritGlass'))
  const speeds=await evaluate(async()=>{
   const c=document.querySelector('.spiritGlass')
   globalThis.batchHide=true

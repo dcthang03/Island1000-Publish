@@ -19,15 +19,18 @@ export function refillPanel(session,refresh){
  dialog.innerHTML='<div class="rfHead"><div><small>PRIVATE SPIRIT</small><h2 id="refillTitle"></h2></div>'+
   '<button type="button" class="rfClose">×</button></div>'+
   '<section class="rfInvite" hidden><b></b><p></p><button type="button" class="rfApprove"></button><button type="button" class="rfDecline"></button></section>'+
+  '<div class="rfSummary" hidden></div><button class="rfUpgrade" type="button" hidden></button>'+
   '<div class="rfPrice"></div><div class="rfTrack"><i></i><b></b></div>'+
   '<div class="rfInputs"><label>USD<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0.00"></label>'+
-  '<label>Spirit (%)<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label></div>'+
+  '<label>Spirit (%)<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label>'+
+  '<label hidden>Spirit Units<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label></div>'+
   '<button class="rfFull" type="button"></button><dl></dl>'+
   '<p role="status"></p><div class="rfActions"><button class="rfHistory" type="button"></button>'+
   '<button type="button" class="rfPay"></button></div><div class="rfList" hidden></div>'
  const $=s=>dialog.querySelector(s)
- const [usd,percent]=dialog.querySelectorAll('input')
- const fields={usd,percent},full=$('.rfFull'),pay=$('.rfPay'),history=$('.rfHistory'),list=$('.rfList')
+ const upgrade=$('.rfUpgrade'),summary=$('.rfSummary')
+ const [usd,percent,units]=dialog.querySelectorAll('input')
+ const fields={usd,percent,units},full=$('.rfFull'),pay=$('.rfPay'),history=$('.rfHistory'),list=$('.rfList')
  const status=$('[role=status]'),rows=$('dl')
  const keys=['current','requested','added','after','charge']
  const cells={}
@@ -43,6 +46,7 @@ export function refillPanel(session,refresh){
   if(saved?.p_quote?.member===member&&saved.p_request)pending=saved
  }catch{/* Session storage can be unavailable. Keep the key in memory. */}
  const reason=code=>({
+  maximum:t('Đã có đủ sáu bình.','All six vessels unlocked.'),
   unavailable:t('Chưa mở bán Spirit.','Spirit sales are currently unavailable.'),
   unconfigured:t('Bình Spirit chưa được cấu hình.','Your Spirit vessel is not configured.'),
   disabled:t('Thanh toán đang tạm khóa.','Payments are currently disabled.'),
@@ -72,8 +76,8 @@ export function refillPanel(session,refresh){
   if(invitation.hidden){reviewed=null;return}
   const q=item.quote
   if(reviewed!==item.id)reviewed=null
-  $('.rfInvite b').textContent=t('Đề nghị nạp từ ICC','Refill offer from ICC')
-  $('.rfInvite p').textContent=q.current+'% → '+q.after+'% · +'+q.added+'% · '+t('Trừ từ ví của bạn ','From your wallet ')+'$'+q.charge+
+  $('.rfInvite b').textContent=q.mode==='upgrade'?t('Đề nghị mua bình trống','Empty vessel offer'):t('Đề nghị nạp từ ICC','Refill offer from ICC')
+  $('.rfInvite p').textContent=(q.mode==='upgrade'?q.count+' → '+q.next+' · ':q.current+' → '+q.after+' · +'+q.added+' Spirit · ')+t('Trừ từ ví của bạn ','From your wallet ')+'$'+q.charge+
    ' · '+t('Hết hạn ','Expires ')+new Date(item.expires).toLocaleString(islandLocale.locale)
   approve.textContent=reviewed?t('Xác nhận trả ','Confirm payment ')+'$'+q.charge:t('Xem đề nghị','Review offer')
   decline.textContent=t('Từ chối','Decline')
@@ -83,12 +87,12 @@ export function refillPanel(session,refresh){
   const item=snapshot?.inbox?.invitation
   if(!item||busy||pending||confirmed||answering)return
   if(accept&&reviewed!==item.id){reviewed=item.id;showOffer();return}
-  reviewed=null;answering=busy=true;clear();receipt=null;mode='';usd.value=percent.value=''
+  reviewed=null;answering=busy=true;clear();receipt=null;mode='';usd.value=percent.value=units.value=''
   render(null,'')
   let message
   try{
    const r=await islandData.wallet('spirit_refill_decide',member,{p_id:item.id,p_quote:item.quote,p_accept:accept})
-   message=r.status==='posted'?t('Đã nạp Spirit · ','Refilled · ')+r.id:r.status==='declined'?t('Đã từ chối.','Declined.'):
+   message=r.status==='posted'?t('Giao dịch thành công · ','Transaction successful · ')+r.id:r.status==='declined'?t('Đã từ chối.','Declined.'):
     r.status==='expired'?t('Đề nghị đã hết hạn.','Offer expired.'):reason(r.status)||reason('changed')
    if(['posted','declined','expired','changed'].includes(r.status)&&snapshot.inbox?.invitation?.id===item.id){
     snapshot={...snapshot,inbox:{...snapshot.inbox,invitation:null}}
@@ -103,21 +107,35 @@ export function refillPanel(session,refresh){
   showOffer()
   const s=snapshot?.sale
   const frozen=busy||confirmed||!!pending
+  const p=snapshot?.personal,count=p?.count
+  const buying=q?.mode==='upgrade'
+  dialog.toggleAttribute('data-multi',!!count)
+  summary.hidden=upgrade.hidden=units.parentElement.hidden=!count
+  if(count){
+   $('#refillTitle').textContent=t('Quản lý Spirit','Spirit Management')
+   full.textContent=t('Nạp đầy tất cả bình','Fill all vessels')
+   summary.textContent=count+'/6 · '+p.balance+' / '+p.capacity+' Spirit Units'+
+    (s.pending?' · '+t('Khả dụng ','Available ')+p.available:'')+
+    (!s.configured?' · '+t('Chưa đặt hệ số','Rate not set'):'')
+   upgrade.disabled=!!(frozen||count>=6||!s.upgradePrice||!s.enabled||!s.configured||p.status==='Locked')
+   upgrade.textContent=count>=6?reason('maximum'):t('Mua thêm 1 bình trống','Buy one empty vessel')+' · '+
+    (s.upgradePrice?'$'+s.upgradePrice:t('Chưa mở bán','Not for sale'))
+  }
   const blocked=!s?.price||!s.configured||s.fullNow||s.pending||snapshot?.personal.status==='Locked'
   $('.rfPrice').textContent=t('Giá bình đầy','Full vessel price')+' · '+(s?.price?'$'+s.price:'—')
   for(const k in fields)fields[k].disabled=!!(frozen||blocked||!s[k])
   full.disabled=!!(frozen||blocked||!s.full)
   full.setAttribute('aria-pressed',String(mode==='full'))
-  const values=q??{current:s?.level??snapshot?.personal.pct}
-  for(const k of keys)cells[k].textContent=values[k]==null?'—':k==='charge'?'$'+values[k]:values[k]+'%'
-  $('.rfTrack i').style.width=(Number(values.current)||0)+'%'
-  $('.rfTrack b').style.width=(Number(values.after??values.current)||0)+'%'
+  const values=buying?{current:p.balance,after:p.balance,added:'0',charge:q.charge}:q??{current:s?.level??p?.pct}
+  for(const k of keys)cells[k].textContent=values[k]==null?'—':k==='charge'?'$'+values[k]:values[k]+(count?' U':'%')
+  $('.rfTrack i').style.width=(Number(values.current)||0)/(count||1)+'%'
+  $('.rfTrack b').style.width=(Number(values.after??values.current)||0)/(count||1)+'%'
   pay.disabled=busy||(!pending&&(!quote||code!=='ready'||!s?.enabled))
   pay.textContent=busy?t('Đang xử lý…','Processing…'):pending?t('Thử lại cùng mã','Retry same request'):
-   confirmed?t('Xác nhận trả ','Confirm payment ' )+'$'+q.charge:t('Xem lại','Review')
+   confirmed?t('Xác nhận trả ','Confirm payment ' )+'$'+q.charge:buying?t('Xem lại đơn mua bình','Review vessel purchase'):t('Xem lại','Review')
   history.disabled=busy
   history.textContent=confirmed?t('Sửa','Edit'):t('Lịch sử','History')
-  status.textContent=text||reason(code)||(changed?reason('changed'):q?.limited?
+  status.textContent=text||reason(code)||(changed?reason('changed'):buying?t('Bình mới trống. Số dư Spirit giữ nguyên.','The new vessel is empty. Your balance stays the same.'):q?.limited?
    t('Chỉ tính tiền cho phần còn trống.','Only the available space is charged.'):'')
  }
  function clear(){
@@ -127,22 +145,24 @@ export function refillPanel(session,refresh){
   clear()
   if(!dialog.open||busy)return
   if(pending)return render(pending.p_quote,'',t('Chưa rõ kết quả. Thử lại cùng mã để tránh trừ hai lần.','Result unknown. Retry with the same ID to avoid a duplicate.'))
-  if(receipt)return render(receipt.quote,'',t('Đã nạp thành công · ','Refill successful · ')+receipt.id)
+  if(receipt)return render(receipt.quote,'',t('Giao dịch thành công · ','Transaction successful · ')+receipt.id)
   const s=snapshot?.sale
-  if(mode&&(!s?.[mode]||!s.price)){mode='';usd.value=percent.value=''}
+  if(mode==='upgrade'?!s?.upgradePrice:mode&&(!s?.[mode]||!s.price)){mode='';usd.value=percent.value=units.value=''}
   // The booked balance can be full while reservations leave 0% available.
   // Match the server's precedence so a hold is never labelled as a full vessel.
   const issue=snapshot?.personal.status==='Locked'?'locked':!s?.configured?'unconfigured':
    s.pending?'pending':s.fullNow?'full':!s.price||!s.usd&&!s.percent&&!s.full?'unavailable':null
-  if(issue)return render(null,issue)
+  if(issue&&mode!=='upgrade')return render(null,issue)
   if(!mode)return render(null,s.enabled?'':'disabled')
-  const value=mode==='full'?'':fields[mode].value.trim().replace(',','.')
-  if(mode!=='full'){
+  const value=mode==='full'||mode==='upgrade'?'':fields[mode].value.trim().replace(',','.')
+  if(mode!=='full'&&mode!=='upgrade'){
    const other=mode==='usd'?percent:usd
    const valid=/^[0-9]{1,16}([.][0-9]{1,8})?$/.test(value)
    other.value=valid?convertRefill(mode,value,s.price):''
+   if(mode!=='units')units.value=mode==='usd'?percent.value:value
+   if(mode==='units')percent.value=value
    if(!other.value)return render(null,value?'invalid_amount':'')
-  }else usd.value=percent.value=''
+  }else usd.value=percent.value=units.value=''
   const id=seq
   render(null,'',t('Đang lấy báo giá…','Getting quote…'))
   timer=setTimeout(async()=>{
@@ -151,7 +171,7 @@ export function refillPanel(session,refresh){
     if(signal.aborted||id!==seq)return
     const q=result.quote
     if(q&&q.member!==member)throw Error()
-    if(q&&mode==='full'){usd.value=q.charge;percent.value=q.added}
+    if(q&&mode==='full'){usd.value=q.charge;percent.value=units.value=q.added}
     if(result.status==='ready'&&q)quote=q
     render(q,result.status)
    }catch{if(!signal.aborted&&id===seq)render(null,'offline')}
@@ -163,6 +183,7 @@ export function refillPanel(session,refresh){
  }
  for(const k in fields)fields[k].oninput=()=>input(k)
  full.onclick=()=>input('full')
+ upgrade.onclick=()=>input('upgrade')
  function forget(){
   pending=null
   try{sessionStorage.removeItem(key)}catch{/* No persistent storage. */}
@@ -184,8 +205,8 @@ export function refillPanel(session,refresh){
    if(signal.aborted)return
    busy=false
    if(result.status==='posted'&&result.id){
-    receipt=result;forget();clear();mode='';usd.value=percent.value=''
-    render(result.quote,'',t('Đã nạp thành công · ','Refill successful · ')+result.id)
+    receipt=result;forget();clear();mode='';usd.value=percent.value=units.value=''
+    render(result.quote,'',t('Giao dịch thành công · ','Transaction successful · ')+result.id)
     refresh()
    }else{
     forget();clear()
@@ -212,7 +233,7 @@ export function refillPanel(session,refresh){
    for(const r of result.items){
     if(r.member!==member)continue
     const line=document.createElement('p')
-    const label={ADMIN_GIFT:t('Quà tặng','Gift'),BULK_GIFT:t('Quà tặng hàng loạt','Bulk gift'),
+    const label={BUY_VESSEL:t('Mua bình','Vessel purchase'),GIFT_VESSEL:t('Tặng bình','Vessel gift'),ADMIN_GIFT:t('Quà tặng','Gift'),BULK_GIFT:t('Quà tặng hàng loạt','Bulk gift'),
      ADMIN_PAID:t('Đề nghị đã xác nhận','Approved offer'),SELF_REFILL:t('Tự nạp','Self refill')}[r.kind]
     const delta=r.added_pct==null?'—':'+'+String(r.added_pct).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')+'%'
     line.textContent=[new Date(r.at).toLocaleString(islandLocale.locale),label,delta,'$'+r.charge].filter(Boolean).join(' · ')+'\n'+r.id
@@ -237,14 +258,16 @@ export function refillPanel(session,refresh){
  return {
   open(){
    if(dialog.open||signal.aborted)return
-   mode='';receipt=null;changed=false;usd.value=percent.value=''
+   mode='';receipt=null;changed=false;usd.value=percent.value=units.value=''
    dialog.showModal();schedule()
   },
   update(next){
    const previous=snapshot
    snapshot=next
    if(!dialog.open||busy||pending)return
-   if(JSON.stringify(previous?.sale)!==JSON.stringify(next.sale)||previous?.personal.status!==next.personal.status){
+   if(JSON.stringify(previous?.sale)!==JSON.stringify(next.sale)||previous?.personal.status!==next.personal.status||
+      JSON.stringify(previous?.inbox)!==JSON.stringify(next.inbox)){
+    receipt=null
     changed=!!mode
     schedule()
     if(!list.hidden)void showHistory(0)

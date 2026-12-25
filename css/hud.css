@@ -628,3 +628,15 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 #spiritRefill .rfInvite{padding:12px;border-radius:12px;background:#283838;border:1px solid #bf9856;margin:12px 0}
 #spiritRefill .rfInvite p{color:#ffe2a1;margin:4px 0 12px}
 #spiritRefill .rfInvite button{margin-right:8px}
+/* The measured border box includes five equal gutters even with one vessel. */
+.hudPC #aiSpirit[data-multi]{
+ left:var(--spirit-left);width:var(--spirit-width);top:var(--spirit-top);
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 2%;padding:0;margin:0;border:0
+}
+.hudPC #aiSpirit[data-multi] .aiBottle{width:100%;height:auto;aspect-ratio:3/10}
+.hudPC:has(#aiSpirit[data-multi]:not([hidden])) #spiritVessel[data-live] .spiritHome{margin-left:var(--row-end,calc(100% + 24px))}
+#aiSpirit[data-multi] :is(.aiGift,.aiInvitation){left:var(--spirit-notice,calc(100% + 12px))}
+#spiritRefill [hidden]{display:none!important}
+#spiritRefill .rfSummary{font-variant-numeric:tabular-nums;margin-bottom:8px}
+#spiritRefill .rfUpgrade{width:100%;margin:4px 0 12px}
+#spiritRefill[data-multi] .rfInputs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
