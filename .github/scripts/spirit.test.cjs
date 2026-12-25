@@ -199,7 +199,7 @@ async function run(){
   await p.waitForFunction(w=>mapViewport.w===w,width)
   await evaluate(()=>{mpInfo.total(2);showPort(14,0,15)})
   await settle()
-  const [face,tube,wallet,brand,time,bar,rail]=await Promise.all(['#captainControl','.spiritGlass','#walletBalance','#hudIdentity','#gameClock','#mpBar','#mapZoom'].map(s=>$(s).boundingBox()))
+  const [face,tube,wallet,brand,time,bar,rail]=await Promise.all(['#captainControl','.spiritGlass','#walletBalance','#hudIdentity','#gameClock','#minimap','#mapZoom'].map(s=>$(s).boundingBox()))
   layout.push({width,face,tube,wallet,brand,time,bar,rail})
   const mid=r=>r.x+r.width/2
   assert.equal(face.x,24);assert.equal(face.y,20);assert.equal(face.height,60)
@@ -207,6 +207,8 @@ async function run(){
   assert.ok(wallet.x>face.x+face.width&&wallet.x+wallet.width<brand.x)
   assert.ok(mid(brand)===width/2&&mid(time)===width/2&&brand.y+brand.height<time.y)
   assert.ok(bar.x>time.x+time.width&&bar.y+bar.height<rail.y)
+  assert.equal(await $('#mpBar').isVisible(),false)
+  assert.equal(await $('#chartStatus').isVisible(),true)
   assert.equal(await $('#walletName').textContent(),'Hạ Vy')
   assert.equal(await $('canvas').first().evaluate(()=>document.elementFromPoint(300,240).id),'view')
   await shot('HUD-'+width)
@@ -221,6 +223,7 @@ async function run(){
   const chat=await $('.npc-dialog').boundingBox()
   const zoom=await $('#mapZoom').boundingBox()
   assert.ok(zoom.x+zoom.width+8<=chat.x)
+  assert.ok(bar.y+bar.height+24<chat.y)
   if(width===1920)await shot('NPC')
   await evaluate(()=>v.chat.reset())
  }
@@ -268,6 +271,8 @@ async function run(){
  const count=await evaluate(()=>paintLog.length)
  await p.waitForTimeout(300)
  assert.equal(await evaluate(()=>paintLog.length),count)
+ // The glass contrast fixtures explicitly require the owner's manual pan setting.
+ await evaluate(()=>{configureCamera({...cameraDefaults,dayLock:false});draw()})
  for(const [label,x,y] of [['ocean',210,320],['land',290,-160]]){
   await p.evaluate(([x,y])=>showPort(16,x,y),[x,y])
   await p.waitForTimeout(650)

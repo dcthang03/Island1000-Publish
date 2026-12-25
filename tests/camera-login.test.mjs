@@ -36,8 +36,8 @@ test('CAMERA-01: first controlled login centers the actor at the exact third zoo
  actor.position=[90,90];c.update(.1)
  assert.equal(cameraSlide,null,'finding a moving character never locks the camera after arrival')
  const room=read('js/characters/crowd/room.js')
- assert.match(room,/this\.encounters\.manualCamera\(\);this\.link\?\.unfollow\(\)\s*if\(syncNightCamera\(\)\)zoomToLevel\(3\)\s*else this\.camera\.focus\(3\)/)
- assert.match(room,/if\(this\.focusOnJoin&&f\.active&&this\.actor\)\{[^]*?else this\.camera\.focus\(3\)\s*\}\s*this\.focusOnJoin=false/)
+ assert.ok(room.includes("focusResident(this.camera,'find')"))
+ assert.ok(room.includes("focusResident(this.camera,'login')"))
 })
 test('CAMERA-01: zoom rail has four unlabeled clickable stops and keeps its plus/minus',()=>{
  const app=read('js/app.js'),css=read('css/hud.css')

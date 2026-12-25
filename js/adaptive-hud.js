@@ -74,7 +74,7 @@
    if(el.matches('#captainTools,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle *'))dockRight=Math.max(dockRight,r.right)
    // Fixed controls take priority over every expansion, even if the
    // browser is now too small for the original controls themselves.
-   if(el.matches('#captainTools,#hudTime,#hudIdentity,#mpBar,#places,#mapZoom,#zoom,#aiSpirit')){
+   if(el.matches('#captainTools,#hudTime,#hudIdentity,#mpBar,#minimap,#places,#mapZoom,#zoom,#aiSpirit')){
     if(r.right>bounds.right||r.bottom>bounds.bottom||base.some(b=>
      r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))blocked=true
     base.push(r)
@@ -175,7 +175,8 @@
    '#zoom,#archive,#clouds',
    '.build,#library,#detail,#work,#back,#mpCancel',
    '#blueprint,.orbit',
-   '#room>.title,#floors,#spiritStation'
+   '#room>.title,#floors,#spiritStation',
+   '#minimap,#mpBar'
   ]
   const panels='#mapZoom,#mpBar,#toast,#mpDebug,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
   const selector=[...docks,panels,...baseDocks].join(',')
@@ -239,7 +240,7 @@
    for(const [el,group] of parts){
     // Wall slides in from outside the viewport. Its open state schedules the
     // measurement at the settled position, never at a transient animation frame.
-    if(el.matches(critical)||el.matches('#room,#resident:not([data-state=open]),.miOut'))continue
+    if(el.matches(critical)||el.matches('#islandAtlas,#room,#resident:not([data-state=open]),.miOut'))continue
     if(el.matches('#office[open],#mapContextMenu,.ghChat,.ghInvite')&&
        el.getAnimations().some(a=>a.animationName&&a.playState==='running')){
      if(restoring)return false

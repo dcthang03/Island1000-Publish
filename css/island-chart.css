@@ -1,0 +1,45 @@
+/* The chart and the live connection details share one fixed dock. Keep
+   #hudTop untransformed: it's also the ancestor of the left zoom rail. */
+#minimap[hidden],#minimap [hidden],#islandAtlas [hidden],#islandAtlas:not([open]),
+body[data-chart][data-chart-icon]:not([data-chart-details]) #hudTop>#mpBar{display:none!important}
+#minimap,#islandAtlas{
+ color:#fff4d8;background:linear-gradient(135deg,#213e46,#102832);
+ border:1px solid #e2c584a8;border-radius:16px;box-shadow:0 8px 28px #031c304d,inset 0 0 0 3px #081f2961;
+ box-sizing:border-box;font:500 14px/1.4 system-ui;overflow:hidden
+}
+#minimap{position:fixed;top:var(--chart-y);right:var(--chart-x);width:var(--chart-width);z-index:13;pointer-events:auto}
+#minimap canvas{display:block;width:100%;height:var(--chart-height);box-sizing:border-box;border-bottom:1px solid #b99f6c}
+#minimap nav,.chartBar,#chartSites{display:flex;align-items:center;gap:6px}
+#minimap nav{justify-content:flex-end;height:38px;padding:0 6px}
+#minimap button,#islandAtlas button{
+ background:#ffffff0b;color:inherit;border:1px solid #dfcca238;min-width:30px;height:30px;
+ padding:0 8px;border-radius:9px;font:inherit;cursor:pointer;white-space:nowrap;flex:none
+}
+#minimap button{font-size:18px;padding:0}
+:is(#minimap,#islandAtlas) button:enabled:hover{background:#fff2}
+#minimap #chartStatus{margin-right:auto;color:#f7bf61}
+body:has(#mpBar[data-state=online]) #chartStatus{color:#8ce9ba}
+body:has(#mpBar[data-state=offline],#connection:is([data-state=error],[data-state=stale])) #chartStatus{color:#ff927f}
+body.hudPC[data-chart] #hudTop>#mpBar{
+ position:fixed;top:var(--chart-y);right:calc(var(--chart-x) + var(--chart-width) + 12px);width:228px;pointer-events:auto
+}
+body[data-chart] #resident{top:var(--chart-reserve);max-height:calc(100dvh - var(--chart-reserve) - 24px)}
+body.hudPC[data-chart] :is(.ghChat,.npc-dialog){max-height:calc(100dvh - var(--chart-reserve) - 150px);overflow-y:auto}
+body[data-chart][data-chart-bottom] #minimap,body.hudPC[data-chart][data-chart-bottom] #hudTop>#mpBar{bottom:var(--chart-y);top:auto}
+body[data-chart][data-chart-bottom] #resident{top:auto;bottom:var(--chart-reserve)}
+body.hudPC[data-chart][data-chart-bottom] :is(.ghChat,.npc-dialog){bottom:var(--chart-reserve)}
+body.hudPC[data-chart][data-chart-bottom] #zoom{right:calc(var(--hud-right) + var(--chart-width) + var(--chart-x) + 48px)}
+#islandAtlas[open]{
+ width:min(94vw,1660px);height:min(90dvh,1060px);max-width:none;max-height:none;
+ padding:12px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;margin:auto;
+ position:fixed;inset:0;pointer-events:auto
+}
+#islandAtlas::backdrop{background:#041a25ab}
+#islandAtlas canvas{width:100%;height:100%;min-width:0;min-height:0;cursor:crosshair;touch-action:none;border-radius:8px}
+#islandAtlas canvas:active{cursor:grabbing}
+.chartBar strong{font:600 22px Georgia,serif;letter-spacing:.04em;color:#efd495;margin-right:auto}
+#chartSites{overflow-x:auto;scrollbar-width:thin}
+#chartNav span{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#islandAtlas button:disabled{opacity:.48;cursor:default}
+#islandAtlas #chartGo{background:#f1d590;color:#173139;font-weight:700;padding-inline:20px}
+#islandAtlas #chartClose{font-size:22px}

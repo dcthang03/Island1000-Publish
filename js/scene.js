@@ -170,25 +170,49 @@ function boundedCamera(pos,zoom){
 function stopCameraSlide(){cameraSlide=null}
 // Clock phase comes from the server window; retain the last confirmed phase
 // during a temporary clock fetch failure. Watch mode uses the resident too.
+function configureCamera(config){
+ if(!desktopHUD||JSON.stringify(config)===JSON.stringify(nightCamera.config))return
+ zoomLevels.splice(0,4,...config.zoom.map(x=>x*baseCameraScale))
+ nightCamera.configure(config)
+ shownZoom=undefined
+ invalidate()
+}
+function focusResident(controller,preset){
+ if(!desktopHUD)return controller.focus(3)
+ const locked=syncNightCamera()
+ const level=nightCamera.limit(nightCamera.config[preset])
+ if(!locked){nightCamera.setLevel(level);return controller.focus(level)}
+ nightCamera.center=null
+ zoomToLevel(level)
+ invalidate()
+}
 function syncNightCamera(){
  const v=npcSystem?.control
  const actor=desktopHUD&&v?.ready&&v.link?.online?v.actor:null
  const phase=typeof islandClock==='undefined'?null:islandClock.read()?.light?.phase
- if(nightCamera.sync(actor,phase)){
+ const detail=!!((typeof visiting!=='undefined'&&visiting)||(typeof draft!=='undefined'&&draft))
+ if(nightCamera.sync(actor,phase,detail)&&!detail){
   stopCameraSlide()
-  v?.camera?.free()
-  v?.encounters?.manualCamera()
-  v?.link?.unfollow()
+  if(nightCamera.locked){
+   v?.camera?.free()
+   v?.encounters?.manualCamera()
+   v?.link?.unfollow()
+  }else if(actor){
+   Object.assign(camera,boundedCamera(camera.pos,zoomLevels[nightCamera.level-1]*cameraZoom.overview()))
+  }
   shownZoom=undefined
   invalidate()
  }
  return nightCamera.locked
 }
 function applyNightCamera(){
- if(!syncNightCamera())return false
+ const locked=syncNightCamera(),jump=nightCamera.jumped()
+ if(nightCamera.suspended||!locked&&!(jump&&nightCamera.config.afterTeleport))return false
+ if(jump)nightCamera.center=null
  stopCameraSlide()
  const target=nightCamera.view(project,cameraZoom.overview(),zoomLevels)
  Object.assign(camera,boundedCamera(target.pos,target.scale))
+ if(nightCamera.moving)invalidate()
  return true
 }
 function setCamera(pos,scale=camera.scale){
@@ -199,7 +223,7 @@ function setCamera(pos,scale=camera.scale){
  return true
 }
 function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt){
- if(syncNightCamera())return false
+ if(syncNightCamera()||nightCamera.actor)return false
  const scale=clamp(camera.scale*f,minZoom(),maxCameraZoom)
  // Keep the projected point under the moving midpoint of a pinch.
  const anchor=project(worldAt(previousPt))
@@ -214,6 +238,8 @@ function nextZoomLevel(direction){
  if(cameraSlide?.level)return cameraSlide.level+direction
  // Find, overview and other camera presets may land between or outside the stops.
  const ratio=camera.scale/cameraZoom.overview()
+ if(ratio<zoomLevels[nightCamera.min-1]&&direction>0)return nightCamera.min
+ if(ratio>zoomLevels[nightCamera.max-1]&&direction<0)return nightCamera.max
  return direction>0?zoomLevels.filter(value=>value<=ratio+1e-8).length+1
   :zoomLevels.filter(value=>value<ratio-1e-8).length
 }
@@ -222,9 +248,11 @@ function zoomToLevel(level){
   if(nightCamera.setLevel(level)){syncCameraHUD();invalidate()}
   return
  }
+ if(level<nightCamera.min||level>nightCamera.max)return
  if(!zoomLevels[level-1]||cameraSlide?.level===level||!cameraSlide&&zoomLevelAt(camera.scale)===level)return
  const pos=camera.pos.slice()
  if(!slideCamera(()=>({pos,scale:zoomLevels[level-1]*cameraZoom.overview()}),null,zoomDuration))return
+ nightCamera.setLevel(level)
  cameraSlide.level=level
  syncCameraHUD()
 }
@@ -234,23 +262,23 @@ function syncCameraHUD(){
  const locked=syncNightCamera()
  const goal=locked?zoomLevels[nightCamera.level-1]*cameraZoom.overview():cameraSlide?.level?cameraSlide.to.scale:camera.scale
  const ratio=goal/cameraZoom.overview()
- const stamp=ratio+'/'+locked
+ const stamp=ratio+'/'+locked+'/'+globalThis.islandChart?.handles('fit')
  if(stamp===shownZoom)return
  shownZoom=stamp
  const level=locked?nightCamera.level:cameraSlide?.level??zoomLevelAt(goal)
  $('#mapZoom').classList.toggle('nightLocked',locked)
- $('#mapZoom').setAttribute('aria-label',locked?(islandLocale.lang==='en'?'Night camera locked':'Camera ban đêm · Khóa theo nhân vật'):(islandLocale.lang==='en'?'Map zoom':'Thu phóng bản đồ'))
+ $('#mapZoom').setAttribute('aria-label',locked?(islandLocale.lang==='en'?'Following character':'Khóa theo nhân vật'):(islandLocale.lang==='en'?'Map zoom':'Thu phóng bản đồ'))
  for(const b of $$('#places button')){
-  if(locked){b.dataset.nightDisabled='true';b.setAttribute('aria-disabled','true')}
+  if(locked&&!globalThis.islandChart?.handles(b.id)){b.dataset.nightDisabled='true';b.setAttribute('aria-disabled','true')}
   else if(b.dataset.nightDisabled){delete b.dataset.nightDisabled;b.removeAttribute('aria-disabled')}
  }
  for(const stop of $$('#mapZoom [data-zoom-level]')){
-  stop.disabled=locked&&Number(stop.dataset.zoomLevel)<3
+  stop.disabled=Number(stop.dataset.zoomLevel)<nightCamera.min||Number(stop.dataset.zoomLevel)>nightCamera.max
   const active=String(Number(stop.dataset.zoomLevel)===level)
   if(stop.getAttribute('aria-pressed')!==active)stop.setAttribute('aria-pressed',active)
  }
- $('#zoomOut').disabled=locked?level===3:ratio<=zoomLevels[0]+1e-8
- $('#zoomIn').disabled=locked?level===4:ratio>=zoomLevels.at(-1)-1e-8
+ $('#zoomOut').disabled=locked?level===nightCamera.min:ratio<=zoomLevels[nightCamera.min-1]+1e-8
+ $('#zoomIn').disabled=locked?level===nightCamera.max:ratio>=zoomLevels[nightCamera.max-1]-1e-8
 }
 function slideCamera(destination,done,duration=740){
  if(syncNightCamera())return false
@@ -379,6 +407,7 @@ function draw(){
   Object.assign(camera,boundedCamera(camera.pos,camera.scale))
  }
  syncCameraHUD()
+ globalThis.islandChart?.update(npcSystem?.control)
  renderer.draw(panels())
  buildingInteractions.layout()
  overlay(performance.now());drawn++

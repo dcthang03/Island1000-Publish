@@ -20,8 +20,8 @@ function setup(){
 }
 test('CAMERA-NIGHT-01: sunset locks at 3, level 4 works, tracks interpolated resident position',()=>{
  const s=setup(),{api,lock,camera,actor}=s
- assert.equal(api.applyNightCamera(),false)
- api.setCamera([99,99],7)
+ assert.equal(api.applyNightCamera(),true)
+ assert.equal(api.setCamera([99,99],7),false)
  s.phase('NIGHT');assert.equal(api.applyNightCamera(),true);api.syncCameraHUD()
  assert.equal(lock.level,3);assert.equal(camera.scale,20.944)
  assert.deepEqual(Array.from(camera.pos),[20,28.94])
@@ -38,10 +38,11 @@ test('CAMERA-NIGHT-01: sunset locks at 3, level 4 works, tracks interpolated res
  assert.equal(api.zoomBy(.1),false)
  api.zoomToLevel(1);api.applyNightCamera();assert.equal(lock.level,4)
  api.zoomToLevel(3);api.applyNightCamera();api.zoomToLevel(2);assert.equal(lock.level,3)
- assert.equal(s.free(),1,'normal follow canceled only on phase transition')
+ assert.equal(s.free(),2,'normal follow canceled only on phase transition')
 })
 test('CAMERA-NIGHT-01: dawn unlocks, missing clock retains confirmed night, next sunset resets to 3',()=>{
  const s=setup(),{api,lock,camera}=s
+ lock.configure({...lock.config,dayLock:false,dayMin:1})
  s.phase('NIGHT');api.applyNightCamera();api.zoomToLevel(4)
  s.phase(null);api.applyNightCamera();assert.equal(lock.locked,true);assert.equal(lock.level,4)
  s.phase('DAY');assert.equal(api.applyNightCamera(),false);api.syncCameraHUD()
@@ -52,7 +53,28 @@ test('CAMERA-NIGHT-01: dawn unlocks, missing clock retains confirmed night, next
 })
 test('CAMERA-NIGHT-01: controls preserve movement and prevent panning, renderer applies lock before any slide',()=>{
  const controls=read('js/controls.js')
- assert.match(controls,/else if\(!syncNightCamera\(\)\)\{\s*setCamera\(/)
- assert.match(controls,/if\(syncNightCamera\(\)\)\{e\.preventDefault\(\);e\.stopImmediatePropagation\(\)\}/)
+ assert.match(controls,/else if\(!syncNightCamera\(\)&&nightCamera.canPan\)\{\s*setCamera\(/)
+ assert.match(controls,/if\(!syncNightCamera\(\)\)return\s+e.preventDefault\(\);e.stopImmediatePropagation\(\)/)
  assert.match(src,/if\(!applyNightCamera\(\)\)\{\s*if\(cameraSlide\)stepCamera\(\)/)
+})
+test('Damping is time based, stops at rest, snaps on teleport and returns from interiors',()=>{
+ function simulate(n){
+  const {lock,actor}=setup()
+  lock.sync(actor,'DAY')
+  const view=t=>lock.view(p=>p,1,[4,6,10,16],t)
+  view(0)
+  actor.renderPosition=[22,30]
+  for(let i=1;i<=n;i++)view(i*100/n)
+  const x=lock.center[0]
+  assert.ok(x>21&&x<22)
+  assert.equal(view(1000).pos[0],22)
+  assert.equal(lock.moving,false)
+  actor.renderPosition=actor.position=[120,80]
+  assert.equal(view(1001).pos[0],120)
+  lock.setLevel(4);lock.sync(actor,'DAY',true);assert.equal(lock.locked,false)
+  lock.sync(actor,'DAY');assert.equal(lock.locked,true);assert.equal(lock.level,4)
+  lock.configure({...lock.config,dayMax:3});lock.sync(actor,'DAY');assert.equal(lock.level,3)
+  return x
+ }
+ assert.ok(Math.abs(simulate(3)-simulate(12))<1e-9)
 })

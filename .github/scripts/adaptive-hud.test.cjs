@@ -206,7 +206,7 @@ async function play(browser){
  await page.waitForFunction(()=>rendered)
  await page.addScriptTag({url:'http://localhost:18983/data/demo.js'})
  await page.evaluate(async()=>{
-  entries=demoVillage.filter(completed).slice(0,1).map(hydrate)
+  entries=demoVillage.filter(completed).map(hydrate).filter(e=>Math.max(...models[e.residence.modelId].blocks.map(b=>b[4]))>=2).slice(0,1)
   state=contextFor(entries)
   await refresh()
   mpInfo.init(()=>{})
@@ -239,6 +239,7 @@ async function play(browser){
  const rail=page.locator('#mapZoom')
  const fixed=await rail.boundingBox()
  await page.evaluate(()=>{
+  configureCamera({...cameraDefaults,lock:false});draw()
   const r=houseBounds(entries[0])
   const p=worldAt([(r.left+r.right)/2,(r.top+r.bottom)/2])
   setCamera(project(p),cameraZoom.overview()*zoomLevels[2]);draw()
@@ -251,7 +252,7 @@ async function play(browser){
  await page.keyboard.press('Escape')
  await resize(page,1920,1080,full)
  assert.ok(await page.evaluate(()=>buildingInteractions.target===entries[0]))
- await page.evaluate(()=>{buildingInteractions.close();roomView.focus()})
+ await page.evaluate(()=>{buildingInteractions.close();configureCamera(cameraDefaults);roomView.focus()})
  await page.waitForFunction(()=>!cameraSlide)
  assert.equal(await level(),3)
  console.log('PASS rendered world, login zoom, Building Info, retained selection and find')
@@ -269,7 +270,7 @@ async function play(browser){
   await page.locator('[data-zoom-level="4"]').click()
   await page.waitForFunction(()=>!cameraSlide)
   assert.equal(await level(),4)
-  assert.equal(await page.locator('[data-zoom-level="1"]').isDisabled(),phase==='NIGHT')
+  assert.equal(await page.locator('[data-zoom-level="1"]').isDisabled(),true)
   await resize(page,520,390,world)
   const before=await page.evaluate(()=>[lastFx,...roomView.world.people.map(a=>a.phase)])
   const no=phase==='DAY'?2:3
@@ -283,6 +284,130 @@ async function play(browser){
   assert.equal(await level(),4)
   console.log('PASS',phase,'camera, game loop, NPC and resident updates over intercepted WebSocket')
  }
+ await page.waitForFunction(()=>!nightCamera.moving)
+ const mini=page.locator('#minimap'),atlas=page.locator('#islandAtlas')
+ await mini.waitFor()
+ const canvas=atlas.locator('canvas')
+ const mapButton=page.locator('#chartOpen')
+ for(const [w,h] of [[1920,1080],[2560,1440],[3840,2160]]){
+  await resize(page,w,h,full)
+  const r=await mini.boundingBox()
+  assert.equal(r.x+r.width,w-24);assert.equal(r.y,20);assert.equal(r.width,216)
+  await page.keyboard.press('Tab');await atlas.waitFor()
+  const view=await page.evaluate(()=>JSON.stringify(camera))
+  await page.locator('#chartMore').click()
+  const b=await canvas.boundingBox()
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down()
+  await page.mouse.move(b.x+b.width*.7,b.y+b.height*.44,{steps:4});await page.mouse.up()
+  await page.keyboard.press('Tab');await atlas.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(()=>JSON.stringify(camera)),view)
+ }
+ await resize(page,1920,1080,full)
+ await page.evaluate(()=>{
+  const form=document.createElement('form')
+  form.id='chartTest';form.innerHTML='<input><input>'
+  document.body.append(form);form.firstChild.focus()
+ })
+ await page.keyboard.press('Tab')
+ assert.ok(!await atlas.isVisible())
+ await page.evaluate(()=>document.getElementById('chartTest').remove())
+ await page.locator('#chartFold').click();assert.equal(await mini.locator('canvas').isVisible(),false)
+ await page.locator('#chartFold').click()
+ await page.locator('#chartStatus').click();await page.locator('#mpBar').waitFor()
+ await page.locator('#chartStatus').click()
+ await mapButton.click()
+ await canvas.click({position:{x:325,y:320}})
+ assert.ok(await page.locator('#chartClear').isEnabled())
+ await page.locator('#chartClear').click()
+ await page.locator('#chartSites button').first().click()
+ assert.equal(packets.filter(op=>op==='point').length,0)
+ console.log('Route',await page.locator('#chartNav span').textContent())
+ await resize(page,480,320,world)
+ await resize(page,1920,1080,full)
+ assert.ok(await atlas.isVisible()&&await page.locator('#chartClear').isEnabled())
+ await page.locator('#chartClose').click()
+ assert.equal(await page.evaluate(()=>{
+  const p=roomView.actor.position.slice()
+  const cmd=roomView.link.intent
+  const push=cmd.push,actions=[]
+  cmd.push=(type,payload)=>actions.push({type,payload})
+  islandChart.open()
+  document.querySelector('#chartGo').click()
+  cmd.push=push
+  return actions.length===1&&['point','door'].includes(actions[0].type)&&dist(p,roomView.actor.position)===0
+ }),true)
+ await page.evaluate(async()=>{
+  await visit(entries[0])
+  if(nightCamera.locked||!visiting)throw Error('detail view')
+  document.querySelector('#interior').click()
+  const floors=document.querySelectorAll('[data-floor]')
+  if(floors.length<2)throw Error('need multi-storey fixture')
+  floors[1].click()
+  if(floorNo!==2||!interiorActive())throw Error('second storey')
+  hideFloor();await leave();draw()
+  if(!nightCamera.locked||nightCamera.level!==4)throw Error('resume lock')
+ })
+ console.log('PASS confirmed go-to, multiple floors and return to locked level 4')
+ await page.evaluate(()=>{
+  globalThis.fixtureSettings={member:'test',revision:10,camera:{...cameraDefaults,nightMin:2},map:{"minimap":true,"full":true,"size":216,"position":"top-right","insetX":24,"insetY":20,"opacity":1,"zoom":1,"background":"parchment","orientation":"north","player":true,"playerSize":13,"direction":true,"waypoint":true,"route":true,"publicBuildings":true,"port":true,"residential":true,"home":true,"connection":true,"hotkey":"Tab"},markers:[]}
+  Object.defineProperty(islandData,'client',{value:{rpc:name=>{
+   if(name!=='island_chart')throw Error(name)
+   return {abortSignal:async()=>({data:structuredClone(fixtureSettings)})}
+  }}})
+  islandChart.session('test')
+ })
+ await page.waitForFunction(()=>nightCamera.min===2)
+ await page.evaluate(()=>{
+  fixtureSettings.revision++
+  fixtureSettings.map.size=260;fixtureSettings.map.hotkey='M'
+  fixtureSettings.markers=[{id:'abc',name:'Lighthouse',size:17,color:'#993315',icon:'star',target:'both',x:1,y:2}]
+  fixtureSettings.camera.nightLock=false
+  islandChart.refresh(11)
+ })
+ await page.waitForFunction(()=>!nightCamera.locked&&document.getElementById('minimap').offsetWidth===260)
+ await mode(page,full)
+ await page.keyboard.press('m');await atlas.waitFor()
+ await page.getByText('Lighthouse',{exact:false}).first().waitFor()
+ await page.keyboard.press('m');await atlas.waitFor({state:'hidden'})
+ await page.evaluate(()=>{
+  fixtureSettings.revision++
+  fixtureSettings.markers=[]
+  fixtureSettings.camera.nightLock=true
+  islandChart.refresh(12)
+ })
+ await page.waitForFunction(()=>nightCamera.locked&&!document.getElementById('chartSites').innerText.includes('Lighthouse'))
+ console.log('PASS new revision, night range, lock, hotkey and marker update without reload')
+ const cdp=await page.context().newCDPSession(page)
+ await cdp.send('Performance.enable')
+ async function metrics(){
+  await cdp.send('HeapProfiler.collectGarbage')
+  const {metrics}=await cdp.send('Performance.getMetrics')
+  return Object.fromEntries(metrics.filter(m=>['Timestamp','TaskDuration','JSHeapUsedSize','Nodes','JSEventListeners'].includes(m.name)).map(m=>[m.name,m.value]))
+ }
+ const gpu=await page.evaluate(()=>{
+  const gl=document.createElement('canvas').getContext('webgl2')
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
+  const name=ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return name
+ })
+ console.log('WebGL device',gpu)
+ const start=await metrics()
+ const fps=await page.evaluate(async()=>{
+  for(let i=0;i<20;i++){islandChart.open();document.getElementById('chartClose').click()}
+  const s=performance.now()
+  const actor=roomView.actor
+  for(let i=0;i<60;i++){
+   actor.renderPosition=plus(actor.position,[Math.sin(i/10),0]);invalidate()
+   await new Promise(requestAnimationFrame)
+  }
+  actor.renderPosition=actor.position;invalidate()
+  return Math.round(60000/(performance.now()-s))
+ })
+ const end=await metrics()
+ console.log('PASS chart, Tab, pan, waypoint, restoration. Headless FPS',fps,'metrics',start,end)
+ assert.ok(end.JSEventListeners-start.JSEventListeners<20)
+ assert.ok(end.JSHeapUsedSize-start.JSHeapUsedSize<5000000)
  assert.equal(sockets.length,1)
  assert.equal(packets.filter(op=>op==='auth').length,1)
  await page.evaluate(()=>{

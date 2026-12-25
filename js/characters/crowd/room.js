@@ -71,6 +71,7 @@ class RoomView{
   if(this.key===key)return
   this.reset()
   this.key=key
+  globalThis.islandChart?.session(eligible?r.membership_id:null)
   if(!eligible){
    this.diag.values.loginMs=null
    // Khách chưa đăng nhập chỉ xem hình ảnh công khai tại cảng.
@@ -169,7 +170,7 @@ class RoomView{
    const position=[x,y]
    // Animate each authoritative physics substep. Never extrapolate or cut across bends.
    const samples=f.tracks[id]
-   if(f.full||!samples?.length||clip==='Idle'){
+   if(f.full||!samples?.length||clip==='Idle'||a.position&&dist(a.position,position)>12){
     a.samples=null;a.renderPosition=position
    }else{
     a.samples=[a.position,...samples];a.start=now
@@ -202,17 +203,16 @@ class RoomView{
    this.actor=next.get(f.own);this.camera.free()
    this.camera=new CharacterCameraController(this.actor)
   }
+  this.ready=true
   // Apply the login preset once, when this session first controls its resident.
   if(this.focusOnJoin&&f.active&&this.actor){
    if(!draft&&!visiting&&!$('dialog[open]')){
-    if(syncNightCamera())zoomToLevel(3)
-    else this.camera.focus(3)
+    focusResident(this.camera,'login')
    }
    this.focusOnJoin=false
   }
   this.portrait.sync(this.actor)
   if(!f.active)this.camera.free()
-  this.ready=true
   this.encounters.frame(f)
   mapMenu.refresh()
   this.renderControls();invalidate()
@@ -260,8 +260,7 @@ class RoomView{
   buildingInteractions.close();if(selected)select(null)
   hoverHouse(null)
   this.encounters.manualCamera();this.link?.unfollow()
-  if(syncNightCamera())zoomToLevel(3)
-  else this.camera.focus(3)
+  focusResident(this.camera,'find')
  }
  canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  cursor(pt){
