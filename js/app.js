@@ -123,6 +123,7 @@ function ask(title,note,act){
 }
 function select(e=null){
  if(e&&(draft||visiting||e.residence.constructionStatus==='building'))return
+ if(shared&&e&&completed(e)&&!buildingInteractions.near(e))return notice(buildingInteractions.rangeLabel())
  buildingInteractions.close()
  if(e)npcSystem?.control?.cancelPreview()
  stopCameraSlide()

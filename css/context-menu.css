@@ -45,11 +45,11 @@
 }
 .miRing{position:absolute;inset:0}
 .miCore{
- position:absolute;inset:0;margin:auto;width:54px;height:max-content;
+ position:absolute;inset:0;margin:auto;width:57.78px;height:max-content;
  display:flex;flex-direction:column;align-items:center;color:#fffdf2
 }
 .miCore .miAvatar{
- padding:0;cursor:pointer;min-height:0;min-width:0;box-sizing:border-box;width:36px;height:36px;border:1px solid #fffce6cc;box-shadow:0 1px 5px #081e3059
+ padding:0;cursor:pointer;min-height:0;min-width:0;box-sizing:border-box;width:38.52px;height:38.52px;border:1px solid #fffce6cc;box-shadow:0 1px 5px #081e3059
 }
 /* Chỉ hiện chấm trạng thái trong vòng, tên hành động đang chạy đọc được khi rê chuột. */
 .miStatus{
@@ -83,7 +83,7 @@
  -webkit-backdrop-filter:var(--wheel-filter,blur(8px));backdrop-filter:var(--wheel-filter,blur(8px));
  transition:background .14s,border-color .14s,transform .14s
 }
-#mapContextMenu .miRing .miAction svg{width:18px;height:18px;color:inherit;filter:drop-shadow(0 1px 2px #05233899)}
+#mapContextMenu .miRing .miAction svg{width:19.26px;height:19.26px;color:inherit;filter:drop-shadow(0 1px 2px #05233899)}
 .miRing .miVacant{background:rgba(9,32,51,.22);border-color:#ffffff4a;cursor:default}
 .miVacant::before{content:'';border-radius:50%;width:4px;height:4px;background:#fffcf09c}
 #mapContextMenu .miRing .miAction:is(:hover,:focus-visible):enabled{
@@ -96,7 +96,7 @@
  border-color:var(--mint);outline:2px solid #97f4d467;outline-offset:1px
 }
 #mapContextMenu .miRing .miAction:disabled:not(.miPlaying){opacity:.52;cursor:default}
-#mapContextMenu .miRing .miTalk svg{width:20px;height:20px;pointer-events:none}
+#mapContextMenu .miRing .miTalk svg{width:21.4px;height:21.4px;pointer-events:none}
 #mapContextMenu .miRing .miTalk[data-state=available]{
  background:#174d49a3;color:#a2ffdc;border-color:#adffdfbd;box-shadow:inset 0 1px #ecfff629,0 1px 5px #072a3445
 }

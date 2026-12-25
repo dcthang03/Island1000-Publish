@@ -96,6 +96,23 @@ const mapMenu=(()=>{
   }
   current.update()
  }
+ // Restore the original compact eight-slot geometry, with every dimension +7%.
+ const slots=8,scale=1.07,diameter=36*scale,radius=42/(2*Math.sin(Math.PI/slots))*scale
+ const size=Math.ceil(2*radius/scale+36)*scale
+ function wheelDimensions(){
+  panel.classList.add('miWheel')
+  panel.style.setProperty('--wheel-size',size+'px')
+  panel.style.setProperty('--wheel-button',diameter+'px')
+ }
+ function wheelPosition(b,index){
+  const t=index*2*Math.PI/slots
+  b.dataset.slot=String(index)
+  b.style.left=50+100*radius/size*Math.sin(t)+'%'
+  b.style.top=50-100*radius/size*Math.cos(t)+'%'
+ }
+ function vacant(ring,index){
+  const b=make(ring,'span','miVacant');b.setAttribute('aria-hidden','true');wheelPosition(b,index)
+ }
  function wheel(v,target){
   const menu=current,actor=v.player,portrait=target??actor
   const {ticket,pt}=menu
@@ -103,12 +120,8 @@ const mapMenu=(()=>{
   const all=v.actions.list(v.engine.car,actor)
   const wave=all.find(a=>a.icon==='wave'||a.actionKey==='wave'||a.animationKey==='wave')
   const options=all.filter(a=>a!==wave)
-  const dynamic=[2,4,5,7,8,9,10],slots=12,perPage=dynamic.length,pages=Math.max(1,Math.ceil(options.length/perPage))
-  const diameter=36,gap=6,radius=(diameter+gap)/(2*Math.sin(Math.PI/slots))
-  const size=Math.ceil(2*radius+diameter)
-  panel.classList.add('miWheel')
-  panel.style.setProperty('--wheel-size',size+'px')
-  panel.style.setProperty('--wheel-button',diameter+'px')
+  const dynamic=[3,5,6],perPage=dynamic.length,pages=Math.max(1,Math.ceil(options.length/perPage))
+  wheelDimensions()
   const ring=make(panel,'div','miRing'),core=make(ring,'div','miCore')
   const tip=make(ring,'span','miTip')
   tip.setAttribute('role','tooltip')
@@ -134,12 +147,7 @@ const mapMenu=(()=>{
    b.onpointerleave=b.onblur=()=>{if(described===b)describe(null)}
   }
   bind(face)
-  function position(b,index){
-   const t=index*2*Math.PI/slots
-   b.dataset.slot=String(index)
-   b.style.left=50+100*radius/size*Math.sin(t)+'%'
-   b.style.top=50-100*radius/size*Math.cos(t)+'%'
-  }
+  const position=wheelPosition
   function conversation(){
    if(!actor)return ['disabled','Bạn đang ở chế độ xem']
    if(!target)return ['disabled','Chọn người để nói chuyện']
@@ -151,7 +159,7 @@ const mapMenu=(()=>{
   const goal=!target&&v.cursor(pt)==='move'?[...worldAt(pt)]:null
   const runner=action('Chạy','run',()=>v.runTo(target,goal),ring)
   runner.caption.remove()
-  position(runner.b,6)
+  position(runner.b,4)
   bind(runner.b)
   const talk=action('Nói chuyện','talk',()=>{
    if(conversation()[0]!=='available')return
@@ -170,7 +178,7 @@ const mapMenu=(()=>{
   }
   const mailTarget=globalThis.islandMailbox?.actor(target)
   const wallButton=fixed('Xem tường','book',1,()=>islandMailbox.wall(target),mailTarget)
-  const mailButton=fixed('Gửi thư','mail',3,()=>islandMailbox.compose(mailTarget),mailTarget)
+  const mailButton=fixed('Gửi thư','mail',2,()=>islandMailbox.compose(mailTarget),mailTarget)
   function update(){
    if(actor!==v.player||catalog!==v.actions.catalog||actor&&v.engine.car?.getCharacter(actor.assetId)!==model)return close(true)
    const enabled=v.canRun(target,goal)
@@ -200,11 +208,11 @@ const mapMenu=(()=>{
   function draw(){
    buttons.length=0
    if(![runner.b,bubble,face,wallButton,mailButton].includes(described))describe(null)
-   for(const prior of ring.querySelectorAll('[data-slot]'))if(!['0','1','3','6'].includes(prior.dataset.slot))prior.remove()
+   for(const prior of ring.querySelectorAll('[data-slot]'))if(!['0','1','2','4'].includes(prior.dataset.slot))prior.remove()
    if(wave){
     const a=action('Vẫy tay','greet',()=>v.actions.invoke(v,wave.actionKey,catalog,target),ring)
-    a.caption.remove();a.b.setAttribute('aria-label',islandLocale.text('Vẫy tay'));position(a.b,11);bind(a.b);buttons.push({b:a.b,item:wave})
-   }else fixed('Vẫy tay','greet',11,()=>{},false)
+    a.caption.remove();a.b.setAttribute('aria-label',islandLocale.text('Vẫy tay'));position(a.b,7);bind(a.b);buttons.push({b:a.b,item:wave})
+   }else fixed('Vẫy tay','greet',7,()=>{},false)
    for(let i=1;i<=perPage;i++){
     const item=options[page*perPage+i-1]
     if(!item){
@@ -274,18 +282,15 @@ const mapMenu=(()=>{
   return true
  }
  function house(v,e){
-  const info=buildingInteractions.describe(e),size=200,diameter=36,radius=82
-  panel.classList.add('miWheel')
-  panel.style.setProperty('--wheel-size',size+'px')
-  panel.style.setProperty('--wheel-button',diameter+'px')
+  const info=buildingInteractions.describe(e)
+  wheelDimensions()
   const ring=make(panel,'div','miRing'),core=make(ring,'div','miCore')
   const tip=make(ring,'span','miTip');tip.setAttribute('role','tooltip')
   const face=make(core,'div','miAvatar');glyph(face,'home')
   face.title=nameOf(e);face.setAttribute('aria-label',nameOf(e))
   function at(label,icon,slot,run,enabled=true){
    const a=action(label,icon,run,ring);a.caption.remove()
-   const b=a.b,angle=slot*Math.PI/6
-   b.dataset.slot=String(slot);b.style.left=50+100*radius/size*Math.sin(angle)+'%';b.style.top=50-100*radius/size*Math.cos(angle)+'%'
+   const b=a.b;wheelPosition(b,slot)
    b.setAttribute('aria-label',islandLocale.text(label));b.title=islandLocale.text(label);b.disabled=!enabled
    b.onpointerenter=b.onfocus=()=>tip.textContent=b.title
    b.onpointerleave=b.onblur=()=>tip.textContent=''
@@ -294,14 +299,23 @@ const mapMenu=(()=>{
   const opts=new Map(info.actions.map(o=>[o.id,o]))
   const invoke=id=>{const item=opts.get(id);if(item)buildingInteractions.run(e,item)}
   at('Nói chuyện','talk',0,()=>{},false)
-  at('Xem tường','book',1,()=>invoke('VIEW_WALL'),opts.has('VIEW_WALL'))
-  const to=globalThis.islandMailbox?.house(e)
-  at('Gửi thư','mail',3,()=>islandMailbox.compose(to),!!to)
-  at('Ghé thăm','eye',5,()=>invoke('VISIT'),opts.has('VISIT'))
-  at('Đi đến cửa','walk',6,()=>invoke('APPROACH'),opts.has('APPROACH')&&!!v?.canCommand())
+  const wall=at('Xem tường','book',1,()=>invoke('VIEW_WALL'),false)
+  const mail=at('Gửi thư','mail',2,()=>{if(buildingInteractions.near(e))islandMailbox.compose(islandMailbox.house(e))},false)
+  at('Đi đến cửa','walk',4,()=>invoke('APPROACH'),opts.has('APPROACH')&&!!v?.canCommand())
+  for(const slot of [3,5,6])vacant(ring,slot)
+  current.update=()=>{
+   const near=buildingInteractions.near(e)
+   for(const [button,label,available] of [[wall,'Xem tường',opts.has('VIEW_WALL')],[mail,'Gửi thư',!!globalThis.islandMailbox?.house(e)]]){
+    button.disabled=!near||!available
+    const hint=!near?' · '+buildingInteractions.rangeLabel():''
+    button.title=islandLocale.text(label)+hint
+    button.setAttribute('aria-label',button.title)
+   }
+  }
+  current.update()
   const wave=v?.actions?.list(v.engine.car,v.player).find(a=>a.icon==='wave'||a.actionKey==='wave'||a.animationKey==='wave')
   const catalog=v?.actions?.catalog
-  at('Vẫy tay','greet',11,()=>v.actions.invoke(v,wave.actionKey,catalog,null),!!wave&&v.actions.available(v,wave))
+  at('Vẫy tay','greet',7,()=>v.actions.invoke(v,wave.actionKey,catalog,null),!!wave&&v.actions.available(v,wave))
  }
 
  const key=a=>a&&[a.id,a.instanceId,a.assetId].join('|')

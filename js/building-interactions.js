@@ -4,7 +4,6 @@ const buildingInteractions=(()=>{
  let target=null,group,title,address,press,lastX,lastY
  const actions=[
   {id:'VIEW_WALL',label:'Xem tường',icon:'book',execute:e=>select(e)},
-  {id:'VISIT',label:'Ghé thăm',icon:'eye',execute:e=>visit(e)},
   {id:'APPROACH',label:'Đến trước cửa',icon:'home',execute:e=>npcSystem?.control?.visitSite(e)}
  ]
  function mount(){
@@ -78,6 +77,7 @@ const buildingInteractions=(()=>{
    if(!group.hidden)group.hidden=true
    return
   }
+  group.querySelector('[data-action="VIEW_WALL"]').disabled=!near(target)
   const go=group.querySelector('[data-action="APPROACH"]')
   const control=npcSystem?.control
   go.hidden=!control?.canCommand()
@@ -123,12 +123,21 @@ const buildingInteractions=(()=>{
   lastX=u;lastY=v
   group.style.transform='translate3d('+u+'px,'+v+'px,0)'
  }
+ // Authoritative player world position, not the interpolated sprite or camera.
+ const rangeLabel=()=>islandLocale.lang==='en'?'Move within 12 m of the front door':'Đến trong phạm vi 12 m trước cửa nhà'
+ function near(e,v=npcSystem?.control){
+  if(!shared)return true
+  if(!entries.includes(e)||!completed(e)||!v?.player||!v.link?.outdoors)return false
+  const p=v.navigation?.door(e),a=v.player.position
+  return !!(p&&a&&Math.hypot(a[0]-p[0],a[1]-p[1])<=12)
+ }
  function run(e,action){
   if(!actions.includes(action)||draft||visiting||$('dialog[open]'))return
+  if(action.id==='VIEW_WALL'&&!near(e))return notice(rangeLabel())
   if(entries.includes(e)&&completed(e))action.execute(e)
  }
  function describe(e){
   return {address:'Nhà số '+e.parcel.parcelId.slice(1).padStart(3,'0'),owner:community.ownerName(e),actions}
  }
- return {get target(){return target},toggle,close,layout,describe,run}
+ return {get target(){return target},toggle,close,layout,describe,run,near,rangeLabel}
 })()

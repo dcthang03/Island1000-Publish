@@ -73,8 +73,11 @@ const islandMailbox=(()=>{
   return {serial,epoch}
  }
  const valid=k=>k&&k.serial===serial&&k.epoch===epoch&&dialog?.open&&member===me()
+ const nearHouse=to=>to.kind!=='house'||entries.some(e=>e.remote?.id===to.id&&buildingInteractions.near(e))
+ const rangeMessage=()=>t('Đến trong phạm vi 12 m trước cửa nhà.','Move within 12 m of the front door.')
  async function compose(to){
   if(!to)return
+  if(!nearHouse(to))return notice(rangeMessage())
   const key=open(t('Gửi thư','Send letter'));if(!key)return
   const status=node(body,'p',t('Đang tìm người nhận…','Finding recipient…'),'mailStatus')
   try{
@@ -90,6 +93,7 @@ const islandMailbox=(()=>{
    let request=crypto.randomUUID(),sentBody=''
    form.onsubmit=async e=>{
     e.preventDefault();if(sending||!valid(key)||!area.value.trim())return
+    if(!nearHouse(to)){note.textContent=rangeMessage();return}
     const content=area.value.trim()
     if(sentBody&&content!==sentBody)request=crypto.randomUUID()
     sentBody=content;sending=true;submit.disabled=true;area.disabled=true;closeButton.disabled=true
@@ -112,6 +116,7 @@ const islandMailbox=(()=>{
    if(!valid(key))return
    const e=entries.find(e=>e.remote?.id===r.house&&completed(e))
    if(!e){status.textContent=t('Cư dân này chưa có tường công khai.','This resident has no public wall.');return}
+   if(!buildingInteractions.near(e)){status.textContent=rangeMessage();return}
    dialog.close();select(e)
   }catch(e){if(valid(key))status.textContent=err(e)}
  }
