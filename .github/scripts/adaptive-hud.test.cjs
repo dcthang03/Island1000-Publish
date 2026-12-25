@@ -28,6 +28,28 @@ async function panels(browser){
  const {page,errors}=await makePage(browser,null,true)
  const $=s=>page.locator(s)
  await mode(page,full)
+ // During sign-in Mail is inside the identity bar before Spirit data arrives.
+ await page.evaluate(()=>{
+  globalThis.loginModes=[]
+  globalThis.loginObserver=new MutationObserver(()=>loginModes.push(document.body.dataset.hudMode))
+  loginObserver.observe(document.body,{attributeFilter:['data-hud-mode']})
+  document.querySelector('.spiritEnergy').hidden=true
+  islandMailbox.sync()
+ })
+ await mode(page,full)
+ assert.equal(await $('#hudIdentity #residentMailbox').count(),1)
+ await page.evaluate(()=>{
+  document.querySelector('.spiritEnergy').hidden=false
+  islandMailbox.sync()
+  identity.bind=()=>{}
+  office.bind()
+  office.open(false,'logo')
+ })
+ await $('#office').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)).then(()=>true))
+ await mode(page,full)
+ await $('#officeClose').click()
+ assert.deepEqual(await page.evaluate(()=>{loginObserver.disconnect();return loginModes}),[])
+ console.log('PASS sign-in, Mail relocation and account panel entrance without spurious hiding')
  for(const [w,h] of [[1920,1080],[2560,1440],[3840,2160]]){
   await resize(page,w,h,full)
   const box=await $('#mapZoom').boundingBox()

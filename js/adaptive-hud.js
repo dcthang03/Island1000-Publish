@@ -21,7 +21,9 @@
   // Multiple rectangles per dock: don't count internal gaps or fill empty space
   // between the pieces. Each remaining panel is independent, including dialogs.
   const docks=[
-   '#captainTools,#walletInfo,#characterChoices,#spiritVessel,.spiritEnergy,.spiritHome,#residentMailbox,#spiritPreview',
+   // Mail is in-flow in #hudIdentity until .spiritEnergy takes over. Its
+   // current parent already includes it, even while character data loads.
+   '#captainTools,#walletInfo,#characterChoices,#spiritVessel,.spiritEnergy,.spiritHome,#spiritPreview',
    '#hudIdentity,#hudTime,#clockDetails,#clockEvents,#releaseNotice',
    '#places,#aiSpirit,header nav',
    '#zoom,#archive,#clouds',
@@ -58,6 +60,10 @@
   changes.observe(document.querySelector('header'),{childList:true,subtree:true})
   changes.observe(document.querySelector('#tools'),{childList:true})
   changes.observe(document.querySelector('#room'),{childList:true})
+  // CSS transforms do not notify ResizeObserver when a panel finishes sliding.
+  for(const type of ['animationend','animationcancel'])document.addEventListener(type,event=>{
+   if(parts.has(event.target))schedule()
+  },{signal})
   function collect(){
    dirty=false
    attributes.disconnect()
@@ -90,6 +96,11 @@
     // Wall slides in from outside the viewport. Its open state schedules the
     // measurement at the settled position, never at a transient animation frame.
     if(el.matches(critical)||el.matches('#room,#walletInfo[inert],#resident:not([data-state=open]),.miOut'))continue
+    if(el.matches('#office[open],#mapContextMenu,.ghChat,.ghInvite')&&
+       el.getAnimations().some(a=>a.animationName&&a.playState==='running')){
+     if(restoring)return false
+     continue
+    }
     const rect=el.getBoundingClientRect()
     if(!rect.width||!rect.height)continue // e.g. closed panel, never a substitute for hidden HUD
     if(rect.left<bounds.left||rect.top<bounds.top||rect.right>bounds.right||rect.bottom>bounds.bottom)return false
