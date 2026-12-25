@@ -212,7 +212,10 @@ export function refillPanel(session,refresh){
    for(const r of result.items){
     if(r.member!==member)continue
     const line=document.createElement('p')
-    line.textContent=new Date(r.at).toLocaleString(islandLocale.locale)+' · +'+r.added_pct.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')+'% · $'+r.charge+'\n'+r.id
+    const label={ADMIN_GIFT:t('Quà tặng','Gift'),BULK_GIFT:t('Quà tặng hàng loạt','Bulk gift'),
+     ADMIN_PAID:t('Đề nghị đã xác nhận','Approved offer'),SELF_REFILL:t('Tự nạp','Self refill')}[r.kind]
+    const delta=r.added_pct==null?'—':'+'+String(r.added_pct).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')+'%'
+    line.textContent=[new Date(r.at).toLocaleString(islandLocale.locale),label,delta,'$'+r.charge].filter(Boolean).join(' · ')+'\n'+r.id
     list.append(line)
    }
    for(const [n,label] of [[page-1,'‹'],[page+1,'›']])if(n>=0&&n*25<result.total){

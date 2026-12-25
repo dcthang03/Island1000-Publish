@@ -26,7 +26,7 @@ async function run(){
    const original=islandData.wallet
    aiTest.posts=[];aiTest.funds=50
    islandData.wallet=async(name,member,args)=>{
-    if(name==='spirit_refill_history')return {items:[],total:0}
+    if(name==='spirit_refill_history')return {items:[{id:'gift',member,kind:'ADMIN_GIFT',at:new Date().toISOString(),added_pct:'20.00',charge:'0'}],total:1}
     if(name!=='spirit_refill')return original(name,member,args)
     const {p_mode:mode,p_value:input,p_request:request,p_quote:q}=args
     const {pct:level,sale:{price,version}}=aiTest
@@ -103,6 +103,8 @@ async function run(){
   assert.match(await page.locator('#aiSpirit [data-vessel=personal]').getAttribute('aria-label'),/tạm giữ|On hold/)
   assert.ok(await full.isDisabled()&&await pay.isDisabled())
   await $('.rfHistory').click();await $('.rfList').waitFor()
+  await $('.rfList p').first().waitFor()
+  assert.match(await $('.rfList p').first().innerText(),/Quà tặng|Gift/)
   assert.ok(!/token|api|provider|ngân sách/i.test(await page.locator('#spiritRefill').innerText()))
   await $('.rfClose').click()
   await update(35,'10.00000000')
