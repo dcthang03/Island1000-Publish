@@ -124,12 +124,14 @@ const buildingInteractions=(()=>{
   group.style.transform='translate3d('+u+'px,'+v+'px,0)'
  }
  // Authoritative player world position, not the interpolated sprite or camera.
- const rangeLabel=()=>islandLocale.lang==='en'?'Move within 12 m of the front door':'Đến trong phạm vi 12 m trước cửa nhà'
+ const houseRange=25
+ const rangeLabel=()=>islandLocale.lang==='en'?'Move within '+houseRange+' m of the house':'Đến trong phạm vi '+houseRange+' m quanh nhà'
  function near(e,v=npcSystem?.control){
   if(!shared)return true
   if(!entries.includes(e)||!completed(e)||!v?.player||!v.link?.outdoors)return false
-  const p=v.navigation?.door(e),a=v.player.position
-  return !!(p&&a&&Math.hypot(a[0]-p[0],a[1]-p[1])<=12)
+  // Circle around the building's world-space center, independent of entrance and navigation.
+  const p=houseCenter(e),a=v.player.position
+  return !!(p&&a&&Math.hypot(a[0]-p[0],a[1]-p[1])<=houseRange)
  }
  function run(e,action){
   if(!actions.includes(action)||draft||visiting||$('dialog[open]'))return

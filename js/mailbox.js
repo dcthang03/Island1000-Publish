@@ -74,7 +74,7 @@ const islandMailbox=(()=>{
  }
  const valid=k=>k&&k.serial===serial&&k.epoch===epoch&&dialog?.open&&member===me()
  const nearHouse=to=>to.kind!=='house'||entries.some(e=>e.remote?.id===to.id&&buildingInteractions.near(e))
- const rangeMessage=()=>t('Đến trong phạm vi 12 m trước cửa nhà.','Move within 12 m of the front door.')
+ const rangeMessage=()=>buildingInteractions.rangeLabel()+'.'
  async function compose(to){
   if(!to)return
   if(!nearHouse(to))return notice(rangeMessage())

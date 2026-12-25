@@ -22,7 +22,7 @@ function setup(){
  root.append(energy);root.append(hud)
  let record={membership_id:home,house_id:home}
  const house={remote:{id:other}};let near=true
- const ctx={shared:true,entries:[house],buildingInteractions:{near:e=>e===house&&near},notice:()=>{},identity:{current:()=>({phase:record?'ready':'visitor',record})},islandLocale:{lang:'vi',locale:'vi'},npcSystem:{control:{actor:{id:'me'}}},document:{hidden:false,body:root,createElement:t=>new Node(t),querySelector:s=>s.startsWith('.spiritEnergy')?energy:hud},setInterval:()=>1,clearInterval(){},Date,crypto:{randomUUID:()=>other},islandData:{mail:async(action,member,args)=>{calls.push({action,member,args});if(action==='resolve')return {name:'Cư dân thử',recipient:person,house:other,self:false};if(action==='send')return {id:other};return {unread:2,letters:[]}}}}
+ const ctx={shared:true,entries:[house],buildingInteractions:{near:e=>e===house&&near,rangeLabel:()=> 'Đến trong phạm vi 25 m quanh nhà'},notice:()=>{},identity:{current:()=>({phase:record?'ready':'visitor',record})},islandLocale:{lang:'vi',locale:'vi'},npcSystem:{control:{actor:{id:'me'}}},document:{hidden:false,body:root,createElement:t=>new Node(t),querySelector:s=>s.startsWith('.spiritEnergy')?energy:hud},setInterval:()=>1,clearInterval(){},Date,crypto:{randomUUID:()=>other},islandData:{mail:async(action,member,args)=>{calls.push({action,member,args});if(action==='resolve')return {name:'Cư dân thử',recipient:person,house:other,self:false};if(action==='send')return {id:other};return {unread:2,letters:[]}}}}
  vm.runInNewContext(source,ctx)
  return {api:ctx.islandMailbox,root,energy,calls,logout:()=>record=null,far:()=>near=false}
 }
@@ -65,20 +65,22 @@ test('INTERACT-02: reserved slots and shared source versioning',()=>{
  assert.match(read('index.html'),/js\/mailbox\.js\?v=[a-f0-9]{16}/)
 })
 
-test('INTERACT-02: house actions need an active outdoor player within 12 m of the door',()=>{
- const e={parcel:{parcelId:'P001'}},calls=[],ctx={shared:true,community:{ownerName:()=>''},entries:[e],completed:()=>true,npcSystem:{},draft:false,visiting:false,$:()=>null,select:()=>calls.push('wall'),notice:()=>calls.push('blocked'),islandLocale:{lang:'vi'}}
+test('INTERACT-02: house actions need an active outdoor player within a 25 m circle in world space',()=>{
+ const e={parcel:{parcelId:'P001'}},calls=[],ctx={shared:true,houseCenter:()=>[100,200],community:{ownerName:()=>''},entries:[e],completed:()=>true,npcSystem:{},draft:false,visiting:false,$:()=>null,select:()=>calls.push('wall'),notice:()=>calls.push('blocked'),islandLocale:{lang:'vi'}}
  vm.createContext(ctx)
  vm.runInContext(read('js/building-interactions.js')+';globalThis.interactions=buildingInteractions',ctx)
  const api=ctx.interactions
- const view={player:{position:[12.01,0]},link:{outdoors:true},navigation:{door:()=>[0,0]}}
+ const view={player:{position:[125.01,200]},link:{outdoors:true},navigation:{door:()=>{throw Error('Must not use entrance or path')}}}
  ctx.npcSystem.control=view
  assert.equal(api.near(e),false)
  const action=api.describe(e).actions.find(x=>x.id==='VIEW_WALL')
  api.run(e,action);assert.deepEqual(calls,['blocked'])
- view.player.position=[12,0];assert.equal(api.near(e),true)
+ view.player.position=[125,200];assert.equal(api.near(e),true)
  api.run(e,action);assert.deepEqual(calls,['blocked','wall'])
- view.player.position=[8,9];assert.equal(api.near(e),false)
- view.player.position=[0,0];view.link.outdoors=false;assert.equal(api.near(e),false)
+ for(const p of [[75,200],[100,175],[100,225],[115,220]]){view.player.position=p;assert.equal(api.near(e),true)}
+ view.player.position=[118,218];assert.equal(api.near(e),false)
+ assert.match(api.rangeLabel(),/25 m/)
+ view.player.position=[100,200];view.link.outdoors=false;assert.equal(api.near(e),false)
  view.link.outdoors=true;view.player=null;assert.equal(api.near(e),false)
  assert.ok(!api.describe(e).actions.some(x=>x.id==='VISIT'))
 })
