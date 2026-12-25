@@ -124,7 +124,8 @@
   if(!bounds.width||!bounds.height)return false
   const boxes=[]
   for(const el of parts.keys()){
-   const dock=baseDocks.findIndex(selector=>el.matches(selector))
+   const dock=el.matches('#residentMailbox')&&el.closest('#hudIdentity')?1:
+    baseDocks.findIndex(selector=>el.matches(selector))
    if(dock<0)continue
    const r=el.getBoundingClientRect()
    if(!r.width||!r.height)continue
@@ -218,11 +219,9 @@
     parts.delete(el)
    }
    for(const el of current){
-    if(!parts.has(el)){
-     const group=docks.find(s=>el.matches(s))
-     parts.set(el,group||el)
-     resize.observe(el)
-    }
+    const group=el.matches('#residentMailbox')&&el.closest('#hudIdentity')?docks[1]:docks.find(s=>el.matches(s))
+    if(!parts.has(el))resize.observe(el)
+    parts.set(el,group||el)
     const filter=['class','hidden','open','data-state','data-mode']
     if(el.id!=='mapZoom')filter.push('style')
     attributes.observe(el,{attributeFilter:filter,attributeOldValue:true})

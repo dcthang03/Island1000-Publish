@@ -24,7 +24,7 @@ function fixture(){
    toggleAttribute(n,value){value?attrs.set(n,''):attrs.delete(n)},
    hasAttribute:n=>attrs.has(n),setAttribute:(n,v)=>attrs.set(n,v),removeAttribute:n=>attrs.delete(n),
    getAttribute:n=>attrs.get(n),querySelector:()=>null,querySelectorAll:()=>[],
-   getAnimations:()=>[],closest:()=>null,isConnected:true
+   getAnimations:()=>[],closest(s){for(let p=this;p;p=p.parent)if(p.matches(s))return p;return null},isConnected:true
   }
  }
  const body={dataset:{},classList:{contains:()=>true},closest:()=>null}
@@ -35,12 +35,13 @@ function fixture(){
  let identityY=14
  const identity=node('#hudIdentity',()=>rect(width/2-120,identityY,240,40))
  let connectionGap=130
+ const mail=node('#residentMailbox',()=>rect(width/2-50,17,95,34),identity)
  const connection=node('#mpBar',()=>rect(clock.getBoundingClientRect().right+connectionGap,60,228,60))
  const energy=node('.spiritEnergy',()=>rect(24,84,230,30))
  const places=node('#places',()=>rect(24,height-58,250,40))
  const zoom=node('#zoom',()=>rect(width-240,height-58,216,40))
  const panel=node('#walletInfo',()=>rect(0,0,300,350))
- nodes.push(captain,wallet,clock,identity,connection,energy,places,zoom)
+ nodes.push(captain,wallet,clock,identity,mail,connection,energy,places,zoom)
  const doc={body,activeElement:body,addEventListener:add,
   querySelector(s){if(s==='#stage')return stage
    if(s==='#walletCluster:not([hidden])')return wallet
