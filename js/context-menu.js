@@ -401,5 +401,5 @@ const mapMenu=(()=>{
  }
  return {open,context,close,refresh,register,publicTarget,visitPublic,hoverPublic,
   get selectedActor(){return current?.target.kind==='character'?current.target.actor:null},
-  get panel(){return current?panel:null},get active(){return !!current}}
+  get isHouse(){return !!current?.target.house},get panel(){return current?panel:null},get active(){return !!current}}
 })()

@@ -219,7 +219,7 @@ class RoomView{
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
   this.encounters.controls()
-  if(!this.player&&!this.guest)mapMenu.close(true)
+  if(!this.player&&!this.guest&&!mapMenu.isHouse)mapMenu.close(true)
  }
  empty(){
   this.chat.reset();this.talkAllowed=false;this.npcOffers=null
