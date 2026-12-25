@@ -92,7 +92,7 @@ const buildingInteractions=(()=>{
   if(group.hidden)group.hidden=false
   // Try the roof, then the foot of the building, then its sides. For very
   // large sprites the last resort is a free spot inside the visible portion.
-  const width=group.offsetWidth,height=group.offsetHeight,margin=7,gap=13
+  const width=group.offsetWidth,height=group.offsetHeight,margin=desktopHUD?50:7,gap=13
   const style=getComputedStyle(group)
   const inset=side=>margin+(parseFloat(style.getPropertyValue('--safe-'+side))||0)
   const left=inset('left'),right=w-width-inset('right')
@@ -100,7 +100,7 @@ const buildingInteractions=(()=>{
   const x=clamp((box.left+box.right-width)/2,left,right)
   const y=clamp((box.top+box.bottom-height)/2,top,bottom)
   const above=box.top-height-gap,below=box.bottom+gap
-  const obstacles=$$('header .glass,#hudIdentity,#mpBar,#captainTools,#spiritVessel,#spiritPreview,#mapZoom,#walletInfo:not([inert]),#tools>.bar,#work,#releaseNotice')
+  const obstacles=$$('header .glass,#hudIdentity,#mpBar,#captainTools,#spiritVessel,#spiritPreview,#aiSpirit,#hudTop,#hudTime,#resident,.npc-dialog,.ghChat,#walletInfo:not([inert]),#tools>.bar,#work,#releaseNotice')
    .map(el=>el.getBoundingClientRect()).filter(r=>r.width)
   const fits=([u,v])=>u>=left&&u<=right&&v>=top&&v<=bottom&&!obstacles.some(r=>
    u<r.right+margin&&u+width>r.left-margin&&v<r.bottom+margin&&v+height>r.top-margin)

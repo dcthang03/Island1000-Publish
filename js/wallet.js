@@ -182,7 +182,7 @@ globalThis.islandWallet=(()=>{
   return box
  }
  function outside(e){
-  if(!expanded()||output.parentElement.contains(e.target)||e.target.closest?.('#mapZoom'))return
+  if(!expanded()||output.parentElement.contains(e.target)||e.target.closest?.('#miniMap'))return
   close()
   // Consume a map press used for dismissal before it starts a tap, pan or move.
   if(e.target.id==='view'){e.preventDefault();e.stopImmediatePropagation()}

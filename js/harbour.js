@@ -25,7 +25,7 @@ const harbour=(()=>{
   if(draft)cancelDraft()
   $('#library').hidden=true
   select(null);residentPanel.close(true);office.dismissInvite()
-  slideCamera(portView,()=>office.open(register))
+  if(!slideCamera(portView,()=>office.open(register)))office.open(register)
  }
  function home(){
   if(!identity.current().record?.house_id)return villageView()

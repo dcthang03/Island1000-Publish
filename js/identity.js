@@ -12,7 +12,9 @@ function residentRole(r){return r?.role==='resident'||r?.role==='manager'}
 const identity=(()=>{
  let api,listener,subscription,userId=null,version=0,record=null,phase='loading',refreshAt,readVersion=0
  const current=()=>({phase,record})
- function notify(){globalThis.islandWallet?.sync(record?.membership_id);globalThis.mpInfo?.identity(phase);listener(current());globalThis.islandMailbox?.sync()}
+ function notify(){
+  if(desktopHUD)residentCamera.identify(phase==='ready'?record:null)
+  globalThis.islandWallet?.sync(record?.membership_id);globalThis.mpInfo?.identity(phase);listener(current());globalThis.islandMailbox?.sync()}
  const inactive=status=>['pending','suspended','left'].includes(status)
  function restrict(status){
   ++version

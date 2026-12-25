@@ -28,6 +28,28 @@ async function panels(browser){
  const {page,errors}=await makePage(browser,null,true)
  const $=s=>page.locator(s)
  await mode(page,full)
+ await page.evaluate(()=>{
+  const link={online:true,active:true,ws:{readyState:1},view:{roster:new Map()}}
+  mpInfo.island('live');mpInfo.inRoom=true
+  mpInfo.state(link,'Trực tuyến')
+  mpInfo.presence({roster:[],online:0,ping:58})
+  islandMap.configure();islandMap.tick(performance.now())
+ })
+ await $('#atlasWifi[data-quality=good]').waitFor()
+ assert.match(await $('#atlasWifi').getAttribute('title'),/58 ms/)
+ await $('#atlasWifi').click()
+ await $('#mpDebug[open]').waitFor()
+ await $('#mpRoster').click()
+ await $('#mpList').waitFor({state:'attached'})
+ assert.ok(await $('#mpPanel').isHidden())
+ await $('#mpClose').click()
+ await page.evaluate(()=>{mpInfo.presence({roster:[],online:0,ping:301});islandMap.tick(performance.now()+510)})
+ await $('#atlasWifi[data-quality=warn]').waitFor()
+ await page.evaluate(()=>{mpInfo.link.online=false;mpInfo.link.ws.readyState=3;mpInfo.link.retry=1;islandMap.tick(performance.now()+1020)})
+ await $('#atlasWifi.retry[data-quality=lost]').waitFor()
+ await page.evaluate(()=>{mpInfo.reset(true);mpInfo.guest()})
+ console.log('PASS presence latency, warning, disconnection, reconnect and online roster')
+
  // During sign-in Mail is inside the identity bar before Spirit data arrives.
  await page.evaluate(()=>{
   globalThis.loginModes=[]
@@ -50,25 +72,25 @@ async function panels(browser){
  await $('#officeClose').click()
  assert.deepEqual(await page.evaluate(()=>{loginObserver.disconnect();return loginModes}),[])
  console.log('PASS sign-in, Mail relocation and account panel entrance without spurious hiding')
- for(const [w,h] of [[1920,1080],[2560,1440],[3840,2160]]){
+ for(const [w,h] of [[1920,1080],[2560,1440],[3440,1440],[3840,2160]]){
   await resize(page,w,h,full)
-  const box=await $('#mapZoom').boundingBox()
+  const box=await $('#miniMap').boundingBox()
   const meter=await $('#aiSpirit').boundingBox()
-  assert.deepEqual(box,{x:20,y:h/2-108,width:36,height:216})
+  assert.deepEqual(box,{x:w-244,y:20,width:220,height:220})
   await page.evaluate(()=>openChat())
   const input=$('.ghComposer textarea')
   await input.fill('Chưa gửi 🌴 '+w)
   await input.evaluate(e=>e.setSelectionRange(2,6))
   await mode(page,full)
-  assert.deepEqual(await $('#mapZoom').boundingBox(),box)
+  assert.deepEqual(await $('#miniMap').boundingBox(),box)
   await resize(page,680,h,full)
   await page.evaluate(value=>{
    aiTest.pct=value
    aiTest.change({new:{revision:++aiTest.revision}})
   },w/100)
   await page.waitForFunction(value=>document.querySelector('#aiSpirit [data-vessel=personal] b').textContent===value,w/100+'%')
-  for(const selector of ['#captainControl','#walletBalance','#spiritVessel','.spiritEnergy','#aiSpirit','#mapZoom',
-   '#places','#gameClock','#mpBar','#residentMailbox','#zoom','.ghChat']){
+  for(const selector of ['#captainControl','#walletBalance','#spiritVessel','.spiritEnergy','#aiSpirit','#miniMap',
+   '#places','#gameClock','#atlasWifi','#residentMailbox','#zoom','.ghChat']){
    assert.ok(await $(selector).evaluate(el=>el.getBoundingClientRect().width>0&&!el.closest('[inert]')&&
     getComputedStyle(el).visibility==='visible'),selector)
   }
@@ -84,7 +106,7 @@ async function panels(browser){
   assert.equal(await $('.ghMini').count(),0)
   assert.equal(await page.evaluate(()=>sent.length),0)
   await page.evaluate(()=>testView.encounters.reset())
-  console.log('PASS',w,h,'Chat, draft, selection, keyboard, fixed zoom')
+  console.log('PASS',w,h,'Chat, draft, selection, keyboard, fixed minimap')
  }
  await resize(page,1920,1080,full)
  // A stale or wrong membership must never be allowed to paint another balance.
@@ -113,7 +135,19 @@ async function panels(browser){
  })
  await $('#resident[data-state=open]').waitFor()
  await mode(page,full)
- await resize(page,1250,1080,full)
+ for(const [width,height] of [[1920,1080],[1250,1080],[1024,768],[1280,720],[3440,1440]]){
+  await resize(page,width,height,full)
+  const reserved=await page.evaluate(()=>['#hudTop','#hudTime','#captainTools','#spiritVessel','#resident','.npc-dialog'].map(s=>{
+   const {left,right,top,bottom}=document.querySelector(s).getBoundingClientRect()
+   return {s,left,right,top,bottom}
+  }))
+  for(const panel of reserved.slice(-2)){
+   assert.ok(panel.left>=0&&panel.right<=width&&panel.bottom<=height,JSON.stringify(panel))
+   for(const r of reserved)if(r!==panel){
+    assert.ok(panel.left>=r.right||panel.right<=r.left||panel.top>=r.bottom||panel.bottom<=r.top,JSON.stringify([panel,r]))
+   }
+  }
+ }
  await resize(page,1920,1080,full)
  await $('#resident[data-state=open]').waitFor()
  await $('.npc-dialog').waitFor()
@@ -149,7 +183,7 @@ async function panels(browser){
   await page.evaluate(px=>{
    const el=document.querySelector('#hudTop')
    const right=el.getBoundingClientRect().right
-   const left=document.querySelector('#hudTime').getBoundingClientRect().right+px
+   const left=document.querySelector('#hudIdentity').getBoundingClientRect().right+px
    el.style.width=(right-left)+'px'
   },px)
   await settle(page)
@@ -165,7 +199,7 @@ async function panels(browser){
  await mode(page,world)
  await page.evaluate(()=>{document.querySelector('#places').style.left=''})
  await mode(page,full)
- for(let i=0;i<18;i++)await page.setViewportSize({width:1920-i,height:580+i*12})
+ for(let i=0;i<18;i++)await page.setViewportSize({width:1920-i,height:320+i*3})
  await mode(page,world)
  await resize(page,1920,1080,full)
  assert.deepEqual(await page.evaluate(()=>flips),[world,full,world,full,world,full])
@@ -230,12 +264,38 @@ async function play(browser){
  await mode(page,full)
  const level=()=>page.evaluate(()=>zoomLevelAt(camera.scale))
  assert.equal(await level(),3)
- const rail=page.locator('#mapZoom')
+ const rail=page.locator('#miniMap')
+ await page.waitForFunction(()=>document.querySelector('#miniMap canvas').width>=220)
+ const home=await page.evaluate(()=>JSON.stringify(camera))
+ const drag=async(x,y)=>{
+  await page.mouse.move(x,y);await page.mouse.down()
+  await page.mouse.move(x+90,y+40,{steps:5});await page.mouse.up()
+ }
+ await drag(910,460)
+ assert.equal(await page.evaluate(()=>JSON.stringify(camera)),home)
+ await page.keyboard.press('Tab')
+ await page.locator('#worldAtlas').waitFor()
+ const transform=()=>page.evaluate(()=>document.querySelector('.atlasField canvas').toDataURL().slice(-4000))
+ const beforeMap=await transform()
+ await page.mouse.move(900,420)
+ await page.mouse.wheel(0,-600)
+ await drag(950,520)
+ assert.notEqual(await transform(),beforeMap)
+ await page.keyboard.press('Escape')
+ await page.locator('#worldAtlas').waitFor({state:'hidden'})
+ assert.equal(await page.evaluate(()=>JSON.stringify(camera)),home)
+ await page.locator('#atlasExpand').click()
+ await page.keyboard.press('Tab')
+ await page.locator('#worldAtlas').waitFor({state:'hidden'})
+ assert.equal(packets.filter(op=>op==='point').length,0)
+ console.log('PASS locked pan, Tab, Esc, independent zoom and drag')
+
  const fixed=await rail.boundingBox()
  await page.evaluate(()=>{
   const r=houseBounds(entries[0])
   const p=worldAt([(r.left+r.right)/2,(r.top+r.bottom)/2])
-  setCamera(project(p),cameraZoom.overview()*zoomLevels[2]);draw()
+  roomView.actor.position=roomView.actor.renderPosition=p
+  roomView.focus();draw()
   buildingInteractions.toggle(entries[0])
  })
  await page.locator('#buildingMenu').waitFor()
@@ -260,10 +320,10 @@ async function play(browser){
    draw()
   },{phase,dayStart})
   await page.waitForFunction(p=>islandClock.read()?.light?.phase===p,phase)
-  await page.locator('[data-zoom-level="4"]').click()
-  await page.waitForFunction(()=>!cameraSlide)
-  assert.equal(await level(),4)
-  assert.equal(await page.locator('[data-zoom-level="1"]').isDisabled(),phase==='NIGHT')
+  assert.equal(await page.locator('[data-zoom-level]').count(),0)
+  await page.mouse.move(780,460)
+  await page.mouse.wheel(0,200)
+  assert.equal(await level(),3)
   await resize(page,520,390,world)
   const before=await page.evaluate(()=>[lastFx,...roomView.world.people.map(a=>a.phase)])
   const no=phase==='DAY'?2:3
@@ -272,16 +332,16 @@ async function play(browser){
   await page.waitForFunction(before=>lastFx>before[0]&&roomView.world.people.every((a,i)=>a.phase!==before[i+1]&&a.phase!==1),before)
   assert.deepEqual(await page.evaluate(()=>roomView.world.people.map(a=>a.position[0])),[x+no,x+3+no])
   assert.ok(await page.evaluate(()=>roomView.link.online&&roomView.link.ws.readyState===1&&document.querySelector('#view').checkVisibility()))
-  assert.equal(await level(),4)
+  assert.equal(await level(),3)
   await resize(page,1920,1080,full)
-  assert.equal(await level(),4)
+  assert.equal(await level(),3)
   console.log('PASS',phase,'camera, game loop, NPC and resident updates over intercepted WebSocket')
  }
  assert.equal(sockets.length,1)
  assert.equal(packets.filter(op=>op==='auth').length,1)
  await page.evaluate(()=>{
   globalThis.measureCount=0
-  const rail=document.querySelector('#mapZoom'),read=rail.getBoundingClientRect.bind(rail)
+  const rail=document.querySelector('#miniMap'),read=rail.getBoundingClientRect.bind(rail)
   rail.getBoundingClientRect=()=>{measureCount++;return read()}
  })
  await page.evaluate(()=>new Promise(done=>{
@@ -291,6 +351,111 @@ async function play(browser){
  }))
  assert.equal(await page.evaluate(()=>measureCount),0)
  console.log('PASS no HUD polling across 15 game frames')
+ await page.evaluate(()=>{
+  const form=document.createElement('form')
+  form.id='chatFixture';form.innerHTML='<input><button type="button">Send</button>'
+  document.body.append(form);form.firstChild.focus()
+ })
+ await page.keyboard.press('Tab')
+ assert.ok(await page.locator('#worldAtlas').isHidden())
+ await page.evaluate(()=>{
+  document.querySelector('#chatFixture').remove()
+  globalThis.runtime={island:'test',member:'m',revision:1,free:true,config:{zoom:262}}
+  globalThis.reads=0
+  islandClock.identify('test','Diary Island')
+  Object.defineProperty(islandData,'client',{value:{rpc:(op,args)=>{
+   if(op!=='icc_camera_map'||args.p_op!=='runtime'||args.p_island!=='test')throw Error('unexpected RPC')
+   reads++
+   return {abortSignal:async()=>({data:structuredClone(runtime)})}
+  }}})
+  residentCamera.identify({membership_id:'m',role:'owner'})
+ })
+ await page.locator('#atlasFree').click()
+ await page.waitForFunction(()=>residentCamera.free)
+ const original=await page.evaluate(()=>structuredClone(camera))
+ await drag(900,510)
+ await page.mouse.wheel(0,-240)
+ await page.waitForFunction(s=>camera.scale>s,original.scale)
+ assert.notDeepEqual(await page.evaluate(()=>camera.pos),original.pos)
+ await page.evaluate(()=>roomView.focus())
+ await page.waitForFunction(()=>residentCamera.locked&&!residentCamera.snap)
+ assert.deepEqual(await page.evaluate(()=>camera),original)
+ await page.locator('#atlasFree').click()
+ await page.waitForFunction(()=>residentCamera.free)
+ await page.evaluate(()=>{
+  runtime={...runtime,revision:2,free:false,config:{zoom:300,width:240,npcs:false}}
+  residentCamera.hint({island_id:'unrelated',revision:99})
+  for(let n=0;n<10;n++)residentCamera.hint({island_id:'test',revision:2,free:true,config:{zoom:999}})
+ })
+ await page.waitForFunction(()=>residentCamera.revision===2&&!residentCamera.free&&camera.scale===cameraUnit(mapViewport)*3)
+ assert.equal((await rail.boundingBox()).width,240)
+ assert.equal(await page.evaluate(()=>reads),4)
+ assert.ok(await page.locator('#atlasFree').isHidden())
+ assert.ok(await page.locator('.atlasLegend').evaluate(el=>!el.textContent.includes('NPC')))
+ console.log('PASS form Tab, Owner Free Camera, pan/zoom, Find, coalesced revision and immediate permission revocation')
+ await page.evaluate(()=>{
+  residentCamera.identify(null)
+  roomView.focus()
+ })
+ await settle(page)
+ if(process.env.MAP_QA)await page.screenshot({path:process.env.MAP_QA+'/hud.png'})
+ await page.locator('#atlasExpand').click()
+ await page.waitForTimeout(200)
+ if(process.env.MAP_QA)await page.screenshot({path:process.env.MAP_QA+'/map.png'})
+ await page.locator('#atlasHome').click()
+ await page.locator('#atlasReset').click()
+ await page.locator('#atlasClose').click()
+ await page.locator('#worldAtlas').waitFor({state:'hidden'})
+ const result=await page.evaluate(async()=>{
+  const overlay=document.querySelector('#worldAtlas'),start=document.querySelector('#atlasExpand')
+  const canvases=[...overlay.querySelectorAll('canvas')]
+  const close=document.querySelector('#atlasClose')
+  for(let n=0;n<20;n++){start.click();close.click()}
+  await new Promise(done=>setTimeout(done,490))
+  const retained=canvases.every(c=>c.width===1&&c.isConnected)
+  const layers=document.querySelectorAll('#worldAtlas canvas,#miniMap canvas').length
+  const now=performance.now(),a=roomView.actor,p=a.renderPosition
+  const times=[]
+  const base=document.querySelector('#miniMap canvas').getContext('2d')
+  const draw=base.drawImage;let repaints=0
+  base.drawImage=function(...args){repaints++;return draw.apply(this,args)}
+  for(let n=1;n<=300;n++){
+   a.renderPosition=[p[0]+n*.01,p[1]]
+   const before=performance.now()
+   islandMap.tick(now+n*40)
+   times.push(performance.now()-before)
+  }
+  a.renderPosition=p;base.drawImage=draw;islandMap.configure()
+  return {retained,layers,repaints,mean:times.reduce((a,b)=>a+b)/times.length,p95:times.sort((a,b)=>a-b)[284]}
+ })
+ assert.equal(result.layers,4);assert.equal(result.retained,true);assert.equal(result.repaints,0)
+ assert.equal(sockets.length,1)
+ assert.equal(packets.filter(op=>op==='point').length,0)
+ console.log('PASS 20 open/close cycles, 300 moving marker batches (ms)',result)
+ if(process.env.MAP_QA){
+  const samples=await page.evaluate(async()=>{
+   const output=[],base=residentCamera.config
+   for(const enabled of [false,true,true,false]){
+    residentCamera.config={...base,enabled}
+    islandMap.configure()
+    await new Promise(resolve=>setTimeout(resolve,300))
+    let n=0,start=performance.now()
+    const a=roomView.actor,p=a.renderPosition
+    do{
+     await new Promise(requestAnimationFrame)
+     a.renderPosition=[p[0]+Math.sin(n/24)*3,p[1]]
+     invalidate();n++
+    }while(performance.now()-start<2000)
+    output.push({enabled,fps:+(n*1000/(performance.now()-start)).toFixed(1)})
+    a.renderPosition=p
+   }
+   residentCamera.config=base;islandMap.configure()
+   return output
+  })
+  console.log('Moving actor, requestAnimationFrame samples',samples)
+ }
+
+
  assert.deepEqual(errors,[])
  await page.close()
 }

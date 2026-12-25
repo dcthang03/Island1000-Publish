@@ -74,7 +74,7 @@
    if(el.matches('#captainTools,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle *'))dockRight=Math.max(dockRight,r.right)
    // Fixed controls take priority over every expansion, even if the
    // browser is now too small for the original controls themselves.
-   if(el.matches('#captainTools,#hudTime,#hudIdentity,#mpBar,#places,#mapZoom,#zoom,#aiSpirit')){
+   if(el.matches('#captainTools,#hudTime,#hudIdentity,#hudTop,#places,#zoom,#aiSpirit')){
     if(r.right>bounds.right||r.bottom>bounds.bottom||base.some(b=>
      r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))blocked=true
     base.push(r)
@@ -120,6 +120,29 @@
  for(const type of ['keydown','keypress','cancel'])addEventListener(type,guard,{capture:true,signal})
  document.addEventListener('island:ready',start,{once:true,signal})
 
+ // Place menus in the closest free rectangle before the browser paints them.
+ function safePoint(left,top,w,h){
+  const obstacles=Array.from(document.querySelectorAll(
+   '#hudIdentity,#captainTools,#spiritVessel,#aiSpirit,#aiSpiritInfo,#walletInfo:not([inert]),#hudTop,#hudTime,#zoom,#mpCancel,#places,#resident,.npc-dialog,.ghChat'
+  ),el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
+  for(const padding of [50,gap]){
+   const xs=[left],ys=[top]
+   for(const r of obstacles){
+    xs.push(r.left-w-padding,r.right+padding)
+    ys.push(r.top-h-padding,r.bottom+padding)
+   }
+   let best=Infinity,result=null
+   for(const x of xs)for(const y of ys){
+    if(x<8||y<8||x+w>innerWidth-8||y+h>innerHeight-8)continue
+    const distance=Math.hypot(x-left,y-top)
+    if(distance>=best||obstacles.some(r=>x+w>r.left-padding&&x<r.right+padding&&y+h>r.top-padding&&y<r.bottom+padding))continue
+    result=[x,y];best=distance
+   }
+   if(result)return result
+  }
+  return [left,top]
+ }
+ globalThis.hudSafePoint=safePoint
  function start(){
   if(!body.classList.contains('hudPC'))return life.abort()
   const stage=document.querySelector('#stage')
@@ -129,16 +152,17 @@
    // Mail is in-flow in #hudIdentity until .spiritEnergy takes over. Its
    // current parent already includes it, even while character data loads.
    '#captainTools,#walletCluster,#residentMailbox,#characterSwitch,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b',
-   '#hudIdentity,#hudTime,#clockDetails,#clockEvents,#releaseNotice',
+   '#hudIdentity,#releaseNotice',
+   '#hudTop,#hudTime,#clockDetails,#clockEvents',
    '#places,header nav',
    '#zoom,#archive,#clouds',
    '.build,#library,#detail,#work,#back,#mpCancel',
    '#blueprint,.orbit',
    '#room>.title,#floors,#spiritStation'
   ]
-  const panels='#mapZoom,#mpBar,#toast,#mpDebug,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
+  const panels='#toast,#mpDebug,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
   const selector=[...docks,panels].join(',')
-  const layers='body > :not(script,style,link,template,#stage,#tools,#busy,#residentClaim),#tools > :not(#room),#room > :not(canvas)'
+  const layers='body > :not(script,style,link,template,#stage,#tools,#busy,#residentClaim,#worldAtlas),#tools > :not(#room),#room > :not(canvas)'
   const parts=new Map(),muted=new Set()
   let frame=0,dirty=true,layersChanged=true,focus=null
   const resize=new ResizeObserver(schedule)
@@ -184,7 +208,7 @@
      resize.observe(el)
     }
     const filter=['class','hidden','open','data-state','data-mode']
-    if(el.id!=='mapZoom')filter.push('style')
+    filter.push('style')
     attributes.observe(el,{attributeFilter:filter,attributeOldValue:true})
    }
    for(const el of document.querySelectorAll(layers))el.toggleAttribute('data-hud-layer',true)
@@ -259,20 +283,29 @@
    const top=Math.ceil(bottom+16)+'px'
    if(meter.style.getPropertyValue('--spirit-top')!==top)meter.style.setProperty('--spirit-top',top)
   }
-  function positionRail(bounds){
-   const rail=document.getElementById('mapZoom'),meter=document.getElementById('aiSpirit')
-   if(!rail)return
-   const bottle=meter?.getBoundingClientRect(),r=rail.getBoundingClientRect()
-   const centered=bounds.top+(bounds.height-r.height)/2
-   const lower=bottle?.width&&bottle.left<r.right+gap&&bottle.right+gap>r.left&&bottle.bottom+gap>centered
-   const y=lower?Math.ceil(bottle.bottom+gap+r.height/2)+'px':''
-   if(rail.style.top!==y)rail.style.top=y
+  // When chat and Wall cannot fit side by side with the left dock, use the
+  // space below Spirit. Keep drafts, history and fixed HUD anchors in place.
+  function positionChat(){
+   const chats=document.querySelectorAll('.npc-dialog:not([hidden]),.ghChat:not([hidden])')
+   if(!chats.length)return
+   const fixed=document.querySelectorAll('#captainTools,#aiSpirit,.spiritHome,.spiritEnergy,#spiritVessel')
+   const rects=Array.from(fixed,node=>node.getBoundingClientRect())
+   const left=gap+Math.max(0,...rects.map(r=>r.right))
+   const below=gap+Math.max(0,...rects.map(r=>r.bottom))
+   for(const panel of chats){
+    const right=panel.getBoundingClientRect().right
+    const narrow=right-left<320
+    const width=Math.max(0,Math.floor(right-(narrow?gap:left)))+'px'
+    const height=Math.max(0,Math.floor(innerHeight-40-(narrow?Math.max(120,below):120)))+'px'
+    if(panel.style.maxWidth!==width)panel.style.maxWidth=width
+    if(panel.style.maxHeight!==height)panel.style.maxHeight=height
+   }
   }
   layoutNow=()=>{
    if(dirty)collect()
    positionSpirit()
+   positionChat()
    const bounds=stage.getBoundingClientRect()
-   positionRail(bounds)
    plan(bounds,parts)
   }
   function measure(){

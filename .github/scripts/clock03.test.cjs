@@ -54,8 +54,9 @@ async function run(){
    const dimensions=await bar.evaluate(el=>[el,...el.querySelectorAll('.rulerTrack canvas,.rulerNow'),document.querySelector('#hudIdentity .languagePicker>button')].map(n=>{
     const b=n.getBoundingClientRect();return [b.width,b.height,b.x,b.y].map(Math.round)
    }))
-   assert.deepEqual(dimensions.map(d=>d.slice(0,2)),[[364,54],[364,23],[3,33],[24,32]])
-   assert.equal(dimensions[0][3],60)
+   assert.deepEqual(dimensions.slice(1).map(d=>d.slice(0,2)),[[200,23],[3,33],[24,32]])
+   assert.equal(dimensions[0][0],220)
+   assert.equal(dimensions[0][3],247)
    assert.ok(dimensions.at(-1)[3]+32<dimensions[0][3])
    if(process.env.CLOCK_SHOTS){
     const basePath=path.join(process.env.CLOCK_SHOTS,name)
@@ -90,7 +91,7 @@ async function run(){
   for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
    await page.setViewportSize({width,height})
    const rect=await panel.boundingBox()
-   assert.equal(rect.x+182,width/2)
+   assert.equal(rect.x+100,width-134)
    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth),true)
   }
   offline=true

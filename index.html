@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="a1d2be5d49b7" data-release-run="0" data-phase="WALLET-UI-02" lang="vi"><head>
+<html data-build="fe7d179ec2c5" data-release-run="0" data-phase="CAMERA-03-MAP-01" lang="vi"><head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://assets.rivebase.com; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' blob: data: https://assets.rivebase.com https://bgzvenfmrekzcovhkjjw.supabase.co wss://bgzvenfmrekzcovhkjjw.supabase.co https://diary-island-server.onrender.com wss://diary-island-server.onrender.com/mp">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -43,9 +43,9 @@
 <script defer src="js/props.js?v=38f75373a4d168ba"></script>
 <script defer src="data/supabase.js?v=b81e12c6875e99fb"></script>
 <script defer src="js/money.js?v=aea3ab6647a5ec44"></script>
-<script defer src="js/adaptive-hud.js?v=0897cbfdfd9bd3af"></script>
-<script defer src="js/wallet.js?v=dc431f70595646d7"></script>
-<script defer src="js/data-provider.js?v=9e7aa85a72fe4d75"></script>
+<script defer src="js/adaptive-hud.js?v=0204e8804ff4c8e7"></script>
+<script defer src="js/wallet.js?v=9adbea246a637572"></script>
+<script defer src="js/data-provider.js?v=7acfb3199aa12102"></script>
 <script defer src="js/shell.js?v=8f18caf118469732"></script>
 <script defer src="js/patio.js?v=5392e243b47b06de"></script>
 <script defer src="vendor/pixi-8.6.6.min.js?v=b9a0978dcd183213"></script>
@@ -60,8 +60,8 @@
 <script defer src="js/terrain.js?v=63c1497e9293045f"></script>
 <script defer src="js/light-sources.js?v=8ce87e4f217f14a8"></script>
 <script defer src="js/night-lighting.js?v=f93415a8e14857c1"></script>
-<script defer src="js/night-camera.js?v=02213385d83cd129"></script>
-<script defer src="js/scene.js?v=2fc9f10f1615b08c"></script>
+<script defer src="js/camera-policy.js?v=3551ee18ff84c7c0"></script>
+<script defer src="js/scene.js?v=8af168525e223f94"></script>
 <script defer src="js/audio.js?v=9011784eb1942bc9" data-audio-revision="local"></script>
 <script defer src="js/construction.js?v=f0963b04761b2468"></script>
 <script defer src="js/placement.js?v=f8e8af4f6cfef96d"></script>
@@ -71,24 +71,25 @@
 <script defer src="js/sheet.js?v=8b4091a5960d5115"></script>
 <script defer src="js/resident.js?v=e24ecf4d376e278a"></script>
 <script defer src="js/journal.js?v=bdac908bcd6b1917"></script>
-<script defer src="js/building-interactions.js?v=b16507c8380c939c"></script>
+<script defer src="js/building-interactions.js?v=a991f7b099acc514"></script>
 <script defer src="js/mailbox.js?v=deb5c20e7f408216"></script>
-<script defer src="js/context-menu.js?v=8293592201b7b972"></script>
-<script defer src="js/controls.js?v=812e9be227cc88ba"></script>
+<script defer src="js/context-menu.js?v=beb99f85cbbc2757"></script>
+<script defer src="js/controls.js?v=e4fb9b0a2c667ec9"></script>
 <script defer src="js/shared-map.js?v=6fef49834b204209"></script>
-<script defer src="js/identity.js?v=5d3333f147b0e6bb"></script>
+<script defer src="js/identity.js?v=30d099e796949b20"></script>
 <script defer src="js/office.js?v=ffec4ff443804310"></script>
 <script defer src="js/management.js?v=51fb6c8a2570600f"></script>
-<script defer src="js/harbour.js?v=a3a0098cd373f99c"></script>
+<script defer src="js/harbour.js?v=2a9b98ea2511d098"></script>
 <script defer src="js/community.js?v=c27b5366e1840c69"></script>
 <script defer src="js/homes.js?v=14878c2ec159eecc"></script>
-<script defer src="js/thoughts.js?v=89c51a9aa1badbd1"></script>
+<script defer src="js/thoughts.js?v=5f3ee92a2091922b"></script>
 <script defer src="js/island-clock.js?v=1ce9f41f5bba1476"></script>
 <script defer src="js/day-night-controller.js?v=bc03536567428804"></script>
 <script defer src="js/island-timeline.js?v=2756f458258ba15d"></script>
-<script defer src="js/clock-hud.js?v=13e8b0796e684b3e"></script>
-<script defer src="js/characters/crowd/diagnostics.js?v=b69c227773585876"></script>
-<script defer src="js/app.js?v=0a7e61863f1469d0"></script>
+<script defer src="js/clock-hud.js?v=dcfe8aea1ed1c9d5"></script>
+<script defer src="js/characters/crowd/diagnostics.js?v=e08488d289dd2369"></script>
+<script defer src="js/island-map.js?v=fa04f5efc8fc5e3d"></script>
+<script defer src="js/app.js?v=774e6e8112e55559"></script>
 <link rel="stylesheet" href="css/home.css?v=186e70a45c15ecc9">
 <link rel="stylesheet" href="css/audio.css?v=d5e8f5102512ffde">
 <link rel="stylesheet" href="css/resident.css?v=8a0a1841f57feca2">
@@ -100,7 +101,8 @@
 <link rel="stylesheet" href="css/mailbox.css?v=043be76201dea3c8">
 <link rel="stylesheet" href="css/context-menu.css?v=abb4c45ad08e213e">
 <link rel="stylesheet" href="css/multiplayer.css?v=b8f90027a948c128">
-<link rel="stylesheet" href="css/hud.css?v=ff9c0b6c21d0b967">
+<link rel="stylesheet" href="css/hud.css?v=d41f5c61981fd6d7">
+<link rel="stylesheet" href="css/atlas.css?v=a5035891aad18379">
 <main id="stage"><canvas id="view" aria-label="Đảo của tôi"></canvas><canvas id="guide"></canvas></main>
 <header></header>
 <section id="tools"></section>
@@ -123,7 +125,7 @@
 <dialog id="mpDebug" lang="vi" aria-labelledby="mpTitle">
  <div class="mpHead"><h2 id="mpTitle">Kết nối và chẩn đoán</h2><button type="button" id="mpClose" aria-label="Đóng">×</button></div>
  <section id="mpPanel"><p id="mpDetail" hidden></p><dl></dl>
- <p id="mpAdvice"></p><div class="mpActions"><button id="mpReconnect" type="button">Kết nối lại</button><button type="button" id="mpCopy">Sao chép chẩn đoán</button></div>
+ <p id="mpAdvice"></p><div class="mpActions"><button id="mpRoster" type="button">Danh sách online</button><button id="mpReconnect" type="button">Kết nối lại</button><button type="button" id="mpCopy">Sao chép chẩn đoán</button></div>
  <p id="mpNote" role="status"></p><textarea readonly id="mpText" aria-label="Nội dung chẩn đoán" hidden></textarea></section>
  <section id="mpList" hidden></section>
 </dialog>

@@ -64,7 +64,7 @@ function IslandConnectionHUD(){
 }
 if(desktopHUD){
  document.body.classList.add('hudPC')
- // Đồng hồ căn giữa theo viewport, tách nút ngôn ngữ.
+ // Keep the timeline mounted while the map dock changes.
  $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
  bindClockHUD()
  if(!shared)void import('./characters/crowd/network.js?v=a87b4956ac68db2e').then(({mpConfig})=>{
@@ -77,20 +77,10 @@ if(desktopHUD){
  identityBar.append($('#brand'))
  islandLocale.mount(identityBar)
  const column=IslandConnectionHUD()
- const stops=zoomLevels.map((_,index)=>
-  '<button type="button" data-zoom-level="'+(index+1)+'" aria-label="Mức zoom '+(index+1)+'"></button>'
- ).reverse().join('')
- column.insertAdjacentHTML('beforeend','<div id="mapZoom" class="glass" role="group" aria-label="Thu phóng bản đồ">'+
-  button('zoomIn','Phóng to bản đồ','','plus')+'<div class="zoomStops">'+stops+'</div>'+
-  button('zoomOut','Thu nhỏ bản đồ','','minus')+'</div>')
- const zoomControl=column.querySelector('#mapZoom')
- for(const type of ['pointerdown','pointerup','click','dblclick','contextmenu','wheel']){
-  zoomControl.addEventListener(type,e=>e.stopPropagation())
- }
  document.body.append(column)
+ islandMap.mount(column)
  $('#zoom').setAttribute('role','group')
  $('#zoom').setAttribute('aria-label','Âm lượng tổng')
- syncCameraHUD()
 }
 let shelf='S'
 function openLibrary(){
@@ -269,7 +259,7 @@ async function boot(){
  requestAnimationFrame(animate)
  if(shared&&ENABLE_NPC_SYSTEM){
   let loading,attempt=0
-  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=1f2d2cd4a9f694ff'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
+  mpInfo.startRoom=()=>loading??=import('./characters/crowd/room.js?v=d3f5b4d4638449d9'+(attempt++?'&retry='+attempt:'')).then(m=>m.start()).then(()=>{
    mpInfo.started=true;mpInfo.buttons()
   }).catch(()=>mpInfo.problem('MP-START')).finally(()=>{loading=null})
   mpInfo.startRoom()

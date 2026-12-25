@@ -188,6 +188,8 @@ const islandData=(()=>{
     if(current===channel&&p?.island_id===id)checkAccess()
    }).on('broadcast',{event:'wall_changed'},({payload:p})=>{
     if(!closed&&current===channel&&p?.island_id===id&&uuid.test(p.house_id))communityUI(p.house_id,!!p.preview)
+   }).on('broadcast',{event:'camera_map_changed'},({payload:p})=>{
+    if(!closed&&current===channel&&p?.island_id===id)residentCamera.hint(p)
    }).on('broadcast',{event:'island_clock_changed'},({payload:p})=>{
     if(!closed&&current===channel&&p?.island_id===id)globalThis.mpInfo?.clockChanged?.(p.revision)
    }).on('broadcast',{event:'house_changed'},receive).subscribe(state=>{
@@ -195,7 +197,7 @@ const islandData=(()=>{
     online=state==='SUBSCRIBED'
     if(online){
      clearTimeout(retry);retry=null
-     status('sync');schedule(true);communityUI(null,true);checkAccess()
+     residentCamera.schedule();status('sync');schedule(true);communityUI(null,true);checkAccess()
     }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(state)){
      status('stale')
      if(!retry){

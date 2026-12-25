@@ -93,6 +93,18 @@ export function ResidentHUD(group,session,send){
   refresh()
   menu.querySelector('button').focus({preventScroll:true})
  }
+ if(!data.owner()){
+  glass.setAttribute('role','button')
+  const toggle=()=>glass.setAttribute('aria-expanded',String(el.toggleAttribute('data-details')))
+  glass.addEventListener('click',toggle,{signal})
+  glass.addEventListener('keydown',e=>{
+   if(['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)toggle()}
+   if(e.key==='Escape'&&el.hasAttribute('data-details'))toggle()
+  },{signal})
+  document.addEventListener('pointerdown',e=>{
+   if(!el.contains(e.target)&&el.hasAttribute('data-details'))toggle()
+  },{signal,capture:true})
+ }
  if(data.owner()){
   glass.setAttribute('role','button')
   glass.setAttribute('aria-expanded','false')

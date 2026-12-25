@@ -72,7 +72,7 @@ export class Conversation{
   }catch(e){panel.remove();throw e}
  }
  focus(other){
-  if(!other)return
+  if(!other||residentCamera.managed)return
   const view=this.owner.view
   this.before={pos:[...camera.pos],scale:camera.scale}
   view.camera.free()

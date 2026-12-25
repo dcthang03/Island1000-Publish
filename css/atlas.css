@@ -1,0 +1,113 @@
+/* Fixed desktop docks. The central corridor belongs to sheets and interaction menus. */
+.hudPC{
+ --map-right:24px;--map-top:20px;--map-w:220px;--map-h:220px;--map-radius:9px;
+ --dock-edge:calc(var(--map-right) + var(--map-w) + 52px);
+ --atlas-metal:#e7d2a2;--atlas-ink:#0d2430;--atlas-fg:#fff4d6
+}
+.hudPC.cameraLocked #places,.hudPC #hudTop>#mpBar{display:none}
+.hudPC #hudTop.islandConnectionHUD{
+ position:fixed;display:block;left:auto;right:var(--map-right);top:var(--map-top);width:var(--map-w);height:var(--map-h);
+ color:var(--atlas-fg);pointer-events:none;user-select:none
+}
+.hudPC.atlasBottom{--map-top:calc(100dvh - var(--map-h) - 175px)}
+.hudPC #hudTop.islandConnectionHUD.noMini{height:42px}
+#miniMap,.atlasField{
+ position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate;
+ background:radial-gradient(ellipse at 48% 52%,#246172,#123844 65%,#0a202c);
+ box-shadow:0 6px 22px #02142159,inset 0 0 32px #04141f80
+}
+#miniMap{border-radius:var(--map-radius);opacity:var(--map-opacity);pointer-events:auto}
+#miniMap:not(.noRim){outline:1px solid #372f24;box-shadow:0 5px 20px #04162059}
+#miniMap:not(.noRim)::after,#worldAtlas>section::after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;padding:2px;
+ background:linear-gradient(140deg,#a88a5c,#ffefd1 18%,#917753 48%,#efdbad 78%,#846e50);
+ mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude
+}
+:is(#miniMap,.atlasField)::before{
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.19;
+ background-image:linear-gradient(#a0d6d431 1px,transparent 1px),linear-gradient(90deg,#a0d6d431 1px,transparent 1px);
+ background-size:32px 32px;background-position:center
+}
+:is(#miniMap,.atlasField) canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.atlasTitle{color:var(--atlas-fg);font:600 24px var(--serif);text-shadow:0 1px 4px #02131c}
+#miniMap .atlasTitle{
+ position:absolute;inset:2px 2px auto;text-align:center;font-size:15px;line-height:34px;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;padding:0 34px;background:linear-gradient(#071b27e8,#071b2700)
+}
+.atlasNorth{
+ display:grid;place-items:center;gap:3px;position:absolute;z-index:1;left:14px;top:10px;
+ font:700 11px var(--serif);color:var(--atlas-metal);text-shadow:0 1px 4px #091d28;pointer-events:none
+}
+.atlasNorth i{width:11px;height:15px;background:linear-gradient(90deg,#fbe7b7 50%,#978255 50%);clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%)}
+#atlasTab{position:absolute;bottom:9px;left:11px;padding:2px 5px;border-radius:4px;color:#ebd5ab;border:1px solid #e5d5ad73;background:#0b1f29cb;font:600 10px var(--sans);letter-spacing:1px}
+.hudPC #hudTop.islandConnectionHUD>button,#worldAtlas button{
+ display:grid;place-items:center;pointer-events:auto;cursor:pointer;
+ border:1px solid #e8d9b23d;color:var(--atlas-fg);background:#0b2430e8;border-radius:6px;
+ min-width:28px;min-height:28px;padding:0;font:600 12px var(--sans)
+}
+.hudPC #hudTop.islandConnectionHUD>button{position:absolute;right:7px}
+.hudPC #hudTop.islandConnectionHUD button:hover,#worldAtlas button:hover{background:#264853;border-color:var(--atlas-metal)}
+.hudPC #hudTop.islandConnectionHUD svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#atlasExpand{top:7px}
+#atlasWifi{bottom:7px}
+.hudPC #hudTop #atlasWifi[data-quality=good]{color:#84efb3}
+.hudPC #hudTop #atlasWifi[data-quality=warn]{color:#ffce6e}
+.hudPC #hudTop #atlasWifi[data-quality=lost]{color:#ff786d}
+.hudPC #hudTop.islandConnectionHUD>#atlasFree{right:50%;transform:translateX(50%);bottom:7px;white-space:nowrap;padding:0 9px;color:#efd5a3}
+.hudPC #hudTop.noMini #atlasWifi{right:45px}
+.hudPC #hudTop.noMini #atlasFree{right:auto;left:0;transform:none}
+.hudPC #hudTime:not(.rulerOpen){
+ position:fixed;top:calc(var(--map-top) + var(--map-h) + 7px)!important;left:auto;right:var(--map-right);
+ transform:none;width:var(--map-w);padding:5px 9px;border:1px solid #e5d5ad5e;border-radius:9px;
+ background:linear-gradient(135deg,#102e39ed,#0a1b27eb);box-sizing:border-box
+}
+.hudPC:has(#hudTop.noMini) #hudTime:not(.rulerOpen){top:calc(var(--map-top) + 45px)!important}
+.hudPC #hudTime:not(.rulerOpen)>#gameClock.glass{grid-template-rows:35px auto}
+.hudPC #gameClock:has(+ #clockDetails:not([hidden]))::after{height:36px}
+.hudPC #hudTime:not(.rulerOpen) .rulerHead{font-size:11px;line-height:15px;white-space:normal;text-align:center;flex-wrap:wrap}
+.hudPC #hudTime:not(.rulerOpen) .rulerWait{font-size:10px}
+.hudPC #hudTime:not(.rulerOpen) .rulerWait::before{content:none}
+.hudPC #hudTime #atlasDate{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font:500 11px/18px var(--sans);color:#f2dbad;pointer-events:none}
+.hudPC #hudTime.rulerOpen #atlasDate{display:none}
+.hudPC #hudTime #clockDetails{left:auto;right:-1px;transform:none}
+.hudPC.atlasBottom #hudTime #clockDetails{right:calc(100% + 10px);top:auto;bottom:0}
+.hudPC #hudTime.rulerOpen{top:110px!important;width:min(560px,calc(100vw - 760px))}
+.hudPC #office{right:var(--dock-edge);max-height:calc(100dvh - 216px)}
+.hudPC #resident{right:var(--dock-edge);max-height:calc(100dvh - 216px)}
+.hudPC #zoom,.hudPC.reading #zoom,.hudPC:has(.npc-dialog:not([hidden])) #zoom,
+.hudPC.reading:has(.npc-dialog:not([hidden])) #zoom{right:24px}
+.hudPC :is(.npc-dialog,.ghChat){right:var(--dock-edge);bottom:40px;max-height:calc(100dvh - 160px);overflow:auto}
+.hudPC.reading :is(.ghChat,.npc-dialog){right:calc(var(--dock-edge) + var(--profile) + 18px)}
+.hudPC #residentMailDialog textarea,.hudPC textarea{resize:none}
+.hudPC #residentMailDialog,.hudPC #mpDebug{max-height:calc(100dvh - 230px)}
+
+
+.hudPC #spiritVessel[data-details] #spiritTip{visibility:visible;opacity:1}
+#worldAtlas{
+ position:fixed;inset:0;z-index:4000;display:grid;place-items:center;overscroll-behavior:contain;
+ background:#02111bb0;color:var(--atlas-fg);user-select:none;pointer-events:auto
+}
+#worldAtlas>section{
+ position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+ box-sizing:border-box;height:calc(var(--atlas-size)*1dvh);width:min(calc(var(--atlas-size)*1.38dvh),94vw);
+ background:linear-gradient(130deg,#182f38,#081923);box-shadow:0 30px 80px #03101bb0;
+ padding:3px;border-radius:14px;overflow:hidden
+}
+.atlasHead,.atlasLegend{display:flex;align-items:center;gap:12px;padding:12px 18px}
+.atlasHead .atlasTitle{margin-right:auto}
+#worldAtlas button{padding:6px 12px;min-height:34px}
+#worldAtlas #atlasClose{font-size:22px;line-height:16px}
+.atlasField{cursor:grab;touch-action:none;border-block:1px solid #ceb68070;box-sizing:border-box}
+.atlasField:active{cursor:grabbing}
+.atlasField .atlasNorth{top:22px;left:24px;font-size:15px}
+.atlasField .atlasNorth i{width:17px;height:26px}
+.atlasLegend{justify-content:center;flex-wrap:wrap;font:500 12px var(--sans);gap:6px 22px}
+.atlasLegend span{display:flex;align-items:center;gap:6px}
+.atlasLegend b{font-size:16px}
+@media(prefers-reduced-motion:no-preference){
+ #atlasWifi.retry{animation:atlasPulse 1.2s ease-in-out infinite alternate}
+ #worldAtlas{transition:opacity .14s,display .14s allow-discrete}
+ #worldAtlas[hidden]{opacity:0}
+ @starting-style{#worldAtlas:not([hidden]){opacity:0}}
+}
+@keyframes atlasPulse{to{opacity:.52}}

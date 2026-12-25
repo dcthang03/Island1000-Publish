@@ -8,9 +8,8 @@ const maxCameraZoom=44
 const baseCameraScale=4
 const phi=(1+Math.sqrt(5))/2
 const zoomLevels=Array.from({length:4},(_,index)=>baseCameraScale*Math.pow(phi,index))
-const zoomDuration=450
-const nightCamera=new NightCameraLock()
 function cameraLimit(){
+ if(residentCamera.managed)return Math.max(maxCameraZoom,8*cameraUnit(mapViewport))
  // 4K needs more than 44 pixels per projected unit for the highest stop. Pan still uses the terrain bounds.
  return desktopHUD?Math.max(maxCameraZoom,cameraZoom.overview()*zoomLevels.at(-1)):maxCameraZoom
 }
@@ -160,120 +159,51 @@ function minZoom(){
  return Math.max((w+2)/terrainRect.w,(h+2)/terrainRect.h)
 }
 function boundedCamera(pos,zoom){
- const scale=clamp(zoom,minZoom(),cameraLimit())
+ const scale=clamp(residentCamera.free?residentCamera.scale(zoom):zoom,minZoom(),cameraLimit())
  const {x,y,w,h}=terrainRect
  const dx=Math.max(0,(w-(mapViewport.w+2)/scale)/2)
  const dy=Math.max(0,(h-(mapViewport.h+2)/scale)/2)
  const cx=x+w/2,cy=y+h/2
+ if(residentCamera.managed&&residentCamera.config.boundary==='Coast'){
+  const b=coastBounds??=box(shoreLine.map(project))
+  pos=[clamp(pos[0],b[0],b[2]),clamp(pos[1],b[1],b[3])]
+ }
  return {pos:[clamp(pos[0],cx-dx,cx+dx),clamp(pos[1],cy-dy,cy+dy)],scale}
 }
+let coastBounds
 function stopCameraSlide(){cameraSlide=null}
-// Clock phase comes from the server window; retain the last confirmed phase
-// during a temporary clock fetch failure. Watch mode uses the resident too.
-function syncNightCamera(){
- const v=npcSystem?.control
- const actor=desktopHUD&&v?.ready&&v.link?.online?v.actor:null
- const phase=typeof islandClock==='undefined'?null:islandClock.read()?.light?.phase
- if(nightCamera.sync(actor,phase)){
-  stopCameraSlide()
-  v?.camera?.free()
-  v?.encounters?.manualCamera()
-  v?.link?.unfollow()
-  shownZoom=undefined
-  invalidate()
- }
- return nightCamera.locked
-}
-function applyNightCamera(){
- if(!syncNightCamera())return false
- stopCameraSlide()
- const target=nightCamera.view(project,cameraZoom.overview(),zoomLevels)
- Object.assign(camera,boundedCamera(target.pos,target.scale))
- return true
-}
 function setCamera(pos,scale=camera.scale){
- if(syncNightCamera())return false
+ if(residentCamera.locked)return false
  stopCameraSlide()
  Object.assign(camera,boundedCamera(pos,scale))
  invalidate()
  return true
 }
 function zoomBy(f,pt=[mapViewport.w/2,mapViewport.h/2],previousPt=pt){
- if(syncNightCamera())return false
+ if(residentCamera.locked)return false
  const scale=clamp(camera.scale*f,minZoom(),maxCameraZoom)
  // Keep the projected point under the moving midpoint of a pinch.
  const anchor=project(worldAt(previousPt))
  setCamera(plus(anchor,[mapViewport.w/2-pt[0],mapViewport.h/2-pt[1]],1/scale),scale)
 }
 function zoomLevelAt(scale){
- const ratio=scale/cameraZoom.overview()
+ const ratio=scale/(residentCamera.locked?cameraUnit(mapViewport)/4:cameraZoom.overview())
  return zoomLevels.findIndex(value=>Math.abs(value-ratio)<1e-8)+1
 }
-function nextZoomLevel(direction){
- if(syncNightCamera())return nightCamera.level+direction
- if(cameraSlide?.level)return cameraSlide.level+direction
- // Find, overview and other camera presets may land between or outside the stops.
- const ratio=camera.scale/cameraZoom.overview()
- return direction>0?zoomLevels.filter(value=>value<=ratio+1e-8).length+1
-  :zoomLevels.filter(value=>value<ratio-1e-8).length
-}
-function zoomToLevel(level){
- if(syncNightCamera()){
-  if(nightCamera.setLevel(level)){syncCameraHUD();invalidate()}
-  return
- }
- if(!zoomLevels[level-1]||cameraSlide?.level===level||!cameraSlide&&zoomLevelAt(camera.scale)===level)return
- const pos=camera.pos.slice()
- if(!slideCamera(()=>({pos,scale:zoomLevels[level-1]*cameraZoom.overview()}),null,zoomDuration))return
- cameraSlide.level=level
- syncCameraHUD()
-}
-let shownZoom
-function syncCameraHUD(){
- if(!desktopHUD)return
- const locked=syncNightCamera()
- const goal=locked?zoomLevels[nightCamera.level-1]*cameraZoom.overview():cameraSlide?.level?cameraSlide.to.scale:camera.scale
- const ratio=goal/cameraZoom.overview()
- const stamp=ratio+'/'+locked
- if(stamp===shownZoom)return
- shownZoom=stamp
- const level=locked?nightCamera.level:cameraSlide?.level??zoomLevelAt(goal)
- $('#mapZoom').classList.toggle('nightLocked',locked)
- $('#mapZoom').setAttribute('aria-label',locked?(islandLocale.lang==='en'?'Night camera locked':'Camera ban đêm · Khóa theo nhân vật'):(islandLocale.lang==='en'?'Map zoom':'Thu phóng bản đồ'))
- for(const b of $$('#places button')){
-  if(locked){b.dataset.nightDisabled='true';b.setAttribute('aria-disabled','true')}
-  else if(b.dataset.nightDisabled){delete b.dataset.nightDisabled;b.removeAttribute('aria-disabled')}
- }
- for(const stop of $$('#mapZoom [data-zoom-level]')){
-  stop.disabled=locked&&Number(stop.dataset.zoomLevel)<3
-  const active=String(Number(stop.dataset.zoomLevel)===level)
-  if(stop.getAttribute('aria-pressed')!==active)stop.setAttribute('aria-pressed',active)
- }
- $('#zoomOut').disabled=locked?level===3:ratio<=zoomLevels[0]+1e-8
- $('#zoomIn').disabled=locked?level===4:ratio>=zoomLevels.at(-1)-1e-8
-}
 function slideCamera(destination,done,duration=740){
- if(syncNightCamera())return false
+ if(residentCamera.locked)return false
  const {pos,scale}=destination()
  cameraSlide={from:{...camera},to:boundedCamera(pos,scale),destination,done,duration,start:performance.now()}
  invalidate()
  return true
 }
 function stepCamera(){
- const {from,to,start,duration,done,level}=cameraSlide
- const t=!level&&reduceMotion.matches?1:clamp((performance.now()-start)/duration)
+ const {from,to,start,duration,done}=cameraSlide
+ const t=reduceMotion.matches?1:clamp((performance.now()-start)/duration)
  if(t===1){
   stopCameraSlide()
   Object.assign(camera,to)
   done?.()
-  return
- }
- if(level){
-  const ease=t<.5?4*t*t*t:1-4*(1-t)**3
-  camera.scale=from.scale+(to.scale-from.scale)*ease
-  // Only the per-frame pan clamp may shift the anchor near the terrain edge.
-  camera.pos=from.pos
-  invalidate()
   return
  }
  const ease=t*t*(3-2*t)
@@ -329,7 +259,7 @@ function homeView(e,fallback){
  let upper=$('header').getBoundingClientRect().bottom
  let lower=$('#places').getBoundingClientRect().top||h
  const overlaps=box=>box.width&&box.left<w/2+halfWidth&&box.right>w/2-halfWidth
- for(const bar of $$('#hudTime,#hudTop,#mpBar,#captainTools,#mapZoom,.languagePicker')){
+ for(const bar of $$('#hudTime,#hudTop,#mpBar,#captainTools,#miniMap,.languagePicker')){
   const box=bar.getBoundingClientRect()
   if(overlaps(box))upper=Math.max(upper,box.bottom)
  }
@@ -357,10 +287,7 @@ function resizeScene(){
  if(cameraSlide){
   const {pos,scale}=cameraSlide.destination()
   cameraSlide.to=boundedCamera(pos,scale)
-  if(cameraSlide.level){
-   cameraSlide.from={...camera}
-   cameraSlide.start=performance.now()
-  }
+
  }
  guide.width=w*pixelScale;guide.height=h*pixelScale
  renderer.resize(w,h)
@@ -374,11 +301,11 @@ function invalidate(){
 }
 function draw(){
  if(!rendered)return
- if(!applyNightCamera()){
+ if(!residentCamera.apply(performance.now())){
   if(cameraSlide)stepCamera()
   Object.assign(camera,boundedCamera(camera.pos,camera.scale))
  }
- syncCameraHUD()
+ if(desktopHUD)islandMap.mode()
  renderer.draw(panels())
  buildingInteractions.layout()
  overlay(performance.now());drawn++
@@ -448,6 +375,7 @@ async function refresh(incremental=false){
  const retained=new Set(entries)
  for(const [e,site] of sceneCache)if(!retained.has(e)){dropSite(site);sceneCache.delete(e)}
  if(committed)textures.bind('scene'+committed,[])
+ if(desktopHUD)islandMap.terrainChanged()
  committed=token;rendered=true;draw();stageReady()
 }
 function update(){return refresh().catch(fail)}
@@ -488,6 +416,7 @@ function overlay(ms){
 let lastFx=0
 function animate(ms){
  npcSystem?.advance(ms)
+ if(desktopHUD&&!document.hidden)islandMap.tick(ms)
  if(rendered&&ms-lastFx>42&&!document.hidden){
   lastFx=ms
   if(entries.some(e=>e.residence.constructionStatus==='building')){progressWork();invalidate()}

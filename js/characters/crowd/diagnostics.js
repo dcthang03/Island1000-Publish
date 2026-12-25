@@ -29,7 +29,7 @@ globalThis.mpInfo=(()=>{
    }
    el('mpBar').hidden=false
    for(const id of ['mpStatus','mpPing','connection'])el(id).onclick=()=>this.show()
-   el('mpCount').onclick=()=>this.show(true)
+   el('mpRoster').onclick=el('mpCount').onclick=()=>this.show(true)
    el('mpClose').onclick=()=>this.panel.close()
    this.panel.onclose=()=>{el('mpText').value='';el('mpText').hidden=true;el('mpList').replaceChildren()}
    let outside=false

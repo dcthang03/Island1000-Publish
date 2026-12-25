@@ -1,20 +1,20 @@
-import {ResidentHUD} from '../spirit/resident-hud.js?v=d9e348348f8f1009'
+import {ResidentHUD} from '../spirit/resident-hud.js?v=7e8a504b3c48cf73'
 import {NpcDialog} from './npc-dialog.js?v=b8a2e7487713846d'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
 import {loadAtlas,FrameBank} from '../engine.js?v=22fc423fddf657b3'
 import {captain,foreground,makeCaptain} from '../captain.js?v=99126ab917f7e6c7'
-import {CharacterCameraController} from '../owner/camera.js?v=711290f330411deb'
+import {CharacterCameraController} from '../owner/camera.js?v=91c7a3e5be38c4f8'
 import {NavigationController} from '../owner/navigation.js?v=dfefd613cea8fbfa'
 import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=b6a7c599f5c02315'
-import {paintRoutes,trail} from '../owner/route-preview.js?v=d522d246c66d73a3'
+import {paintRoutes,trail} from '../owner/route-preview.js?v=05d1f056fd2e4e45'
 import {CrowdRenderer} from './renderer.js?v=98f76c4d5782f65d'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
-import {inspect as inspectCaptain} from '../preview.js?v=7963a054a12c2000'
-import {Encounters} from './meet.js?v=05d1aee2c6020990'
+import {inspect as inspectCaptain} from '../preview.js?v=8c3284ba07abdc4d'
+import {Encounters} from './meet.js?v=60c593c2f58b1c8d'
 import {Link} from './link.js?v=1de0abfdfde91921'
 
 class RoomView{
@@ -205,7 +205,7 @@ class RoomView{
   // Apply the login preset once, when this session first controls its resident.
   if(this.focusOnJoin&&f.active&&this.actor){
    if(!draft&&!visiting&&!$('dialog[open]')){
-    if(syncNightCamera())zoomToLevel(3)
+    if(desktopHUD)residentCamera.find()
     else this.camera.focus(3)
    }
    this.focusOnJoin=false
@@ -260,7 +260,7 @@ class RoomView{
   buildingInteractions.close();if(selected)select(null)
   hoverHouse(null)
   this.encounters.manualCamera();this.link?.unfollow()
-  if(syncNightCamera())zoomToLevel(3)
+  if(desktopHUD)residentCamera.find()
   else this.camera.focus(3)
  }
  canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
@@ -346,7 +346,7 @@ class RoomView{
    else a.renderPosition=mix(a.samples[i],a.samples[i+1],step-i)
    invalidate()
   }
-  if(!(this.camera.mode==='FOLLOW_CHARACTER'&&this.actor?.trip&&this.actor.state==='Idle'))this.camera.update(dt)
+  if(!desktopHUD&&!(this.camera.mode==='FOLLOW_CHARACTER'&&this.actor?.trip&&this.actor.state==='Idle'))this.camera.update(dt)
  }
  paint(ctx){
   if(!this.ready||this.closed||visiting||draft)return

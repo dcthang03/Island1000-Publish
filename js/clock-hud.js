@@ -37,7 +37,9 @@ function clockDetails(panel){
   svg.setAttribute('aria-hidden','true')
   cycle.insertBefore(svg,number)
  }
- panel.after(tip)
+ const current=document.createElement('time')
+ current.id='atlasDate'
+ panel.after(tip,current)
  panel.tabIndex=0
  panel.setAttribute('aria-describedby',tip.id)
  const show=()=>{if(!panel.closest('.rulerOpen,.rulerDragging'))tip.hidden=false}
@@ -73,6 +75,7 @@ function clockDetails(panel){
   const civil=clockCivil(ms,english)
   tip.dataset.phase=light?.phase??''
   number.textContent=(english?'Cycle ':'Chu kỳ ')+(light?.cycleNumber??'—')
+  current.textContent=civil.date
   date.textContent=civil.date
   time.textContent=civil.time
  }

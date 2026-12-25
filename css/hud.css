@@ -227,29 +227,6 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #clockDetails[data-phase=DAY] svg:first-of-type{display:block;color:#a86207}
 .hudPC #clockDetails[data-phase=NIGHT] svg:last-of-type{display:block;color:#ffdf91}
 .hudPC #clockDetails div:last-child{opacity:.86}
-.hudPC #hudTop.islandConnectionHUD{top:20px;left:auto;right:max(24px,var(--hud-right));width:228px}
-.hudPC #hudTop #mapZoom{
- position:fixed;left:max(20px,env(safe-area-inset-left));right:auto;top:50%;transform:translateY(-50%);
- display:flex;flex-direction:column;align-items:stretch;gap:2px;width:36px;height:auto;
- padding:4px;border-radius:19px;user-select:none
-}
-.hudPC #mapZoom>button{height:34px;border-radius:14px}
-.hudPC #mapZoom>button svg{stroke-width:2}
-.hudPC #mapZoom .zoomStops{position:relative;display:grid;gap:2px}
-.hudPC #mapZoom .zoomStops::before{
- content:"";position:absolute;left:50%;transform:translateX(-50%);inset-block:16px;width:1px;background:var(--hud-accent);opacity:.4
-}
-.hudPC #mapZoom [data-zoom-level]{
- position:relative;height:32px;justify-content:center;padding:0;border-radius:10px;gap:0
-}
-.hudPC #mapZoom [data-zoom-level]::before{
- content:"";position:absolute;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--hud-accent)
-}
-.hudPC #mapZoom [aria-pressed=false]:not(:hover,:focus-visible){opacity:.68}
-.hudPC #hudTop #mapZoom [aria-pressed=true]{
- background:color-mix(in srgb,var(--hud-accent) 14%,transparent);color:var(--hud-ink)
-}
-.hudPC #mapZoom [aria-pressed=true]::before{background:currentColor;scale:1.35}
 .hudPC #captainTools{
  position:fixed;left:24px;top:20px;right:auto;flex-direction:row;gap:12px;pointer-events:none
 }
@@ -393,7 +370,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #spiritTip{visibility:hidden;opacity:0;transition:opacity .14s;pointer-events:none}
 #spiritTip b{color:#acfbff;font-weight:650}
 #spiritTip small{color:#ccdadb;font-size:11px}
-#spiritVessel:not(:has(#spiritPreview)) .spiritGlass:is(:hover,:focus-visible)~#spiritTip{visibility:visible;opacity:1}
+
 body:has(#aiSpiritInfo:not([hidden])) #spiritTip,
 #captainTools:has(#spiritPreview,#walletBalance[aria-expanded=true],#characterSwitch[aria-expanded=true]) #spiritTip{visibility:hidden;opacity:0}
 #spiritPreview{top:8px;gap:9px;pointer-events:auto;overflow:auto;overscroll-behavior:contain}
@@ -425,12 +402,6 @@ body:has(#aiSpiritInfo:not([hidden])) #spiritTip,
 .hudPC #mpBar .mpStats svg{width:14px;height:14px}
 .hudPC #mpBar #mpPing{white-space:nowrap}
 .hudPC #mpBar .onlineLabel,.hudPC #mpPing span:first-of-type{font-size:11px;font-weight:400;color:#ccdadb}
-.hudPC #hudTop #mapZoom{
- --hud-accent:#e4cfa8;--hud-ink:var(--ivory);--hud-hover:#fff1;
- background:var(--naval);border:var(--naval-line);box-shadow:var(--naval-shadow);color:var(--ivory)
-}
-/* Leave a restore gap between independent docks. #zoom is the audio bar. */
-.hudPC.reading #hudTop.islandConnectionHUD{width:216px}
 .hudPC .ghChat{bottom:calc(max(var(--hud-edge),env(safe-area-inset-bottom)) + var(--hud-control-height) + 48px)}
 .hudPC.reading .ghChat,.hudPC.reading .npc-dialog{right:var(--hud-right)}
 .hudPC:has(.npc-dialog:not([hidden])) #zoom{right:max(464px,var(--hud-right))}
@@ -489,16 +460,6 @@ body:has(#aiSpiritInfo:not([hidden])) #spiritTip,
 #spiritVessel[data-live] .spiritValue small{font-size:11.5px;color:var(--ivory)}
 #spiritVessel[data-live] #spiritTip{top:0;white-space:pre-line;font-size:12px}
 #spiritVessel[data-live] #spiritTip,#spiritVessel[data-live] #spiritPreview{left:calc(100% + 14px);text-shadow:none}
-/* UI-ZOOM-01: keep the 36px rail and a 12px gap clear in short desktop windows. */
-@media(max-height:960px){
- .hudPC #spiritVessel:not([data-live]){margin-left:60px}
-}
-@media(max-height:850px){
- .hudPC #spiritVessel[data-live] .spiritHome{margin-left:48px}
-}
-@media(max-height:580px){
- .hudPC #captainTools #residentMailbox{margin-left:48px;width:calc(100% - 48px)}
-}
 #spiritStation{
  display:flex;align-items:center;gap:12px;padding:8px 12px;background:#112e36;color:#fbf5dc;
  border:1px solid #ad925b;border-radius:14px;position:absolute;bottom:74px;right:4%;flex-wrap:wrap;
@@ -510,10 +471,6 @@ body:has(#aiSpiritInfo:not([hidden])) #spiritTip,
 #spiritStation button:first-child{background:#183945;color:#ffebbc}
 #spiritStation i{display:inline-block;width:14px;height:38px;border:1px solid #ebcc8d;border-radius:6px;box-shadow:inset 3px 0 #fff3}
 #spiritStation button:disabled{opacity:.58}
-
-/* CAMERA-NIGHT-01: unavailable map overview and distant zoom stops. */
-.hudPC #mapZoom.nightLocked [data-zoom-level]:disabled{opacity:.25;cursor:not-allowed}
-.hudPC #places button[data-night-disabled=true]{opacity:.42;cursor:not-allowed}
 
 /* SPIRIT-AI-01I. Both HUD and nameplate art stay in CSS pixels. */
 .hudPC #aiSpirit{

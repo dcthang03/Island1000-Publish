@@ -125,7 +125,7 @@ async function verifyPeers(browser){
   })
   const transfer=async(from,to,amount,expectedDebit,expectedCredit)=>{
    const p=from.page
-   const funds=page=>page.locator('#walletBalance').innerText()
+   const displayedFunds=page=>page.locator('#walletBalance').innerText()
    console.log(await p.locator('.sendMoney').innerText(),amount)
    await p.locator('.sendMoney').click()
    const amountBox=p.locator('.moneyPanel input')
@@ -148,8 +148,8 @@ async function verifyPeers(browser){
     testView.encounters.receive({seat:'seat',event:'credit',meeting:f.meeting,amount:f.amount})
    },packet)
    await p.waitForFunction(()=>!islandWallet.pending)
-   assert.equal(await funds(p),expectedDebit)
-   assert.equal(await funds(to.page),expectedCredit)
+   assert.equal(await displayedFunds(p),expectedDebit)
+   assert.equal(await displayedFunds(to.page),expectedCredit)
    assert.equal(await p.locator('.ghLine').count(),0)
    assert.equal(await to.page.locator('.ghLine').count(),0)
   }
@@ -196,9 +196,9 @@ async function verifyTabs(browser){
 }
 async function zoomBounds(page){
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
-  const rail=page.locator('#mapZoom')
+  const rail=page.locator('#miniMap')
   assert.equal(await rail.count(),1)
-  assert.equal(await rail.locator('[data-zoom-level]').count(),4)
+  assert.equal(await rail.locator('[data-zoom-level]').count(),0)
   assert.doesNotMatch(await rail.innerText(),/%/)
   // GAME_ONLY retains layout, even though Playwright considers the rail hidden.
   const bounds=locator=>locator.evaluate(el=>{
@@ -206,29 +206,27 @@ async function zoomBounds(page){
    return {x,y,width,height}
   })
   const box=await bounds(rail)
-  const vessel=await bounds(page.locator('#aiSpirit'))
-  const top=Math.max(page.viewportSize().height/2-108,Math.ceil(vessel.y+vessel.height+12))
-  assert.deepEqual(box,{x:20,y:top,width:36,height:216})
+  assert.deepEqual(box,{x:page.viewportSize().width-244,y:20,width:220,height:220})
   if(await page.evaluate(()=>document.body.dataset.hudMode==='GAME_ONLY')){
    await Promise.all([rail,page.locator('#aiSpirit')].map(el=>el.waitFor({state:'hidden'})))
    return box
   }
   for(const selector of ['#captainControl','#walletCluster','.spiritTrack','#residentMailbox','.spiritHome','#aiSpirit']){
    const rect=await bounds(page.locator(selector))
-   assert.ok(rect.y+rect.height<box.y||rect.y>box.y+box.height||rect.x>box.x+box.width,
+   assert.ok(rect.y+rect.height<box.y||rect.y>box.y+box.height||rect.x>box.x+box.width||rect.x+rect.width<box.x,
     selector+' overlaps zoom at '+page.viewportSize().height+'px')
   }
   return box
 }
 // UI-ZOOM-01: exercise actual panels without sending a message or opening a live session.
 async function verifyZoom(page){
-  const rail=page.locator('#mapZoom'),box=await zoomBounds(page)
+  const rail=page.locator('#miniMap'),box=await zoomBounds(page)
   const meter=page.locator('#aiSpirit')
   await meter.waitFor()
   const anchor=await meter.boundingBox()
   const mail=await page.locator('#residentMailbox').boundingBox()
-  assert.equal(anchor.x,box.x)
-  assert.ok(anchor.y>=mail.y+mail.height&&anchor.y+anchor.height+48<=box.y,JSON.stringify({anchor,mail,box}))
+  assert.equal(anchor.x,20)
+  assert.ok(anchor.y>=mail.y+mail.height&&anchor.x+anchor.width+48<=box.x,JSON.stringify({anchor,mail,box}))
   assert.equal(await meter.locator('[data-vessel=personal] b').textContent(),'83.5%')
   assert.ok(await meter.locator('[data-vessel=personal] b').isHidden())
   assert.equal(await meter.locator('[data-vessel=personal]').getAttribute('aria-haspopup'),'dialog')
@@ -247,7 +245,7 @@ async function verifyZoom(page){
   await page.locator('#walletBalance').click()
   await fixed('#walletInfo:not([inert])')
   const wallet=await page.locator('#walletInfo').boundingBox()
-  assert.ok(wallet.x>box.x+box.width)
+  assert.ok(wallet.x+wallet.width<box.x&&wallet.x>anchor.x+anchor.width)
   await page.keyboard.press('Escape')
   await fixed()
   await page.evaluate(()=>openChat())
@@ -281,25 +279,25 @@ async function run(){
   const {page,errors}=await makePage(browser)
   for(const [width,height] of [[1920,1080],[2560,1440],[3840,2160]]){
    await page.setViewportSize({width,height})
-   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#gameClock','.languagePicker','#walletBalance','#walletCluster','#captainControl','#mapZoom','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
+   const rect=await page.evaluate(()=>Object.fromEntries(['#brand','#mpBar','#gameClock','.languagePicker','#walletBalance','#walletCluster','#captainControl','#miniMap','#zoom'].map(k=>[k,document.querySelector(k).getBoundingClientRect().toJSON()])))
    console.log(width,Object.values(rect).map(r=>[r.x,r.y,r.width,r.height].map(Math.round).join(',')).join(' '))
    const mid=r=>r.top+r.height/2
-   assert.equal(width-rect['#mpBar'].right,24)
-   assert.ok(rect['#mpBar'].bottom<rect['#mapZoom'].top)
+   assert.equal(width-rect['#miniMap'].right,24)
+   assert.equal(rect['#mpBar'].width,0)
    assert.ok(rect['#brand'].bottom<rect['#gameClock'].top)
-   assert.equal(rect['#gameClock'].left+rect['#gameClock'].width/2,width/2)
+   assert.equal(rect['#gameClock'].left+rect['#gameClock'].width/2,width-134)
    assert.equal(rect['.languagePicker'].left-rect['#brand'].right,8)
    assert.equal(mid(rect['.languagePicker']),mid(rect['#brand']))
-   assert.equal(rect['#mapZoom'].left,20)
-   assert.equal(mid(rect['#mapZoom']),height/2)
+   assert.equal(rect['#miniMap'].top,20)
+   assert.ok(rect['#miniMap'].bottom<rect['#gameClock'].top)
    assert.equal(rect['#captainControl'].left,24)
    assert.equal(rect['#captainControl'].top,20)
    assert.equal(await page.locator('#walletName').textContent(),'Hạ Vy')
-   assert.equal(rect['#gameClock'].width,364)
+   assert.equal(rect['#gameClock'].width,200)
    assert.equal(await page.locator('#time').count(),0)
    assert.equal(mid(rect['#walletCluster']),mid(rect['#captainControl']))
    assert.ok(rect['#walletBalance'].left>rect['#captainControl'].right)
-   assert.ok(rect['#captainControl'].bottom<rect['#mapZoom'].top)
+   assert.ok(rect['#captainControl'].right<rect['#miniMap'].left)
    if(zoomOnly)await verifyZoom(page)
   }
   if(zoomOnly){
@@ -308,7 +306,7 @@ async function run(){
     await zoomBounds(page)
    }
    assert.deepEqual(errors,[])
-   return console.log('PASS UI-ZOOM-01: fixed left rail, wallet, Chat, Wall, NPC, Mail')
+   return console.log('PASS UI-ZOOM-01: fixed minimap, wallet, Chat, Wall, NPC, Mail')
   }
   const click=q=>page.locator(q).click()
   await click('#walletBalance')

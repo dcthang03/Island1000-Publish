@@ -344,8 +344,9 @@ const mapMenu=(()=>{
   const wheel=panel.classList.contains('miWheel')
   const left=wheel?x-w/2:x+w+22<=innerWidth?x+13:x-w-13
   const top=wheel?y-h/2:y+h+20<=innerHeight?y+8:y-h-8
-  panel.style.left=clamp(left,10,innerWidth-10-w)+'px'
-  const fittedTop=clamp(top,10,innerHeight-10-h)
+  const x0=clamp(left,10,innerWidth-10-w),y0=clamp(top,10,innerHeight-10-h)
+  const [fittedLeft,fittedTop]=globalThis.hudSafePoint?.(x0,y0,w,h)??[x0,y0]
+  panel.style.left=fittedLeft+'px'
   panel.style.top=fittedTop+'px'
   panel.classList.toggle('miTipBelow',wheel&&fittedTop<76)
  }
@@ -413,7 +414,10 @@ const mapMenu=(()=>{
    v.link.face(target.actor?.position??worldAt(pt))
   open(pt,target)
  }
- return {open,context,close,refresh,register,publicTarget,visitPublic,hoverPublic,
+ function landmarks(){
+  return Array.from(buildings.values(),provider=>provider.landmark?.()).filter(Boolean)
+ }
+ return {open,context,close,refresh,register,landmarks,publicTarget,visitPublic,hoverPublic,
   get selectedActor(){return current?.target.kind==='character'?current.target.actor:null},
   get isHouse(){return !!current?.target.house},get panel(){return current?panel:null},get active(){return !!current}}
 })()

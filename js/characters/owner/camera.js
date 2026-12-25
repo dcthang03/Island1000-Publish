@@ -29,7 +29,7 @@ export class CharacterCameraController{
   this.mode=FREE_CAMERA
  }
  update(dt){
-  if(syncNightCamera())return this.free()
+  if(typeof residentCamera!=='undefined'&&residentCamera.managed)return this.free()
   if(this.mode===FOCUS_CHARACTER){
    // A gesture or another map action owns the camera as soon as it cancels our slide.
    if(this.flight!==cameraSlide)return this.free()
@@ -39,7 +39,7 @@ export class CharacterCameraController{
   if(this.mode===FOLLOW_CHARACTER)this.follow(dt)
  }
  track(){
-  if(syncNightCamera())return this.free()
+  if(typeof residentCamera!=='undefined'&&residentCamera.managed)return this.free()
   this.free()
   stopCameraSlide()
   this.mode=FOLLOW_CHARACTER

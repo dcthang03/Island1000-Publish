@@ -27,7 +27,7 @@ async function run(){
    }
   })
   const hud=()=>p.evaluate(()=>Object.fromEntries(Array.from(document.querySelectorAll(
-   '#captainTools,#captainControl,#walletCluster,#walletBalance,.spiritEnergy,.spiritTrack,.spiritHome,#aiSpirit,#residentMailbox,#hudIdentity,#gameClock,#mpBar,#mapZoom,#zoom,#places'
+   '#captainTools,#captainControl,#walletCluster,#walletBalance,.spiritEnergy,.spiritTrack,.spiritHome,#aiSpirit,#residentMailbox,#hudIdentity,#gameClock,#atlasWifi,#miniMap,#zoom,#places'
   )).map(el=>{
    const {x,y,width,height}=el.getBoundingClientRect()
    return [el.id||el.className,{x,y,width,height,visible:el.checkVisibility({visibilityProperty:true})}]
@@ -51,7 +51,8 @@ async function run(){
    const before=await hud()
    assert.equal(await wallet.innerText(),'$001.23')
    assert.equal(await wallet.evaluate(el=>getComputedStyle(el,'::after').content),'none')
-   assert.equal(before.mapZoom.y,Math.max(height/2-108,Math.ceil(before.aiSpirit.y+before.aiSpirit.height+12)))
+   assert.equal(before.miniMap.y,20)
+   assert.equal(before.miniMap.x,width-244)
    assert.equal(await panel.getAttribute('data-hud-slot'),'right')
    const reserved=await panel.evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.maxHeight])
    await $('#walletName').click()

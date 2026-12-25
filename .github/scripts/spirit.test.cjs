@@ -115,7 +115,9 @@ async function run(){
   const entry={membership_id:'m',user_id:'u',role:'owner',display_name:'Profile'}
   const db=islandData.client,rpc=db.rpc.bind(db),channel=db.channel.bind(db),remove=db.removeChannel.bind(db)
   globalThis.aiTest={reads:0,revision:1,level:85}
-  db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
+  db.rpc=(name,...args)=>name==='icc_camera_map'?{abortSignal:async()=>({data:{
+   island:islandClock.islandId,member:'m',revision:1,free:entry.role==='owner',config:{zoom:262}
+  }})}:name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
    aiTest.reads++
    const {revision,level}=aiTest
    return {data:{revision,personal:{id:'m',pct:level,status:'Active'},npcs:{},visual:{refill:true}}}
@@ -154,10 +156,12 @@ async function run(){
    mpInfo.island('live')
    mpInfo.stopPoll();mpInfo.inRoom=true
    v.link.status('Trực tuyến')
+   residentCamera.identify(entry)
    mpInfo.total(2)
    showPort(14,0,15)
   }
   globalThis.logout=()=>{
+   residentCamera.identify(null)
    islandWallet.sync(null)
    identity.current=()=>({phase:'visitor',record:null})
    v.reset()
@@ -167,6 +171,9 @@ async function run(){
  const $=s=>p.locator(s),glass=$('.spiritGlass'),menu=$('#spiritPreview')
  const waitReady=async()=>{await $('.spiritGlass canvas').waitFor();await p.waitForFunction(()=>islandWallet.balance===4275000000n)}
  await waitReady()
+ // Framing the glass over specific scenery requires owner planning privileges.
+ await p.locator('#atlasFree').click()
+ await p.waitForFunction(()=>residentCamera.free)
  await p.evaluate(()=>document.fonts.ready)
  await settle()
  // The private vessel survives chat and reconnects without an NPC projection.
@@ -198,14 +205,14 @@ async function run(){
   await p.waitForFunction(w=>mapViewport.w===w,width)
   await evaluate(()=>{mpInfo.total(2);showPort(14,0,15)})
   await settle()
-  const [face,tube,wallet,brand,time,bar,rail]=await Promise.all(['#captainControl','.spiritGlass','#walletBalance','#hudIdentity','#gameClock','#mpBar','#mapZoom'].map(s=>$(s).boundingBox()))
+  const [face,tube,wallet,brand,time,bar,rail]=await Promise.all(['#captainControl','.spiritGlass','#walletBalance','#hudIdentity','#gameClock','#atlasWifi','#miniMap'].map(s=>$(s).boundingBox()))
   layout.push({width,face,tube,wallet,brand,time,bar,rail})
   const mid=r=>r.x+r.width/2
   assert.equal(face.x,24);assert.equal(face.y,20);assert.equal(face.height,60)
   assert.equal(tube.y-face.y-face.height,20);assert.equal(tube.height,220);assert.ok(tube.x>(await $('#aiSpirit').boundingBox()).width+20)
   assert.ok(wallet.x>face.x+face.width&&wallet.x+wallet.width<brand.x)
-  assert.ok(mid(brand)===width/2&&mid(time)===width/2&&brand.y+brand.height<time.y)
-  assert.ok(bar.x>time.x+time.width&&bar.y+bar.height<rail.y)
+  assert.ok(mid(brand)===width/2&&mid(time)===mid(rail)&&brand.y+brand.height<time.y)
+  assert.ok(bar.x>rail.x&&bar.y+bar.height<time.y)
   assert.equal(await $('#walletName').textContent(),'Hạ Vy')
   assert.equal(await $('canvas').first().evaluate(()=>document.elementFromPoint(300,240).id),'view')
   await shot('HUD-'+width)
@@ -218,8 +225,8 @@ async function run(){
   await evaluate(()=>v.chat.show(v.captain))
   await settle()
   const chat=await $('.npc-dialog').boundingBox()
-  const zoom=await $('#mapZoom').boundingBox()
-  assert.ok(zoom.x+zoom.width+8<=chat.x)
+  const zoom=await $('#miniMap').boundingBox()
+  assert.ok(chat.x+chat.width+8<=zoom.x)
   if(width===1920)await shot('NPC')
   await evaluate(()=>v.chat.reset())
  }
@@ -231,8 +238,8 @@ async function run(){
  const bounds=await glass.boundingBox()
  await glass.hover()
  await p.mouse.wheel(0,-100)
- await $('#spiritTip').waitFor()
- assert.match(await $('#spiritTip').innerText(),/Sinh khí/)
+ assert.ok(await $('#spiritTip').isHidden())
+ assert.match(await $('#spiritTip').textContent(),/Sinh khí/)
  await p.waitForTimeout(560)
  await shot('Hover')
  await p.waitForTimeout(5720)
@@ -244,7 +251,7 @@ async function run(){
  assert.deepEqual(await evaluate(()=>orders),[])
  await $('#hudIdentity [data-language=en]').click()
  await glass.hover()
- assert.match(await $('#spiritTip').innerText(),/vitality/)
+ assert.match(await $('#spiritTip').textContent(),/vitality/)
  await shot('English')
  await $('#hudIdentity [data-language=vi]').click()
  await glass.click()
@@ -347,7 +354,8 @@ async function run(){
  assert.equal(await evaluate(()=>retired.width),0)
  await evaluate(()=>login('resident'));await waitReady()
  await glass.click()
- assert.equal(await menu.count(),0);assert.equal(await glass.getAttribute('role'),'img')
+ assert.equal(await menu.count(),0);assert.equal(await glass.getAttribute('role'),'button')
+ await $('#spiritTip').waitFor()
  // Private frame for the controlling seat. Owner preview never participates in settlement.
  await p.evaluate(config=>{
   globalThis.liveFrame=(energy,amount,change={})=>{

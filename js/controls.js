@@ -1,7 +1,7 @@
 function mapControls(){
- const releaseFollow=()=>{if(syncNightCamera())return;npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
+ const releaseFollow=()=>{if(residentCamera.locked)return;npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
  for(const el of $$('#places button')){
-  el.addEventListener('click',e=>{if(syncNightCamera()){e.preventDefault();e.stopImmediatePropagation()}},true)
+  el.addEventListener('click',e=>{if(residentCamera.locked){e.preventDefault();e.stopImmediatePropagation()}},true)
   el.addEventListener('click',releaseFollow)
   el.addEventListener('click',stopCameraSlide)
  }
@@ -11,16 +11,9 @@ function mapControls(){
  $('#fit').onclick=fullView;$('#village').onclick=villageView
  $('#port').onclick=()=>setCamera([-370,55],cameraZoom.publicBuilding())
  // Hai nút âm lượng chỉ do hệ thống âm thanh quản lý.
- const stepZoom=direction=>{
-  releaseFollow()
-  if(!desktopHUD)return zoomBy(1.38**direction)
-  zoomToLevel(nextZoomLevel(direction))
- }
- $('#zoomIn').onclick=()=>stepZoom(1)
- $('#zoomOut').onclick=()=>stepZoom(-1)
- for(const stop of $$('#mapZoom [data-zoom-level]'))stop.onclick=()=>{
-  releaseFollow()
-  zoomToLevel(Number(stop.dataset.zoomLevel))
+ if(!desktopHUD){
+  $('#zoomIn').onclick=()=>zoomBy(1.38)
+  $('#zoomOut').onclick=()=>zoomBy(1/1.38)
  }
  // Limit native gesture suppression to the map. Forms and sheets keep native scrolling.
  for(const type of ['touchmove','gesturestart','gesturechange']){
@@ -129,13 +122,13 @@ function mapControls(){
   if(drag){if(shared)mapMenu.close();releaseFollow()}
   if(drag&&shared)thoughts.moving()
   view.classList.toggle('drag',drag)
-  if(fingers.size===2){
+  if(fingers.size===2&&!residentCamera.managed){
    const peer=[...fingers].find(([k])=>k!==e.pointerId)[1]
    zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer),mid(prev,peer))
   }else if(drag&&fingers.size===1){
    if(moving&&draft){draft.locked=true;moveDraft(plus(worldAt(now),offset))}
-   else if(!syncNightCamera()){
-    setCamera(plus(camera.pos,minus(prev,now),1/camera.scale))
+   else if(!residentCamera.locked){
+    setCamera(plus(camera.pos,minus(prev,now),(residentCamera.free?residentCamera.config.speed/100:1)/camera.scale))
    }
   }
   fingers.set(e.pointerId,now)
@@ -168,8 +161,8 @@ function mapControls(){
   }
  }
  view.addEventListener('wheel',e=>{
-  // Chỉ chặn hành vi mặc định trên canvas. Không tác động tới trạng thái camera hay lệnh.
   e.preventDefault()
+  if(desktopHUD&&!$('dialog[open]'))residentCamera.wheel(Math.exp(clamp(-e.deltaY*.0016,-.45,.45)),xy(e))
  },{passive:false})
  window.addEventListener('keydown',e=>{
   if($('dialog[open]'))return
