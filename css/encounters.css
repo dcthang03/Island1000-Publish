@@ -118,14 +118,17 @@
   max-height: min(calc(100dvh - var(--touch-top,0px) - var(--touch-bottom,8px) - 80px),calc(100vh - var(--chat-keyboard,0px) - 24px))!important;
   overflow:auto!important;transform:none!important
  }
- .ghChatTop{padding:.7em .85em;gap:6px}
+ .ghChatTop{padding:.7em .85em;gap:6px;flex:none}
+ .ghConversation{display:flex;flex-direction:column;min-height:0}
+ .ghConversation .ghLines{flex:1 1 auto;min-height:48px}
+ .ghConversation :is(.talkMode,.ghNearbyAI,.ghComposer){flex:none}
  .ghLines{height:clamp(72px,23dvh,220px);padding:.7em}
  .ghComposer{padding:.65em;gap:5px}
  .ghComposer textarea{font-size:16px;min-height:44px;padding:.5em .65em}
  .ghChat button{min-height:44px}
  .ghNearbyAI{min-height:32px}
  .ghChat .ghJump{top:calc(clamp(72px,23dvh,220px) - 38px)}
- .ghChat:has(.ghComposer textarea:focus) .ghLines{height:clamp(60px,14dvh,120px)}
+ .ghChat[data-keyboard=open] .ghLines{height:clamp(60px,14dvh,120px)}
 }
 @media(max-height:480px) and (pointer:coarse){
  .ghChatTop{padding:.4em .6em}

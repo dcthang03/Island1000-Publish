@@ -78,6 +78,8 @@ export class Conversation{
    this.counter=node(tools,'small')
    this.counter.setAttribute('aria-live','polite')
    this.submit=button(tools,en?'Send ↑':'Gửi ↑',()=>this.send(),'ghPrimary')
+   // A finger tap must not blur the input and move Send before click fires.
+   this.submit.addEventListener('pointerdown',e=>{if(document.activeElement===input)e.preventDefault()})
    if(local){this.status=node(form,'small','ghSendStatus');this.status.setAttribute('role','status')}
    input.oncompositionstart=()=>{this.composing=true}
    input.oncompositionend=()=>{this.composing=false;this.imeEnd=performance.now();this.measure()}
@@ -90,7 +92,7 @@ export class Conversation{
    }
    for(const event of ['keydown','keyup','keypress','wheel','pointerdown','pointerup','mousedown','mouseup','click','dblclick','contextmenu'])panel.addEventListener(event,e=>e.stopPropagation())
    // Keep the same shared composer in view when the iPhone keyboard opens.
-   const viewport=()=>{const v=window.visualViewport;if(v)panel.style.setProperty('--chat-keyboard',Math.max(0,window.innerHeight-v.height-v.offsetTop)+'px')}
+   const viewport=()=>{const v=window.visualViewport;if(v){const k=Math.max(0,window.innerHeight-v.height-v.offsetTop);panel.style.setProperty('--chat-keyboard',k+'px');panel.dataset.keyboard=k>45?'open':'closed'}}
    window.visualViewport?.addEventListener('resize',viewport,{signal:this.life.signal})
    window.visualViewport?.addEventListener('scroll',viewport,{signal:this.life.signal})
    viewport()

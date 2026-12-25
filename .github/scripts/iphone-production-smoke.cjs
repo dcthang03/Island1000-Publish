@@ -133,6 +133,7 @@ async function localSocialFixture(browser,mobile,viewport){
   await input.fill('Hello Arthur')
   assert.equal(await page.getByRole('checkbox').isChecked(),false)
   if(mobile)await page.getByRole('button',{name:'Send ↑',exact:true}).tap();else await input.press('Enter')
+  await page.waitForFunction(()=>window.localPackets.length===1)
   assert.deepEqual(await page.evaluate(()=>window.localPackets.at(-1)),{op:'localChat',text:'Hello Arthur',language:'en',ai:false})
   await page.evaluate(()=>window.localUI.receive({code:'sent',seq:1}))
   assert.equal(await input.inputValue(),'')
@@ -168,6 +169,7 @@ async function localSocialFixture(browser,mobile,viewport){
   }
   await input.fill('Private note')
   if(mobile)await page.getByRole('button',{name:'Send ↑',exact:true}).tap();else await input.press('Enter')
+  await page.waitForFunction(()=>window.localPackets.length===2)
   assert.deepEqual(await page.evaluate(()=>window.localPackets.at(-1)),{op:'say',meeting:'meeting-1',mid:1,text:'Private note',visibility:'private'})
   await page.evaluate(()=>{
    const c=window.localUI.view.encounters.chat
