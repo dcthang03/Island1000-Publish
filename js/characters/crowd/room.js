@@ -255,7 +255,9 @@ class RoomView{
  focus(){
   if(!this.canCommand())return
   buildingInteractions.close();if(selected)select(null)
-  hoverHouse(null);this.camera.focus()
+  hoverHouse(null)
+  this.encounters.manualCamera();this.link?.unfollow()
+  this.camera.focus(3)
  }
  canCommand(){return !!this.player&&!this.encounters.locked&&!draft&&!visiting&&$('#library').hidden&&!$('dialog[open]')}
  cursor(pt){
