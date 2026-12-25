@@ -8,7 +8,6 @@ const t=(vi,en)=>islandLocale.lang==='en'?en:vi
 const level=row=>row?.status==='Unlimited'?1:(row?.pct??0)/100
 const percent=row=>row?.status==='Unlimited'?'∞':row?.pct==null?'—':Number(row.pct.toFixed(2))+'%'
 const tokens=n=>n==null?'—':BigInt(n).toLocaleString(islandLocale.lang==='en'?'en-US':'vi-VN')
-const quota=(left,cap)=>cap==null?t('Chưa cấu hình','Not configured'):String(cap)==='-1'?t('Không giới hạn','Unlimited'):tokens(left)+' / '+tokens(cap)
 const statuses={'Not Configured':'Chưa cấu hình',Locked:'Đã khóa',Exhausted:'Đã hết',Connecting:'Đang kết nối',
  Active:'Khả dụng',Blocked:'Tạm ngưng','Budget Blocked':'Đã hết ngân sách',Unlimited:'Không giới hạn'}
 function status(row,pending){
@@ -171,8 +170,6 @@ export function aiSpirit(session){
   head.children[1].textContent=id?row.name:'Personal Spirit'
   pct.textContent=percent(row)
   const rows=id?[
-    [t('Token ngày','Daily tokens'),quota(row.dayLeft,row.daily)],
-    [t('Token tháng','Monthly tokens'),quota(row.monthLeft,row.monthly)],
     [t('Đặt lại tiếp theo','Next reset'),resetTime(row)]
    ]:[
     [t('Token khả dụng','Available tokens'),tokens(row?.available)],
@@ -184,7 +181,7 @@ export function aiSpirit(session){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=label;dd.textContent=text;list.append(dt,dd)
   }
-  state.textContent=status(row,!id&&data?.sale?.pending)
+  state.hidden=!!id;state.textContent=status(row,!id&&data?.sale?.pending)
   note.textContent=connection==='Live'?'':connection
   refill.hidden=!!id||!ui.visual.refill
   refill.disabled=!!id||!data?.sale||(!data.sale.pending&&!!data.sale.fullNow)
