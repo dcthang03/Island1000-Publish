@@ -138,7 +138,10 @@ globalThis.islandLocale=(()=>{
   // into the top dialog and back, without rebuilding the underlying form.
   for(const name of ['pointerdown','pointerup','click','dblclick','wheel','contextmenu'])picker.addEventListener(name,e=>e.stopPropagation())
   const place=()=>{
-   const parent=Array.from(document.querySelectorAll('dialog[open]')).at(-1)||host
+   const modal=Array.from(document.querySelectorAll('dialog[open]')).at(-1)
+   // The iPhone sign-out prompt uses fixed English copy. Keep the picker
+   // in the inert header rather than placing it beyond the dialog edge.
+   const parent=document.body.dataset.device==='iphone'&&modal?.id==='characterLogout'?host:modal||host
    if(picker.parentNode!==parent)parent.append(picker)
   }
   new MutationObserver(place).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})

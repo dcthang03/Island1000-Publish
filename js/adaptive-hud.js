@@ -9,8 +9,8 @@
   active=null
   current?.dismiss()
  }
- function register({panel,anchor,container,maxWidth,maxHeight,minWidth=maxWidth,minHeight,offset=0,dismiss,signal}){
-  const slot={panel,anchor,container,maxWidth,maxHeight,minWidth,minHeight,offset,dismiss,rect:null}
+ function register({panel,anchor,container,maxWidth,maxHeight,minWidth=maxWidth,minHeight,offset=0,dismiss,signal,touchRect}){
+  const slot={panel,anchor,container,maxWidth,maxHeight,minWidth,minHeight,offset,dismiss,touchRect,rect:null}
   slots.add(slot)
   const release=()=>{if(active===slot)active=null}
   const dispose=()=>{release();slots.delete(slot)}
@@ -151,7 +151,7 @@
   }
   return boxes.length>0
  }
- const critical='body[data-device=iphone] .npc-dialog,#busy,#residentClaim,[role=alert],[role=alertdialog],#spiritRefill[open],#residentMailDialog[open],'+
+ const critical='body[data-device=iphone] :is(.npc-dialog,#characterAccess,#soundPanel,#office),#busy,#residentClaim,[role=alert],[role=alertdialog],#spiritRefill[open],#residentMailDialog[open],'+
   '#office:is([data-mode=login],[data-mode=register],[data-mode=password],[data-mode=expired],[data-mode=unavailable])'
  const life=new AbortController(),{signal}=life
  const body=document.body
@@ -167,9 +167,21 @@
  function start(){
   if(!body.classList.contains('hudPC'))return life.abort()
   const compact=body.dataset.device==='iphone'
-  function touchSlots(area){
+  function touchSlots(area,collapsed){
    const vv=window.visualViewport,w=Math.min(area.width,vv?.width||innerWidth),h=Math.min(area.height,vv?.height||innerHeight)
    for(const slot of slots){
+    // A persistent control may need space even when the rest of the HUD is inert.
+    if(slot.touchRect){
+     const inset=getComputedStyle(safeArea),x=vv?.offsetLeft||0,y=vv?.offsetTop||0
+     slot.rect=slot.touchRect({collapsed,
+      left:x+parseFloat(inset.left),top:y+parseFloat(inset.top),
+      right:x+(vv?.width||innerWidth)-parseFloat(inset.right),
+      bottom:y+(vv?.height||innerHeight)-parseFloat(inset.bottom)
+     })
+     if(!slot.rect){if(active===slot)closeAll();continue}
+     slot.panel.setAttribute('data-hud-slot','anchored')
+     continue
+    }
     const width=Math.min(slot.maxWidth,w),height=Math.min(slot.maxHeight,h*.58)
     slot.rect=width>0&&width>=Math.min(slot.minWidth,w)&&height>=slot.minHeight?{width,height}:null
     if(!slot.rect){if(active===slot)closeAll();continue}
@@ -226,7 +238,7 @@
     schedule()
    }
   })
-  changes.observe(body,{childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class']})
+  changes.observe(body,{childList:true,attributes:true,attributeOldValue:true,attributeFilter:['class','data-phone-chat']})
   changes.observe(document.querySelector('header'),{childList:true,subtree:true})
   changes.observe(document.querySelector('#tools'),{childList:true})
   changes.observe(document.querySelector('#room'),{childList:true})
@@ -360,8 +372,9 @@
    const restoring=body.dataset.hudMode===world
    if(compact){
     const area=safeArea.getBoundingClientRect()
-    touchSlots(area)
-    return residentFits(area,parts,restoring,touchDocks)
+    const safe=residentFits(area,parts,restoring,touchDocks)
+    touchSlots(area,!safe||body.hasAttribute('data-phone-chat'))
+    return safe
    }
    positionRail(bounds)
    const resident=document.querySelector('#walletCluster:not([hidden])')
@@ -385,6 +398,7 @@
   for(const type of ['resize','pageshow'])addEventListener(type,schedule,{signal})
   document.addEventListener('fullscreenchange',schedule,{signal})
   window.visualViewport?.addEventListener('resize',schedule,{signal})
+  if(compact)window.visualViewport?.addEventListener('scroll',schedule,{signal})
   addEventListener('pagehide',event=>{
    if(event.persisted)return
    closeAll();slots.clear()

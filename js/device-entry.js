@@ -95,7 +95,7 @@
   if(/^https?:$/.test(location.protocol)&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
    await new Promise((resolve,reject)=>{
     const script=document.createElement('script')
-    script.src=new URL('js/auth-gate.js?v=6c708f45889d2023',entryRoot).href
+    script.src=new URL('js/auth-gate.js?v=a11ae2763443b8a3',entryRoot).href
     script.onload=resolve;script.onerror=reject;document.head.append(script)
    })
    await globalThis.IslandLoginGate.admit()

@@ -38,7 +38,7 @@ test('LOGIN-01: gate executes before gameplay and shares the verified SDK',()=>{
  assert.match(entry,/IslandEntryAuthClient.*data\/supabase\.js/)
  assert.match(provider,/if\(globalThis\.IslandEntryAuthClient\)\{api=globalThis\.IslandEntryAuthClient;return\}/)
  assert.match(src,/event==='SIGNED_OUT'\)leave\(\)/)
- assert.match(src,/if\(!await verifiedUser\(api\)\)throw/)
+ assert.match(src,/const user=await verifiedUser\(api\)\s*if\(!user\)throw/)
  assert.match(src,/gate\.remove\(\);style\.remove\(\)\s*resolve\(\)/)
  const hash=createHash('sha256').update(src.replaceAll('\r','')).digest('hex').slice(0,16)
  assert.ok(entry.includes('js/auth-gate.js?v='+hash))

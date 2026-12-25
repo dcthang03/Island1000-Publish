@@ -199,3 +199,38 @@
 .hudTouch[data-phone-chat] :is(#hudTop,#zoom,#touchActions,#hudTime,#hudIdentity,#places,header nav,.build,#captainTools,#aiSpirit,#mpBar) *{
  visibility:hidden!important;pointer-events:none!important
 }
+
+/* HUD-05G. The gear stays operable when the phone hides the header. */
+.hudTouch #characterAccess{position:fixed;inset:0;z-index:75;pointer-events:none}
+.hudTouch #characterAccess button,.hudTouch #characterLogout button{
+ touch-action:manipulation;pointer-events:auto;-webkit-touch-callout:none;user-select:none
+}
+.hudTouch #characterAccess #characterGear{
+ position:absolute;width:44px;height:44px;padding:0;background:transparent;border:0;
+ color:#f5db9f;display:grid;place-items:center;border-radius:0
+}
+.hudTouch #characterAccess #characterGear svg{
+ padding:6px;width:31px;height:31px;box-sizing:border-box;border-radius:50%;
+ background:#142f37f5;border:1px solid #e9c98bba;box-shadow:0 2px 6px #06192566
+}
+.hudTouch #characterAccess #characterGear:is(:active,[aria-expanded=true]) svg{
+ color:#112e35;background:#e9c98b;border-color:#fff4c7
+}
+.hudTouch #characterAccess .characterShield{display:none}
+.hudTouch #characterAccess:has(#characterMenu:not([hidden])) .characterShield{
+ display:block;position:absolute;inset:0;pointer-events:auto;touch-action:none;background:#05192026
+}
+.hudTouch #characterMenu{overscroll-behavior:contain;touch-action:pan-y}
+.hudPC.hudTouch #characterAccess #characterMenu button{height:46px;min-height:46px}
+.hudTouch #characterMenu button:last-child::before{display:none}
+.hudTouch #characterAccess #characterMenu button:last-child{box-shadow:0 -1px #f4daa632}
+.hudTouch #characterLogout{
+ inset:auto;margin:0;transform:translate(-50%,-50%);padding:22px 18px;
+ width:min(370px,calc(100vw - 32px));overscroll-behavior:contain
+}
+.hudTouch #characterLogout .exitButtons button{min-width:44px;height:48px;font-size:16px}
+@media(max-height:360px){
+ .hudTouch #characterLogout{padding:14px 18px}
+ .hudTouch #characterLogout .exitIcon{display:none}
+ .hudTouch #characterLogout .exitButtons{margin-top:12px}
+}

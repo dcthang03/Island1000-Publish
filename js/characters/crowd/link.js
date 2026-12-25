@@ -93,7 +93,9 @@ export class Link{
   this.intent.clear()
   clearTimeout(this.refreshTimer)
   const seq=++this.seq
-  const {promise,resolve,reject}=Promise.withResolvers()
+  // Older iPhone WebKit builds support Promise but not Promise.withResolvers.
+  let resolve,reject
+  const promise=new Promise((ok,fail)=>{resolve=ok;reject=fail})
   const timer=setTimeout(()=>{if(this.exit?.seq===seq)this.restart(false,'LOST')},23000)
   this.exit={seq,seat:this.seat,promise,resolve,reject,timer}
   this.post(this.ws,this.packet('characterExit',{},seq))

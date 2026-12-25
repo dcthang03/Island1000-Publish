@@ -677,15 +677,15 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
  box-shadow:0 12px 30px #07161c52,inset 0 1px #fffcdf13
 }
 .hudPC #characterMenu:is([hidden],:not([data-hud-slot])){display:none}
-.hudPC #captainTools #characterMenu button{
+.hudPC :is(#captainTools,#characterAccess) #characterMenu button{
  width:100%;border-radius:8px;height:41px;min-height:0;display:flex;align-items:center;justify-content:flex-start;
  gap:11px;padding:0 11px;transform:none;font:550 14px/20px var(--sans);white-space:nowrap;
  background:transparent;color:#f6f3e8;box-shadow:none;border:0
 }
 .hudPC #characterMenu svg{color:#ebd29a}
-.hudPC #captainTools #characterMenu button:is(:hover,:focus-visible){background:#fcefc715;color:white;outline-offset:-2px}
-.hudPC #captainTools #characterMenu button:last-child{margin-top:4px;color:#ffb7a6}
-.hudPC #captainTools #characterMenu button:last-child svg{color:inherit}
+.hudPC :is(#captainTools,#characterAccess) #characterMenu button:is(:hover,:focus-visible){background:#fcefc715;color:white;outline-offset:-2px}
+.hudPC :is(#captainTools,#characterAccess) #characterMenu button:last-child{margin-top:4px;color:#ffb7a6}
+.hudPC :is(#captainTools,#characterAccess) #characterMenu button:last-child svg{color:inherit}
 .hudPC #characterMenu button:last-child::before{
  content:"";position:absolute;left:16px;right:16px;bottom:50px;height:1px;background:#f4daa632;pointer-events:none
 }

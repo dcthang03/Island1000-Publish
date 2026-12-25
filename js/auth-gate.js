@@ -42,6 +42,82 @@
   if(error?.status===401||error?.status===403)return 'Phiên không hợp lệ. Vui lòng đăng nhập lại.'
   return 'Chưa thể xác thực. Kiểm tra mạng và thử lại.'
  }
+ // A suspended WebKit document can miss a sign-out in another tab. Mask
+ // the old frame before suspension, including dialogs in the top layer.
+ function protectSession(api,userId){
+  const phone=document.body.dataset.device==='iphone'
+  const style=document.createElement('style')
+  style.textContent=`
+   html[data-session-locked] body > :not(#sessionCheck),
+   html[data-session-locked] body > :not(#sessionCheck) *,
+   html[data-session-locked] dialog:not(#sessionCheck)::backdrop{
+    visibility:hidden!important;opacity:0!important;pointer-events:none!important;transition:none!important
+   }
+   #sessionCheck{padding:22px;background:#142e36;color:#fff8e9;border:1px solid #c9b88e55;border-radius:18px}
+   #sessionCheck button{min-height:44px;padding:0 16px;color:#102d35;background:#e5c98b;border-radius:10px}
+  `
+  document.head.append(style)
+  const html=document.documentElement
+  let leaving=false,generation=0,retry
+  function mask(){
+   ++generation
+   retry?.close()
+   html.setAttribute('data-session-locked','')
+   document.body.inert=true
+  }
+  function leave(){
+   if(leaving)return
+   leaving=true
+   mask()
+   // The SDK clears its own session on local sign-out. Keep unrelated
+   // preferences and outstanding payment receipts intact.
+   try{
+    sessionStorage.removeItem('diary-island:camera')
+    sessionStorage.removeItem('diary-island:update-view:'+location.pathname)
+   }catch{}
+   location.replace(new URL('/?entry=login',location.origin).href)
+  }
+  async function resume(){
+   if(leaving||document.hidden||!html.hasAttribute('data-session-locked'))return
+   const attempt=++generation
+   document.body.inert=true
+   retry?.close()
+   try{
+    const user=await verifiedUser(api)
+    if(attempt!==generation||document.hidden)return
+    if(user?.id!==userId)return leave()
+    document.body.inert=false
+    html.removeAttribute('data-session-locked')
+    document.dispatchEvent(new Event('island:session-verified'))
+   }catch(error){
+    if(attempt!==generation||document.hidden)return
+    if(error?.status===401||error?.status===403)return leave()
+    // A temporary loss of connectivity must not clear a valid session.
+    if(!retry){
+     retry=document.createElement('dialog')
+     retry.id='sessionCheck'
+     retry.setAttribute('role','alertdialog')
+     retry.innerHTML='<p>Chưa thể kiểm tra phiên đăng nhập.</p><button type="button">Kiểm tra lại</button>'
+     retry.oncancel=e=>e.preventDefault()
+     retry.querySelector('button').onclick=resume
+     document.body.append(retry)
+    }
+    // The modal makes the game inert itself. WebKit also applies an
+    // explicit inert on body to the retry button in the top layer.
+    retry.showModal()
+    document.body.inert=false
+   }
+  }
+  api.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')leave()})
+  addEventListener('pagehide',()=>{leaving=true;mask()})
+  // The room releases its transport on pagehide. Re-enter through the
+  // authenticated bootstrap instead of showing the old page from BFCache.
+  addEventListener('pageshow',e=>{if(e.persisted){leaving=true;mask();location.reload()}})
+  if(phone){
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)mask();else void resume()})
+   if(document.hidden)mask()
+  }
+ }
  function admit(){
   if(!required(location))return Promise.resolve()
   return new Promise(resolve=>{
@@ -73,7 +149,7 @@
    document.body.append(gate)
    const el=id=>gate.querySelector('#'+id)
    const form=el('gateForm'),submit=el('gateSubmit'),retry=el('gateRetry')
-   let api,locked=false,admitted=false,checking=false
+   let api,admitted=false,checking=false
    let register=new URLSearchParams(location.search).get('entry')==='register'
    function mode(){
     el('gateHeading').textContent=register?'Tạo tài khoản':'Đăng nhập'
@@ -86,19 +162,11 @@
    }
    mode()
    const status=text=>{el('gateStatus').textContent=text}
-   function leave(){
-    if(!admitted||locked)return
-    locked=true
-    document.body.style.visibility='hidden'
-    location.replace(new URL('/?entry=login',location.origin).href)
-   }
-   function enter(){
+   function enter(user){
     if(admitted)return
     admitted=true
     globalThis.IslandEntryAuthClient=api
-    api.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')leave()})
-    addEventListener('pagehide',e=>{if(e.persisted)document.body.style.visibility='hidden'})
-    addEventListener('pageshow',e=>{if(e.persisted){document.body.style.visibility='hidden';location.reload()}})
+    protectSession(api,user.id)
     // The login form never coexists with the game DOM.
     gate.remove();style.remove()
     resolve()
@@ -109,7 +177,8 @@
     status('Đang kiểm tra phiên đăng nhập…')
     try{
      api=await client()
-     if(await verifiedUser(api)){enter();return}
+     const user=await verifiedUser(api)
+     if(user){enter(user);return}
      status('')
     }catch(error){status(errorText(error));retry.hidden=false}
     finally{checking=false;if(!admitted)submit.disabled=false}
@@ -133,9 +202,10 @@
      }
      const result=register?await api.auth.signUp({email,password}):await api.auth.signInWithPassword({email,password})
      if(result.error)throw result.error
-     if(!await verifiedUser(api))throw Error('missing_session')
+     const user=await verifiedUser(api)
+     if(!user)throw Error('missing_session')
      el('gatePassword').value='';el('gateConfirm').value=''
-     enter()
+     enter(user)
     }catch(error){status(errorText(error))}
     finally{checking=false;if(!admitted)submit.disabled=false}
    }

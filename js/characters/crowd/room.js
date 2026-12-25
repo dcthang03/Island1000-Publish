@@ -1,4 +1,4 @@
-import {characterMenu} from '../owner/menu.js?v=2150c02096587cd7'
+import {characterMenu} from '../owner/menu.js?v=eb139a4e3989cefa'
 import {ResidentHUD} from '../spirit/resident-hud.js?v=27f554746224b2b8'
 import {NpcDialog} from './npc-dialog.js?v=274175c7e8184cf0'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
@@ -16,7 +16,7 @@ import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
 import {inspect as inspectCaptain} from '../preview.js?v=2840d4b811bc776d'
 import {Encounters} from './meet.js?v=8c0dcd054d5694e5'
-import {Link} from './link.js?v=b54f5356d902e050'
+import {Link} from './link.js?v=39dcdaebe8a211ac'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -36,11 +36,12 @@ class RoomView{
   $('#mpCancel').onclick=()=>this.halt()
   document.addEventListener('visibilitychange',()=>{
    this.engine.last=0
-   if(!document.hidden)this.link?.resume()
+   if(!document.hidden&&!document.documentElement.hasAttribute('data-session-locked'))this.link?.resume()
   })
+  document.addEventListener('island:session-verified',()=>this.link?.resume())
   addEventListener('pagehide',()=>this.reset())
   addEventListener('pageshow',e=>{
-   if(!e.persisted)return
+   if(!e.persisted||document.documentElement.hasAttribute('data-session-locked'))return
    this.sync()
    this.link?.resume()
   })
@@ -96,7 +97,7 @@ class RoomView{
   this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
   if(desktopHUD){
    this.hud=ResidentHUD(this.portrait.group,this.resident,b=>this.link?.send('spirit',b))
-   if(!mobileHUD)this.characterMenu=characterMenu(this,this.resident)
+   this.characterMenu=characterMenu(this,this.resident)
   }
   this.portrait.group.hidden=true
  }
@@ -226,7 +227,7 @@ class RoomView{
   const online=this.ready&&this.link?.online
   const show=!!(online&&this.link.active)
   if(this.portrait&&this.portrait.group.hidden===show)this.portrait.group.hidden=!show
-  if(!show)this.characterMenu?.close()
+  this.characterMenu?.sync(show)
   this.hud?.sync(this.actor,show)
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
