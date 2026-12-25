@@ -17,6 +17,12 @@ export function canHighlight(v,a){
  return a.controllerMode==='Human'&&!!contact?.ticket&&v.encounters.greeting(a,contact.ticket)[0]==='available'
 }
 
+// A directly picked character remains inspectable even when conversation is busy.
+export function canOutline(v,a){
+ return !!(a&&v?.player&&v.link?.online&&v.link.outdoors&&
+  (a===v.actor||v.roster.get(a.id)===a)&&a.visible!==false&&a.carAlpha!==0)
+}
+
 function stamp(ctx,item,x,y,k){
  const {source,crop}=item.art
  const left=center+(item.x-x)*k,top=center+(item.y-y)*k,w=item.w*k,h=item.h*k
@@ -134,6 +140,6 @@ export class SmartTargets {
    a=this.pick(this.pointer)
    v.hover=a
   }
-  return canHighlight(v,a)?a:null
+  return canOutline(v,a)?a:null
  }
 }

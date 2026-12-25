@@ -1,0 +1,31 @@
+#residentMailbox{display:flex;align-items:center;gap:8px;justify-content:flex-start;width:100%;padding:7px 10px;min-height:32px;margin-top:6px;color:var(--paper,#eff9e9);border-radius:9px;pointer-events:auto;font:inherit;cursor:pointer;background:#193a3bde}
+#residentMailbox[hidden],#residentMailbox .mailBadge[hidden]{display:none}
+#residentMailbox .mailBadge{margin-left:auto;padding:2px 7px;border-radius:12px;background:#b53b38;color:white;font-size:11px}
+#residentMailDialog{box-sizing:border-box;width:min(460px,90vw);max-height:75vh;padding:20px;color:#e8f7ee;background:#183634f5;border:1px solid #83afa5;border-radius:14px;overflow:auto;z-index:1000}
+#residentMailDialog::backdrop{background:#001b1d88}
+#residentMailDialog .mailHead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:static}
+#residentMailDialog h2{font-size:19px;margin:0 0 12px}
+#residentMailDialog button{cursor:pointer;padding:8px 12px;border-radius:7px;background:#315854;color:#edfbf4;border:1px solid #6f9992}
+#residentMailDialog button:disabled{opacity:.5;cursor:default}
+#residentMailDialog .primary{background:#9cdec4;color:#153c35}
+#residentMailDialog .mailClose{font-size:18px}
+#residentMailDialog .mailBody{display:grid;gap:10px}
+#residentMailDialog .mailForm{display:grid;gap:10px}
+#residentMailDialog textarea{box-sizing:border-box;width:100%;padding:10px;resize:vertical;min-height:90px;background:#102c2e;color:#effaf4;border:1px solid #6f9992;border-radius:8px;font:inherit}
+#residentMailDialog .mailActions{display:flex;gap:8px}
+#residentMailDialog .mailList{display:grid;gap:6px}
+#residentMailDialog .mailLetter{text-align:left;display:grid;gap:4px;min-width:0}
+#residentMailDialog .mailLetter.unread{border-color:#adf5c7;background:#275851}
+#residentMailDialog small,#residentMailDialog time{font-size:11px;color:#afc7c4}
+#residentMailDialog .mailLetter span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#residentMailDialog .mailText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+#residentMailDialog .mailStatus{font-size:12px;overflow-wrap:anywhere}
+#captainTools #residentMailbox{border-radius:9px;justify-content:flex-start;width:100%;height:auto;min-height:32px;transform:none}
+#hudIdentity #residentMailbox{width:auto;margin:0;white-space:nowrap}
+/* Override the generic map dialog/header rules, including closed dialog visibility. */
+#residentMailDialog:not([open]){display:none!important}
+#residentMailDialog[open]{display:flex;flex-direction:column;align-items:stretch;gap:12px;position:fixed;inset:0;margin:auto;width:min(460px,90vw);max-width:min(460px,90vw);height:fit-content;max-height:75vh;overflow-x:hidden;overflow-y:auto;pointer-events:auto}
+#residentMailDialog .mailHead{width:100%;min-width:0;flex:none;pointer-events:auto;position:static;transform:none;padding:0;margin:0}
+#residentMailDialog .mailHead h2{color:#effaf4;margin:0;min-width:0;overflow-wrap:anywhere}
+#residentMailDialog .mailHead button,#residentMailDialog .mailBody,#residentMailDialog .mailBody button{pointer-events:auto}
+#residentMailDialog .mailBody{width:100%;min-width:0;flex:none}

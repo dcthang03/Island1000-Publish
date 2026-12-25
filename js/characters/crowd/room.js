@@ -9,7 +9,7 @@ import {NavigationController} from '../owner/navigation.js?v=dfefd613cea8fbfa'
 import {groundPace} from '../owner/rules.js?v=b4a4556dd647c5d0'
 import {createPortrait,appearances} from '../owner/portrait.js?v=f61896fb12676d78'
 import {paintRoutes,trail} from '../owner/route-preview.js?v=9a4b1d074d82071b'
-import {CrowdRenderer} from './renderer.js?v=73aa5ab716419245'
+import {CrowdRenderer} from './renderer.js?v=bc03bdcdd8615416'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
 import {ResidentSession} from '../resident-session.js?v=9b891d379d83d66f'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
@@ -219,7 +219,7 @@ class RoomView{
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)
   this.encounters.controls()
-  if(!this.player&&!this.guest)mapMenu.close(true)
+  if(!this.player&&!this.guest&&!mapMenu.isHouse)mapMenu.close(true)
  }
  empty(){
   this.chat.reset();this.talkAllowed=false;this.npcOffers=null
