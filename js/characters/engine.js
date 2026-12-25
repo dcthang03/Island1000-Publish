@@ -1,4 +1,4 @@
-import {facing} from './lod.js?v=car-lod-01'
+import {facing} from './lod.js?v=ee83cedb73aa3aec'
 import {clipOffsets} from './character.js?v=013605594ba1a8c5'
 import {CharacterNameplates} from './nameplates.js?v=f74ffbf37409decc'
 

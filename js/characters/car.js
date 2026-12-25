@@ -1,4 +1,4 @@
-import {facing,selectedPages} from './lod.js?v=car-lod-01'
+import {facing,selectedPages} from './lod.js?v=ee83cedb73aa3aec'
 // Bộ tải chỉ giữ danh mục khi đăng nhập. Mỗi lượt sử dụng atlas phải trả lại bằng release().
 const endpoint='https://bgzvenfmrekzcovhkjjw.supabase.co/functions/v1/car-assets'
 const stamp=a=>a.animationId+'@'+a.assetVersion+'-'+a.checksum

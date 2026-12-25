@@ -1,6 +1,6 @@
 import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterEntity,IdleController} from '../character.js?v=013605594ba1a8c5'
-import {loadAtlas} from '../engine.js?v=aa0e5c2f9996be39'
+import {loadAtlas} from '../engine.js?v=07eaf40d6d1fa05a'
 import {PlayerController} from './player.js?v=7882b99b4cb2134d'
 import {CharacterCameraController} from './camera.js?v=711290f330411deb'
 import {NavigationController} from './navigation.js?v=dfefd613cea8fbfa'
