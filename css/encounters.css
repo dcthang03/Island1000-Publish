@@ -98,7 +98,7 @@
 .ghGoodbye{right:calc(var(--edge) + 8px);bottom:calc(var(--edge) + 66px);padding:1em 1.3em;pointer-events:none;animation:ghSpeak 2.25s linear both}
 
 /* Local chat follows the viewport keyboard and never changes map/HUD layout. */
-.localSocial{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + var(--local-keyboard,0px));z-index:21;max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));font:500 14px/1.4 var(--sans);color:#183d43;touch-action:manipulation}
+.localSocial{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(max(76px,env(safe-area-inset-bottom)) + var(--local-keyboard,0px));z-index:21;max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));font:500 14px/1.4 var(--sans);color:#183d43;touch-action:manipulation}
 .localSocial[hidden],.localSocial [hidden]{display:none!important}
 .localSocial button{border:1px solid #bacdc4;background:#fffdf3;color:#164d49;border-radius:12px;padding:8px 12px;min-height:44px;font:600 14px var(--sans)}
 .localSocialPanel{background:#fffdf3f7;border:1px solid #c9d9d0;box-shadow:0 10px 30px #0c343849;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100vw - 50px - env(safe-area-inset-left) - env(safe-area-inset-right)));box-sizing:border-box}
