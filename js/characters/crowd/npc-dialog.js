@@ -9,6 +9,7 @@ export function servicePrice(price,en){
  }
  return en?'Metered by actual usage':'Tính theo lượng sử dụng thực tế'
 }
+const privateReasons=new Set(["npc_pause","provider","connection","connection_rate","npc_rate","npc_daily","connection_daily","quota","pricing","per_call","npc_budget","connection_budget","provider_budget","global_budget","openai_quota","billing","api_key","model","provider_rate","permission","bad_request","parameters","prompt_budget","incomplete","output_limit","timeout","usage","accounting","endpoint","discovery"])
 export class NpcDialog{
  constructor(view){this.view=view}
  reset(){
@@ -176,6 +177,11 @@ export class NpcDialog{
   this.turn=null;this.send.disabled=false
  }
  receive(f){
+  // A previous multiplayer build may send a provider-specific localization code.
+  if(privateReasons.has(f.code)){
+   const message=islandLocale.lang==='en'?"Let's talk later.":'Chúng ta nói chuyện tiếp sau nhé.'
+   f={...f,message,...(f.final?{text:message}:{})}
+  }
   if(f.event==='problem'){this.starting=null;if(this.turn)this.finish(f.message);else notice(f.message);return}
   if(f.event==='restore'){
    const a=this.view.roster.get(f.target)

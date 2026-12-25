@@ -25,3 +25,19 @@ test('05 · Talk visibility, busy, private balances and consent before paid star
  assert.equal(sent[0].available,undefined)
  assert.doesNotMatch(servicePrice({method:'METERED',markup:'150'},true),/150/)
 })
+
+test('07 · older diagnostics stay private and access notices retain their meaning',()=>{
+ const ui=new NpcDialog({})
+ const seen=[]
+ ui.turn={}
+ ui.finish=message=>seen.push(message)
+ for(const lang of ['vi','en']){
+  globalThis.islandLocale={lang}
+  for(const code of ['npc_pause','connection','provider','api_key','pricing','global_budget','model','parameters']){
+   ui.receive({event:'problem',code,message:'private'})
+   assert.equal(seen.pop(),lang==='en'?"Let's talk later.":'Chúng ta nói chuyện tiếp sau nhé.')
+  }
+  ui.receive({event:'problem',code:'access',message:'access'})
+  assert.equal(seen.pop(),'access')
+ }
+})
