@@ -234,7 +234,14 @@ const office=(()=>{
    case 'changePassword':show('password');break
    case 'retryProfile':identity.reload();break
    case 'portWalk':dialog.close();npcSystem?.control?.visitSite('port');break
-   case 'logout':processAction(identity.logout);break
+   case 'logout':{
+    const view=npcSystem?.control
+    if(view?.characterMenu&&(!view.link?.online||view.link.active)){
+     dialog.close()
+     view.characterMenu.confirm()
+    }else processAction(identity.logout)
+    break
+   }
   }
  }
  function dismissInvite(){if(invite)invite.hidden=true}

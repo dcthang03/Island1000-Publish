@@ -654,3 +654,66 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 .hudPC.hudTouch #walletName{max-width:15ch}
 .hudPC.hudTouch #characterLevel{font-size:10px;padding:0 3px}
 .hudPC.hudTouch .characterEXP{font-size:11px;margin-top:5px}
+
+/* HUD-05. Badge and panel are out of flow. The portrait dock retains its geometry. */
+.hudPC #captainTools #captainControl:is(:hover,:active){transform:none}
+.hudPC #captainTools #characterGear{
+ position:absolute;z-index:4;left:44px;top:39px;width:24px;height:24px;
+ min-width:0;min-height:0;padding:3px;display:grid;place-items:center;
+ color:#f5db9f;background:#172f36;border:1px solid #cdb67d;box-shadow:0 2px 5px #06192577;
+ transition:color .16s,box-shadow .16s,background .16s
+}
+.hudPC #captainTools #characterGear:is(:hover,:focus-visible,[aria-expanded=true]){
+ transform:none;color:#fff6c7;background:#325053;box-shadow:0 0 10px #ffe7a992,inset 0 0 6px #fff2b632
+}
+.hudPC :is(#characterGear,#characterMenu,#characterLogout .exitIcon) svg{
+ width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none
+}
+.hudPC #characterGear svg{width:16px;height:16px}
+.hudPC #characterMenu{
+ position:absolute;z-index:6;box-sizing:border-box;pointer-events:auto;
+ border:1px solid #e5cb917a;border-radius:14px;padding:7px;overflow:auto;
+ background:linear-gradient(138deg,#1c393cef,#10242bef);backdrop-filter:blur(15px);
+ box-shadow:0 12px 30px #07161c52,inset 0 1px #fffcdf13
+}
+.hudPC #characterMenu:is([hidden],:not([data-hud-slot])){display:none}
+.hudPC #captainTools #characterMenu button{
+ width:100%;border-radius:8px;height:41px;min-height:0;display:flex;align-items:center;justify-content:flex-start;
+ gap:11px;padding:0 11px;transform:none;font:550 14px/20px var(--sans);white-space:nowrap;
+ background:transparent;color:#f6f3e8;box-shadow:none;border:0
+}
+.hudPC #characterMenu svg{color:#ebd29a}
+.hudPC #captainTools #characterMenu button:is(:hover,:focus-visible){background:#fcefc715;color:white;outline-offset:-2px}
+.hudPC #captainTools #characterMenu button:last-child{margin-top:4px;color:#ffb7a6}
+.hudPC #captainTools #characterMenu button:last-child svg{color:inherit}
+.hudPC #characterMenu button:last-child::before{
+ content:"";position:absolute;left:16px;right:16px;bottom:50px;height:1px;background:#f4daa632;pointer-events:none
+}
+#characterLogout{
+ position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(390px,calc(100vw - 40px));height:fit-content;
+ max-height:calc(100dvh - 36px);overflow:auto;padding:26px 28px;border-radius:20px;
+ background:linear-gradient(155deg,#203c40,#10252e);border:1px solid #d9bf858c;color:#fff7df;
+ box-shadow:0 24px 90px #020d18a6,inset 0 1px #ffffff10;text-align:center;font:14px/1.5 var(--sans)
+}
+#characterLogout::backdrop{background:#05192083;backdrop-filter:blur(3px)}
+#characterLogout .exitIcon{
+ width:46px;height:46px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;
+ color:#f0d095;background:#f5d2930c;border:1px solid #f0d09556
+}
+.hudPC #characterLogout .exitIcon svg{width:24px;height:24px}
+#characterLogout h2{margin:0;font:600 23px/1.3 Georgia,serif;color:#fbebc7}
+#characterLogout p{margin:10px auto 0;max-width:275px;color:#d3e1dd}
+#characterLogout [role=status]{color:#ffb7a6}
+#characterLogout[aria-busy=true] [role=status]{color:#f0d095}
+#characterLogout [role=status]:empty{display:none}
+#characterLogout .exitButtons{display:flex;gap:12px;margin-top:23px}
+#characterLogout .exitButtons button{flex:1;height:40px;border-radius:10px;border:1px solid #daebea4a;
+ background:#dbece906;color:#f4f4ed;font:600 14px/1 var(--sans);transform:none}
+#characterLogout .exitButtons button:last-child{background:#e9c98b;color:#132e35;border-color:#f9dca2}
+#characterLogout .exitButtons button:hover:enabled{filter:brightness(1.12);box-shadow:inset 0 0 0 1px #fff6cf80}
+#characterLogout .exitButtons button:focus-visible{outline:2px solid #f3deab;outline-offset:3px}
+#characterLogout .exitButtons button:disabled{cursor:progress;opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+ .hudPC.leavingIsland #characterLogout::backdrop{background:#081c24;transition:background .2s ease}
+ .hudPC.leavingIsland #characterLogout{opacity:0;transition:opacity .18s ease}
+}

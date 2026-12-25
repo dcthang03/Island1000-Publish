@@ -1,4 +1,5 @@
-import {ResidentHUD} from '../spirit/resident-hud.js?v=3cb989215ce3d30f'
+import {characterMenu} from '../owner/menu.js?v=2150c02096587cd7'
+import {ResidentHUD} from '../spirit/resident-hud.js?v=c5f0b779ecb53772'
 import {NpcDialog} from './npc-dialog.js?v=8f3654e30e0ae0d8'
 import {ActionRegistry} from '../action-registry.js?v=43fb94f33f051ea6'
 import {CharacterAssetLoader} from '../car.js?v=ef35ac131790f98b'
@@ -15,7 +16,7 @@ import {ResidentSession} from '../resident-session.js?v=07da77ff05174c96'
 import {CharacterAssets} from './switch.js?v=5074761db19d0ba9'
 import {inspect as inspectCaptain} from '../preview.js?v=50c5e302404b665e'
 import {Encounters} from './meet.js?v=5837e81f9769a0c4'
-import {Link} from './link.js?v=7c11d5a2931bbf97'
+import {Link} from './link.js?v=afea49c106872428'
 
 class RoomView{
  actions=new ActionRegistry()
@@ -56,7 +57,7 @@ class RoomView{
   this.empty()
   this.resident?.destroy()
   this.portrait?.destroy()
-  this.hud=this.portrait=this.resident=this.key=null
+  this.characterMenu=this.hud=this.portrait=this.resident=this.key=null
   this.guest=false
   this.focusOnJoin=false
   this.diag.reset()
@@ -92,7 +93,10 @@ class RoomView{
  enableResident(actor){
   if(!this.resident?.live()||actor.appearanceId!==this.resident.appearance||actor.appearanceId==='NPC_001')throw Error('character')
   this.portrait=createPortrait(()=>this.focus(),null,null,actor.appearanceId)
-  if(desktopHUD)this.hud=ResidentHUD(this.portrait.group,this.resident,b=>this.link?.send('spirit',b))
+  if(desktopHUD){
+   this.hud=ResidentHUD(this.portrait.group,this.resident,b=>this.link?.send('spirit',b))
+   if(!mobileHUD)this.characterMenu=characterMenu(this,this.resident)
+  }
   this.portrait.group.hidden=true
  }
  connectResident(){
@@ -221,6 +225,7 @@ class RoomView{
   const online=this.ready&&this.link?.online
   const show=!!(online&&this.link.active)
   if(this.portrait&&this.portrait.group.hidden===show)this.portrait.group.hidden=!show
+  if(!show)this.characterMenu?.close()
   this.hud?.sync(this.actor,show)
   $('#mpTake').hidden=!online||this.link.active||!!(this.world?.instances&&this.actor?.controllerMode!=='Human')
   $('#mpCancel').hidden=!online||!this.player||!(this.player.trip||this.link.intent.pending)

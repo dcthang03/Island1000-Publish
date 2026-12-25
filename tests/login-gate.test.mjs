@@ -40,6 +40,6 @@ test('LOGIN-01: gate executes before gameplay and shares the verified SDK',()=>{
  assert.match(src,/event==='SIGNED_OUT'\)leave\(\)/)
  assert.match(src,/if\(!await verifiedUser\(api\)\)throw/)
  assert.match(src,/gate\.remove\(\);style\.remove\(\)\s*resolve\(\)/)
- const hash=createHash('sha256').update(src).digest('hex').slice(0,16)
+ const hash=createHash('sha256').update(src.replaceAll('\r','')).digest('hex').slice(0,16)
  assert.ok(entry.includes('js/auth-gate.js?v='+hash))
 })

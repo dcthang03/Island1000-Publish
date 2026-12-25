@@ -1,5 +1,5 @@
 import {aiSpirit} from './ai.js?v=17fc0f35bd94fb0f'
-import {mountProgression} from './progression.js'
+import {mountProgression} from './progression.js?v=b94cd517b31a4875'
 
 // Only the authenticated local resident gets a progression HUD.
 // The retired health simulation can still deliver legacy packets during rollout;

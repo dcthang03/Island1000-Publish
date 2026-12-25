@@ -37,7 +37,7 @@ export class Link{
  start(){
   const {signal}=this.life
   const changed=(event,session)=>{
-   if(signal.aborted)return
+   if(signal.aborted||this.parked)return
    if(event==='SIGNED_OUT'||session?.user&&session.user.id!==this.uid){
     this.dispose()
     return
@@ -63,7 +63,7 @@ export class Link{
   this.prepare()
  }
  resume(){
-  if(this.life.signal.aborted||this.blocked||document.hidden)return
+  if(this.life.signal.aborted||this.blocked||this.parked||this.exit||document.hidden)return
   if(this.online&&this.ws?.readyState===1){this.sync();return}
   if(this.request&&Date.now()-this.started<125000)return
   if(this.ws&&this.ws.readyState<=1&&Date.now()-this.progress<45000)return
@@ -85,7 +85,33 @@ export class Link{
   if(bar.dataset.state!==state)bar.dataset.state=state
   this.diag.state(this,description,this.online?'':this.problem||text)
  }
+ // A closed socket alone is not a successful save. Bind the reply to this seat and sequence.
+ saveAndLeave(){
+  if(this.exit)return this.exit.promise
+  if(!this.characterExit||!this.online||!this.active||this.ws?.readyState!==1||this.parked)
+   return Promise.reject(Error('Room unavailable'))
+  this.intent.clear()
+  clearTimeout(this.refreshTimer)
+  const seq=++this.seq
+  const {promise,resolve,reject}=Promise.withResolvers()
+  const timer=setTimeout(()=>{if(this.exit?.seq===seq)this.restart(false,'LOST')},23000)
+  this.exit={seq,seat:this.seat,promise,resolve,reject,timer}
+  this.post(this.ws,this.packet('characterExit',{},seq))
+  return promise
+ }
+ exitReply(saved){
+  const x=this.exit
+  if(!x)return
+  this.exit=null
+  clearTimeout(x.timer)
+  if(!saved){x.reject(Error('Save not confirmed'));return}
+  this.parked=true
+  this.disconnect()
+  x.resolve()
+ }
  disconnect(logout=false){
+  this.exitReply(false)
+  this.characterExit=false
   this.hud=null;this.pace=this.chatPayments=false
   this.view.encounters?.clouds?.disconnect()
   this.intent.clear();this.pointNow=this.social=this.pointer=this.facing=false
@@ -127,7 +153,7 @@ export class Link{
   notice(message)
  }
  schedule(code='LOST'){
-  if(this.life.signal.aborted||this.retry||this.failed)return
+  if(this.life.signal.aborted||this.retry||this.failed||this.parked)return
   this.reconnectAt??=performance.now()
   this.failInfo(code)
   if(this.attempts>=7){
@@ -146,7 +172,7 @@ export class Link{
   },delay)
  }
  async prepare(){
-  if(this.request||this.ws||this.life.signal.aborted)return
+  if(this.request||this.ws||this.life.signal.aborted||this.parked)return
   const request=this.request=new AbortController()
   this.started=Date.now()
   const current=()=>this.request===request&&!this.life.signal.aborted
@@ -253,6 +279,16 @@ export class Link{
     }
     this.seen=Date.now()
     if(f.type==='beat')return
+    if(f.type==='characterOffline'){
+     if(f.seat===this.seat){this.parked=true;this.disconnect()}
+     return
+    }
+    if(f.type==='characterExit'){
+     if(this.exit&&f.seat===this.seat&&f.seat===this.exit.seat&&f.seq===this.exit.seq)
+      this.exitReply(f.saved===true)
+     return
+    }
+    if(this.exit&&(f.type==='reject'&&f.seq===this.exit.seq||f.type==='watch'))this.exitReply(false)
     if(f.type==='speechSettings'||f.type==='speech'){
      if(this.online&&this.social&&f.seat===this.seat){
       const clouds=this.view.encounters.clouds
@@ -337,7 +373,7 @@ export class Link{
     if(this.last&&(f.seat!==this.seat||f.own!==this.own||f.epoch!==this.epoch||this.active&&!f.active)){
      this.view.hud?.spirit(null);this.view.encounters.reset();this.intent.clear();this.diag.clearPing()
     }
-    if(f.full){this.spirit=f.spirit===1;this.hud=f.hud;this.pace=f.pace===1;this.chatPayments=f.chatPayments===true;this.pointNow=f.pointNow===true;this.facing=f.face===true}
+    if(f.full){this.characterExit=f.characterExit===1;this.spirit=f.spirit===1;this.hud=f.hud;this.pace=f.pace===1;this.chatPayments=f.chatPayments===true;this.pointNow=f.pointNow===true;this.facing=f.face===true}
     this.diag.frame(f,this.last)
     globalThis.islandClock?.sync(f.time,this.diag.ping,f.clock)
     this.last=f.no;this.epoch=f.epoch;this.map=f.map;this.seat=f.seat;this.active=f.active;this.own=f.own
@@ -393,7 +429,7 @@ export class Link{
   return {op,epoch:this.epoch,map:this.map,id:this.own,seat:this.seat,seq,...extra}
  }
  send(op,extra={}){
-  if(!this.online||this.ws.readyState!==1||!this.active&&op!=='take')return
+  if(this.exit||!this.online||this.ws.readyState!==1||!this.active&&op!=='take')return
   this.post(this.ws,this.packet(op,extra,++this.seq))
   return this.seq
  }

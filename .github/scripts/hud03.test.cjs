@@ -51,12 +51,15 @@ async function makePage(browser,context,resident=zoomOnly){
     const {ResidentHUD}=await import('./js/characters/spirit/resident-hud.js')
     const db=islandData.client,rpc=db.rpc.bind(db),channel=db.channel.bind(db),remove=db.removeChannel.bind(db)
     const ai=globalThis.aiTest={reads:0,channels:0,revision:1,pct:83.5,id:'a'}
-    db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
+    db.rpc=(name,...args)=>name==='character_xp01'?{abortSignal:async()=>({data:{
+     island:'test',member:'a',level:3,maxLevel:100,total:305,xp:85,next:100,revision:1,color:'#55b58f',badgeColor:'#e4ba70'
+    }})}:name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
      ai.reads++
      return {data:{revision:ai.revision,visual:{refill:true,...ai.visual},npcs:ai.npcs??{},inbox:ai.inbox,sale:ai.sale,
       personal:{id:ai.id,pct:ai.pct,available:ai.available,capacity:'10000',held:'0',status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active',...ai.multi}}}
     }}
-    db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
+    db.channel=(name,...args)=>name.startsWith('xp-')?{mocked:true,on(){return this},subscribe(){return this}}:
+     !name.startsWith('ai-spirit-')?channel(name,...args):{
      mocked:true,on(_,__,fn){ai.change=fn;return this},subscribe(fn){ai.channels++;fn('SUBSCRIBED')}
     }
     db.removeChannel=c=>c.mocked?Promise.resolve():remove(c)
