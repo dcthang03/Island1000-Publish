@@ -475,6 +475,16 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #spiritVessel[data-live] #spiritTip{top:0;white-space:pre-line;font-size:12px}
 #spiritVessel[data-live] #spiritTip,#spiritVessel[data-live] #spiritPreview{left:calc(100% + 14px);text-shadow:none}
 #captainTools:has(#walletBalance[aria-expanded=true],#characterSwitch[aria-expanded=true]) #spiritVessel[data-live]{visibility:hidden}
+/* UI-ZOOM-01: keep the 36px rail and a 12px gap clear in short desktop windows. */
+@media(max-height:960px){
+ .hudPC #spiritVessel:not([data-live]){margin-left:60px}
+}
+@media(max-height:850px){
+ .hudPC #spiritVessel[data-live] .spiritHome{margin-left:48px}
+}
+@media(max-height:580px){
+ .hudPC #captainTools #residentMailbox{margin-left:48px;width:calc(100% - 48px)}
+}
 #spiritStation{
  display:flex;align-items:center;gap:12px;padding:8px 12px;background:#112e36;color:#fbf5dc;
  border:1px solid #ad925b;border-radius:14px;position:absolute;bottom:74px;right:4%;flex-wrap:wrap;

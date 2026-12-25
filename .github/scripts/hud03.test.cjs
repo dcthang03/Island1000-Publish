@@ -163,20 +163,23 @@ async function verifyTabs(browser){
   assert.deepEqual([...a.errors,...b.errors],[])
   console.log('PASS two tabs, one cent, one send, other tab resolves first and both synchronize')
 }
-// UI-ZOOM-01: exercise actual panels without sending a message or opening a live session.
-async function verifyZoom(page){
+async function zoomBounds(page){
   const rail=page.locator('#mapZoom')
   assert.equal(await rail.count(),1)
   assert.equal(await rail.locator('[data-zoom-level]').count(),4)
   assert.doesNotMatch(await rail.innerText(),/%/)
   const box=await rail.boundingBox()
   assert.deepEqual(box,{x:20,y:page.viewportSize().height/2-108,width:36,height:216})
-  for(const selector of ['#walletCluster','.spiritEnergy','.spiritHome']){
+  for(const selector of ['#captainControl','#walletCluster','.spiritTrack','#residentMailbox','.spiritHome','#aiSpirit']){
    const rect=await page.locator(selector).boundingBox()
-   assert.ok(rect.y+rect.height<box.y,selector)
+   assert.ok(rect.y+rect.height<box.y||rect.y>box.y+box.height||rect.x>box.x+box.width,
+    selector+' overlaps zoom at '+page.viewportSize().height+'px')
   }
-  const gauge=await page.locator('#aiSpirit').boundingBox()
-  assert.ok(gauge.y>box.y+box.height,'AI Spirit must stay below the zoom rail')
+  return box
+}
+// UI-ZOOM-01: exercise actual panels without sending a message or opening a live session.
+async function verifyZoom(page){
+  const rail=page.locator('#mapZoom'),box=await zoomBounds(page)
   const fixed=async selector=>{
    if(selector)await page.locator(selector).waitFor()
    assert.deepEqual(await rail.boundingBox(),box,selector)
@@ -240,6 +243,10 @@ async function run(){
    if(zoomOnly)await verifyZoom(page)
   }
   if(zoomOnly){
+   for(const [width,height] of [[1920,968],[1536,864],[1280,720],[694,546]]){
+    await page.setViewportSize({width,height})
+    await zoomBounds(page)
+   }
    assert.deepEqual(errors,[])
    return console.log('PASS UI-ZOOM-01: fixed left rail, wallet, Chat, Wall, NPC, Mail')
   }
