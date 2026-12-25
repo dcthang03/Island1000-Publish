@@ -618,3 +618,12 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 .hudPC[data-hud-mode=GAME_ONLY] #room,.hudPC[data-hud-mode=GAME_ONLY] #room::backdrop{
  background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none
 }
+#aiSpirit .aiGift,#aiSpirit .aiInvitation{
+ position:absolute;left:calc(100% + 10px);top:0;background:#102838f7;color:#ffe19c;white-space:nowrap;
+ font:600 13px/1.4 var(--sans);border:1px solid #eac37782;padding:9px 12px;border-radius:12px
+}
+#aiSpirit .aiInvitation{cursor:pointer;pointer-events:auto}
+#aiSpirit .aiGift{top:48px;pointer-events:none}
+#spiritRefill .rfInvite{padding:12px;border-radius:12px;background:#283838;border:1px solid #bf9856;margin:12px 0}
+#spiritRefill .rfInvite p{color:#ffe2a1;margin:4px 0 12px}
+#spiritRefill .rfInvite button{margin-right:8px}

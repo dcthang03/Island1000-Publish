@@ -18,6 +18,7 @@ export function refillPanel(session,refresh){
  dialog.setAttribute('aria-labelledby','refillTitle')
  dialog.innerHTML='<div class="rfHead"><div><small>PRIVATE SPIRIT</small><h2 id="refillTitle"></h2></div>'+
   '<button type="button" class="rfClose">×</button></div>'+
+  '<section class="rfInvite" hidden><b></b><p></p><button type="button" class="rfApprove"></button><button type="button" class="rfDecline"></button></section>'+
   '<div class="rfPrice"></div><div class="rfTrack"><i></i><b></b></div>'+
   '<div class="rfInputs"><label>USD<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0.00"></label>'+
   '<label>Spirit (%)<input inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0"></label></div>'+
@@ -63,7 +64,43 @@ export function refillPanel(session,refresh){
   const titles=t(['Hiện tại','Muốn nạp','Thực nạp','Sau khi nạp','Thanh toán'],['Current','Requested','Actual refill','After refill','Amount due'])
   keys.forEach((k,i)=>cells[k].previousSibling.textContent=titles[i])
  }
+ let reviewed,answering=false
+ const invitation=$('.rfInvite'),approve=$('.rfApprove'),decline=$('.rfDecline')
+ function showOffer(){
+  const item=snapshot?.inbox?.invitation
+  invitation.hidden=!item||!!pending||confirmed
+  if(invitation.hidden){reviewed=null;return}
+  const q=item.quote
+  if(reviewed!==item.id)reviewed=null
+  $('.rfInvite b').textContent=t('Đề nghị nạp từ ICC','Refill offer from ICC')
+  $('.rfInvite p').textContent=q.current+'% → '+q.after+'% · +'+q.added+'% · '+t('Trừ từ ví của bạn ','From your wallet ')+'$'+q.charge+
+   ' · '+t('Hết hạn ','Expires ')+new Date(item.expires).toLocaleString(islandLocale.locale)
+  approve.textContent=reviewed?t('Xác nhận trả ','Confirm payment ')+'$'+q.charge:t('Xem đề nghị','Review offer')
+  decline.textContent=t('Từ chối','Decline')
+  approve.disabled=decline.disabled=busy||answering
+ }
+ async function answer(accept){
+  const item=snapshot?.inbox?.invitation
+  if(!item||busy||pending||confirmed||answering)return
+  if(accept&&reviewed!==item.id){reviewed=item.id;showOffer();return}
+  reviewed=null;answering=busy=true;clear();receipt=null;mode='';usd.value=percent.value=''
+  render(null,'')
+  let message
+  try{
+   const r=await islandData.wallet('spirit_refill_decide',member,{p_id:item.id,p_quote:item.quote,p_accept:accept})
+   message=r.status==='posted'?t('Đã nạp Spirit · ','Refilled · ')+r.id:r.status==='declined'?t('Đã từ chối.','Declined.'):
+    r.status==='expired'?t('Đề nghị đã hết hạn.','Offer expired.'):reason(r.status)||reason('changed')
+   if(['posted','declined','expired','changed'].includes(r.status)&&snapshot.inbox?.invitation?.id===item.id){
+    snapshot={...snapshot,inbox:{...snapshot.inbox,invitation:null}}
+   }
+  }catch{message=t('Chưa xác minh được kết quả. Kiểm tra lịch sử trước khi thử lại.','Check history before retrying.')}
+  finally{busy=answering=false}
+  if(!signal.aborted){refresh();render(null,'',message)}
+ }
+ approve.onclick=()=>answer(true)
+ decline.onclick=()=>answer(false)
  function render(q,code,text){
+  showOffer()
   const s=snapshot?.sale
   const frozen=busy||confirmed||!!pending
   const blocked=!s?.price||!s.configured||s.fullNow||s.pending||snapshot?.personal.status==='Locked'

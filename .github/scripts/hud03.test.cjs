@@ -53,7 +53,7 @@ async function makePage(browser,context,resident=zoomOnly){
     const ai=globalThis.aiTest={reads:0,channels:0,revision:1,pct:83.5,id:'a'}
     db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
      ai.reads++
-     return {data:{revision:ai.revision,visual:{refill:true,...ai.visual},npcs:ai.npcs??{},sale:ai.sale,
+     return {data:{revision:ai.revision,visual:{refill:true,...ai.visual},npcs:ai.npcs??{},inbox:ai.inbox,sale:ai.sale,
       personal:{id:ai.id,pct:ai.pct,available:ai.available,capacity:'10000',held:'0',status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active'}}}
     }}
     db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{

@@ -1,6 +1,6 @@
 import {mountVessel,worldTexture} from './vessel.js?v=d95fbbee470df049'
 import {watchSpirit} from './ai-live.js?v=bd5c4bb97ca05453'
-import {refillPanel} from './refill.js?v=0893ed248c863486'
+import {refillPanel} from './refill.js?v=94d84c9f03938e17'
 
 const defaults={"personalWidth":42,"personalHeight":140,"personalX":0,"personalY":0,"publicWidth":42,"publicHeight":140,"publicX":0,"publicY":0,"gap":14,"linked":true,"worldWidth":12,"worldHeight":40,"x":0,"y":0,"show":true,"distance":60,"color":"#26e7ff","glow":1,"opacity":1,"refill":true,"background":false,"percent":false,"label":false,"expand":true}
 const gold='#ffcf28'
@@ -111,6 +111,29 @@ export function aiSpirit(session){
   if(!url||signal.aborted)return
   for(const host of [stage,hud])host?.style.setProperty('--mini-glass','url("'+url+'")')
  }).catch(()=>{})
+ const notice=document.createElement('button')
+ notice.type='button';notice.className='aiInvitation';notice.hidden=true
+ notice.onclick=()=>{close();purchase.open()}
+ const gift=document.createElement('output')
+ gift.className='aiGift';gift.hidden=true;gift.setAttribute('aria-live','polite')
+ hud.append(notice,gift)
+ let timer,seen
+ const giftKey='diary.spirit.gift.'+session.member
+ try{seen=localStorage.getItem(giftKey)}catch{}
+ function inbox(){
+  const invitation=ui.data?.inbox?.invitation
+  notice.hidden=!invitation
+  notice.textContent=t('Đề nghị nạp Spirit','Spirit refill offer')
+  const item=ui.data?.inbox?.gift
+  if(!ui.active||!item||item.id===seen)return
+  seen=item.id
+  try{localStorage.setItem(giftKey,item.id)}catch{}
+  gift.hidden=false
+  gift.textContent=t('Bạn nhận được ','You received ')+'+'+item.added+'% Spirit'
+  clearTimeout(timer)
+  timer=setTimeout(()=>{gift.hidden=true},5400)
+ }
+ signal.addEventListener('abort',()=>clearTimeout(timer),{once:true})
  document.body.append(hud,info)
  const slot=globalThis.islandHUDLayout?.register({panel:info,anchor:hud,maxWidth:256,maxHeight:394,minHeight:185,dismiss:close,signal})
 
@@ -218,7 +241,7 @@ export function aiSpirit(session){
   if(next.personal.id!==session.member)return
   if(ui.data&&ui.data.personal.refilled!==next.personal.refilled)void islandWallet.refresh()
   ui.data=next;ui.visual={...defaults,...next.visual}
-  purchase.update(next);draw()
+  purchase.update(next);inbox();draw()
   if(typeof invalidate==='function')invalidate()
  },s=>{
   connection=s
@@ -227,7 +250,7 @@ export function aiSpirit(session){
  })
  return enabled=>{
   if(ui.active===enabled)return
-  ui.active=enabled;hud.hidden=!enabled
+  ui.active=enabled;hud.hidden=!enabled;inbox()
   if(!enabled){close();purchase.hide()}
  }
 }
