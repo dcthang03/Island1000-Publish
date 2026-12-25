@@ -62,7 +62,7 @@
   return best
  }
  function plan(bounds,parts){
-  const boxes=[]
+  const boxes=[],base=[]
   let dockRight=0
   const modal=document.querySelector('dialog[open]')
   const fixed=active?.intrinsic?active.panel:null
@@ -71,7 +71,14 @@
    if(fixed?.contains(el)||el.matches('#resident:not([data-state=open]),.miOut'))continue
    const r=el.getBoundingClientRect()
    if(!r.width||!r.height)continue
-   if(el.matches('#captainTools,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit'))dockRight=Math.max(dockRight,r.right)
+   if(el.matches('#captainTools,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle *'))dockRight=Math.max(dockRight,r.right)
+   // Fixed controls take priority over every expansion, even if the
+   // browser is now too small for the original controls themselves.
+   if(el.matches('#captainTools,#hudTime,#hudIdentity,#mpBar,#places,#mapZoom,#zoom,#aiSpirit')){
+    if(r.right>bounds.right||r.bottom>bounds.bottom||base.some(b=>
+     r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))blocked=true
+    base.push(r)
+   }
    boxes.push(r)
   }
   if(fixed){
@@ -86,6 +93,7 @@
    const r=slot.rect=blocked?null:rightSlot(slot,bounds,boxes,dockRight)
    if(!r){
     if(active===slot)closeAll()
+    // A slot is not an instruction to reopen when space returns.
     panel.removeAttribute('data-hud-slot')
     continue
    }
@@ -120,7 +128,7 @@
   const docks=[
    // Mail is in-flow in #hudIdentity until .spiritEnergy takes over. Its
    // current parent already includes it, even while character data loads.
-   '#captainTools,#walletCluster,#residentMailbox,#characterSwitch,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit',
+   '#captainTools,#walletCluster,#residentMailbox,#characterSwitch,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit,.aiGift,.aiInvitation,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b',
    '#hudIdentity,#hudTime,#clockDetails,#clockEvents,#releaseNotice',
    '#places,header nav',
    '#zoom,#archive,#clouds',
@@ -176,7 +184,7 @@
      resize.observe(el)
     }
     const filter=['class','hidden','open','data-state','data-mode']
-    if(el.id!=='aiSpirit'&&el.id!=='mapZoom')filter.push('style')
+    if(el.id!=='mapZoom')filter.push('style')
     attributes.observe(el,{attributeFilter:filter,attributeOldValue:true})
    }
    for(const el of document.querySelectorAll(layers))el.toggleAttribute('data-hud-layer',true)

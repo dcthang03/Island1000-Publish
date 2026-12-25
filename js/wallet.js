@@ -106,9 +106,9 @@ globalThis.islandWallet=(()=>{
  // wallet_history returns 15 rows plus one look-ahead. Filter the combined
  // history, not just the most recent page. Bound automatic reads on sparse tabs.
  async function loadHistory(append=false){
-  if(!member||!expanded()||loading)return
+  if(!member||!expanded()||loading||!navigator.onLine)return
   if(append&&!more)return
-  if(!append&&history&&Date.now()-readAt<5000)return
+  if(!append&&!failed&&history&&Date.now()-readAt<5000)return
   const seq=++stamp,owner=member
   loading=true;failed=false
   if(append||!history)renderItems()

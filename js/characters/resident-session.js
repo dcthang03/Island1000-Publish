@@ -1,5 +1,5 @@
 import {deadline} from './crowd/timeout.js?v=2d535c53ba19de70'
-import {appearances} from './owner/portrait.js?v=f61896fb12676d78'
+import {appearances} from './owner/portrait.js?v=b6a7c599f5c02315'
 
 const options=appearances.slice(1)
 const find=id=>options.find(o=>o.id===id)

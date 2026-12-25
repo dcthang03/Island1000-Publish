@@ -275,7 +275,8 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #walletBalance:is(:hover,:active,[aria-expanded=true]){
  background-color:var(--hud-hover);transform:none
 }
-.hudPC #walletCluster{cursor:pointer}
+.hudPC #walletCluster{cursor:pointer;isolation:isolate}
+.hudPC #walletCluster::before{content:"";position:absolute;inset:-7px -4px -7px 0;z-index:-1}
 .hudPC #walletBalance{padding-right:17px;overflow:hidden}
 .hudPC #walletCluster:hover #walletBalance{background:#f9ead813}
 .hudPC #hudIdentity{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px}

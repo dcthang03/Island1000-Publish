@@ -1,4 +1,4 @@
-import {appearances} from '../owner/portrait.js?v=f61896fb12676d78'
+import {appearances} from '../owner/portrait.js?v=b6a7c599f5c02315'
 
 export const disclosure='Trò chuyện công khai · Người trong phạm vi 20 m có thể đọc lời bạn nói'
 export const desktop=()=>matchMedia('(any-pointer: fine)').matches
