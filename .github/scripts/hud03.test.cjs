@@ -3,22 +3,27 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
-const root=path.resolve(__dirname,'../..')
+const root=path.resolve(__dirname,'../..',process.argv.includes('--pages')?'_site':'.')
 const zoomOnly=process.argv.includes('--zoom-only')
-async function makePage(browser,context){
+async function loadGame(browser,context,query,socket=ws=>ws.close()){
   const page=context?await context.newPage():await browser.newPage({viewport:{width:1920,height:1080},serviceWorkers:'block'})
   const errors=[]
   page.setDefaultTimeout(4500)
   page.on('pageerror',e=>{console.error(e.message,e.stack?.split('\n')[1]);errors.push(e.message)})
   await page.route('**/*',route=>{
    const u=new URL(route.request().url())
-   if(u.origin!=='http://localhost:18983')return route.abort()
+   if(u.origin!=='http://localhost:18983'||u.pathname.includes('/audio/'))return route.abort()
    const file=path.resolve(root,'.'+decodeURIComponent(u.pathname))
    if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort()
    return route.fulfill({path:file})
   })
-  await page.routeWebSocket('**/*',ws=>ws.close())
-  await page.goto('http://localhost:18983/index.html?mode=supabase')
+  await page.routeWebSocket('**/*',socket)
+  await page.goto('http://localhost:18983/index.html?'+query)
+  await page.waitForFunction(()=>document.body.dataset.hudMode)
+  return {page,errors}
+}
+async function makePage(browser,context,resident=zoomOnly){
+  const {page,errors}=await loadGame(browser,context,'mode=supabase')
   await page.evaluate(async zoomOnly=>{
    const now=Date.now(),startMs=Math.floor(now/60000)*60000-3600000,endMs=startMs+180*60000
    const light={phase:'DAY',version:1,startMs,endMs,next:[],windowId:[1,startMs,endMs].join('/')}
@@ -74,7 +79,7 @@ async function makePage(browser,context){
    v.encounters.contacts.set('b',{ticket:'123',state:'free'})
    globalThis.openChat=()=>v.encounters.receive({seat:'seat',event:'meeting',meeting:'m',phase:'chat',
     target:'b',ticket:'123',name:'Hủy',model:'RES_M001',side:'sender'})
-  },zoomOnly)
+  },resident)
   await page.waitForFunction(()=>document.querySelector('#walletBalance')?.textContent==='$1.23456789')
   return {page,errors}
 }
@@ -168,10 +173,15 @@ async function zoomBounds(page){
   assert.equal(await rail.count(),1)
   assert.equal(await rail.locator('[data-zoom-level]').count(),4)
   assert.doesNotMatch(await rail.innerText(),/%/)
-  const box=await rail.boundingBox()
+  // GAME_ONLY retains layout, even though Playwright considers the rail hidden.
+  const bounds=locator=>locator.evaluate(el=>{
+   const {x,y,width,height}=el.getBoundingClientRect()
+   return {x,y,width,height}
+  })
+  const box=await bounds(rail)
   assert.deepEqual(box,{x:20,y:page.viewportSize().height/2-108,width:36,height:216})
   for(const selector of ['#captainControl','#walletCluster','.spiritTrack','#residentMailbox','.spiritHome','#aiSpirit']){
-   const rect=await page.locator(selector).boundingBox()
+   const rect=await bounds(page.locator(selector))
    assert.ok(rect.y+rect.height<box.y||rect.y>box.y+box.height||rect.x>box.x+box.width,
     selector+' overlaps zoom at '+page.viewportSize().height+'px')
   }
@@ -407,4 +417,5 @@ async function run(){
   await verifyTabs(browser)
  }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+module.exports={makePage,loadGame}
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})

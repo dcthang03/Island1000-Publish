@@ -28,8 +28,8 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  --hud-green:#63d3a4;--hud-yellow:#f5c46c;--hud-red:#ff8a78;--hud-gray:#adb7c5
 }
 @media(min-width:900px){
- .hudPC.reading{--hud-right:var(--reserved,calc(var(--profile) + 16px))}
- .hudPC.placing{--hud-right:calc(var(--edge) + 283px + var(--hud-gap))}
+ .hudPC.reading{--hud-right:calc(var(--profile) + var(--inset) + 48px)}
+ .hudPC.placing{--hud-right:calc(var(--edge) + 283px + 48px)}
 }
 .hudPC #hudTop,.hudPC #zoom{
  position:fixed;right:var(--hud-right);width:var(--hud-right-width);box-sizing:border-box
@@ -292,7 +292,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  display:block;width:24px;height:16px;stroke:none;stroke-linecap:butt;border-radius:2px;
  box-shadow:0 0 0 1px #fff9,0 1px 3px #10283a38
 }
-.hudPC .ghInvite{top:120px}
+.hudPC .ghInvite{top:170px}
 .hudPC .chatPerson{display:grid;justify-items:center;gap:6px}
 .hudPC .gh .sendMoney{font-size:.84em;background:#d2e9de;min-height:2.2em;padding:0 .8em;white-space:nowrap}
 .hudPC .ghMini .sendMoney{display:none}
@@ -417,9 +417,12 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
  --hud-accent:#e4cfa8;--hud-ink:var(--ivory);--hud-hover:#fff1;
  background:var(--naval);border:var(--naval-line);box-shadow:var(--naval-shadow);color:var(--ivory)
 }
-.hudPC:has(.npc-dialog:not([hidden])) #zoom{right:max(428px,var(--hud-right))}
-.hudPC.reading:has(.npc-dialog:not([hidden])) .npc-dialog{right:calc(var(--hud-right) + 12px)}
-.hudPC.reading:has(.npc-dialog:not([hidden])) #zoom{right:calc(var(--hud-right) + 418px)}
+/* Leave a restore gap between independent docks. #zoom is the audio bar. */
+.hudPC.reading #hudTop.islandConnectionHUD{width:216px}
+.hudPC .ghChat{bottom:calc(max(var(--hud-edge),env(safe-area-inset-bottom)) + var(--hud-control-height) + 48px)}
+.hudPC.reading .ghChat,.hudPC.reading .npc-dialog{right:var(--hud-right)}
+.hudPC:has(.npc-dialog:not([hidden])) #zoom{right:max(464px,var(--hud-right))}
+.hudPC.reading:has(.npc-dialog:not([hidden])) #zoom{right:calc(var(--hud-right) + 438px)}
 .hudPC:not(.shared):has(#captainTools) header nav.glass{position:fixed;left:24px;top:auto;bottom:80px;transform:none}
 
 /* ICC-SPIRIT-01A.1. Only the portrait and wallet determine the row width. */
@@ -511,7 +514,7 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC:not(.shared):has(header nav.glass) #aiSpirit{bottom:140px}
 /* Leave the fixed 36px zoom rail clear when there is too little room below it. */
 @media(max-height:1079px){
- .hudPC:has(#mapZoom) #aiSpirit{left:calc(max(20px,env(safe-area-inset-left)) + 48px)}
+ .hudPC:has(#mapZoom) #aiSpirit{left:calc(max(20px,env(safe-area-inset-left)) + 36px + 48px)}
 }
 @media(max-height:720px){.hudPC #aiSpirit{transform:scale(.82);transform-origin:bottom left}}
 #aiSpirit section{
@@ -540,3 +543,19 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 }
 .aiFallback{border:1px solid #d8eef86e;border-block:8px solid #c19851;border-radius:10px;isolation:isolate}
 .aiMini b{position:absolute;top:50%;transform:translateY(-50%);left:calc(100% + 3px);font:700 11px/1.12 var(--sans);color:var(--ink)}
+
+/* UI-DISPLAY-02. Visibility keeps the same layout for ResizeObserver, including
+   modal panels in the browser's top layer. Never hide the world canvases. */
+.hudPC [data-hud-layer],.hudPC dialog[data-hud-layer]::backdrop,.hudPC #stage .characterNameplate{
+ transition:opacity 150ms linear,visibility 0s
+}
+.hudPC[data-hud-mode=GAME_ONLY] [data-hud-layer]:not([data-hud-exempt]),
+.hudPC[data-hud-mode=GAME_ONLY] dialog[data-hud-layer]:not([data-hud-exempt])::backdrop,
+.hudPC[data-hud-mode=GAME_ONLY] #stage .characterNameplate{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+ transition:opacity 150ms linear,visibility 0s 150ms
+}
+.hudPC[data-hud-mode=GAME_ONLY] [data-hud-layer]:not([data-hud-exempt]) *{pointer-events:none!important}
+.hudPC[data-hud-mode=GAME_ONLY] #room,.hudPC[data-hud-mode=GAME_ONLY] #room::backdrop{
+ background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none
+}
