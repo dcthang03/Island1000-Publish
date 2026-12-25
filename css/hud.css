@@ -275,11 +275,9 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #walletBalance:is(:hover,:active,[aria-expanded=true]){
  background-color:var(--hud-hover);transform:none
 }
-.hudPC #walletBalance::after{
- content:"";flex:none;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
- transform:translateY(-2px) rotate(45deg);transition:transform .16s
-}
-.hudPC #walletBalance[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
+.hudPC #walletCluster{cursor:pointer}
+.hudPC #walletBalance{padding-right:17px;overflow:hidden}
+.hudPC #walletCluster:hover #walletBalance{background:#f9ead813}
 .hudPC #hudIdentity{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px}
 .hudPC .languagePicker{
  position:relative;display:flex;align-items:center;gap:8px;pointer-events:auto;z-index:20
@@ -311,32 +309,43 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .shared #stream section .wallGift svg{stroke:currentColor}
 
 .hudPC .walletInfo{
- position:absolute;top:calc(100% + 16px);left:-1px;right:auto;width:296px;max-height:calc(100dvh - 112px);
- overflow:auto;overscroll-behavior:contain;padding:14px 16px;border:1px solid #accfe545;border-radius:16px;
- background:linear-gradient(155deg,#15364efc,#0e2437fa);color:#f6f8f4;font:500 13px/1.35 var(--sans);
- font-variant-numeric:tabular-nums;box-shadow:0 5px 16px #071d3630;scrollbar-color:#8199aa transparent;
- transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s
+ position:absolute;z-index:4;display:flex;flex-direction:column;box-sizing:border-box;height:452px;min-height:0;
+ overflow:hidden;pointer-events:auto;cursor:default;border:var(--naval-line);border-radius:18px;
+ background:linear-gradient(135deg,#143341fa,#091e2bfa);color:var(--ivory);font:500 13px/1.4 var(--sans);
+ font-variant-numeric:tabular-nums;box-shadow:0 8px 24px #05172438,inset 0 1px #ffffff0b;
+ backdrop-filter:var(--hud-filter);text-align:left;letter-spacing:normal
 }
-.hudPC .walletInfo[inert]{
- opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-7px);
- transition:opacity .17s ease-in,transform .17s ease-in,visibility 0s .17s
+.hudPC .walletInfo:is([inert],:not([data-hud-slot])){display:none}
+.walletHeading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 14px 12px 18px}
+.walletInfo h2{font:650 17px/1.25 var(--sans);color:inherit;margin:0}
+#captainTools .walletInfo button{
+ min-width:30px;min-height:30px;padding:0 10px;border:0;border-radius:9px;box-shadow:none;
+ font:600 12px var(--sans);background:transparent;color:#c4d7dd;cursor:pointer;transform:none
 }
-.walletHeading,.walletInfo footer,.walletInfo li{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.walletInfo h2,.walletInfo h3,.walletInfo p{margin:0;color:inherit}
-.walletInfo h2{font-size:19px}
-.walletInfo h3{font-size:14px;margin-top:14px}
-.walletInfo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px;margin:10px 0;padding:10px;background:#e4f6ff0e;border-radius:10px}
-.walletInfo dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:650}
-.walletInfo dd:last-child,.walletInfo .in{color:#94efd1}
-.walletInfo p,.walletInfo small{display:block;color:#c3d5e1;font-size:11.5px;line-height:1.42;letter-spacing:0}
-.walletInfo .walletState,.walletInfo .out{color:#ffdb9b}
-.walletInfo ol{padding:0;margin:4px 0 10px;list-style:none;max-height:min(28vh,212px);overflow:auto;scrollbar-width:thin}
-.walletInfo li{flex-wrap:wrap;border-bottom:1px solid #ceeaff26;padding:9px 0;row-gap:3px}
-.walletInfo b{margin-left:auto;overflow-wrap:anywhere;text-align:right}
-#captainTools .walletInfo button{font-size:12px;min-height:30px;min-width:30px;padding:0 10px;border-radius:9px;background:#deecff12}
-#captainTools .walletInfo button:hover:enabled{background:#deecff29;transform:none}
-#captainTools .walletInfo .walletClose{font-size:20px;padding:0}
-#captainTools .walletInfo button:disabled{opacity:.48;cursor:default;transform:none}
+#captainTools .walletInfo button:hover:enabled{background:#deecff1a;color:white;transform:none}
+#captainTools .walletInfo .walletClose{font:400 22px/1 var(--sans);padding:0;background:#ffffff0e}
+.walletInfo [role=tablist]{display:grid;grid-template-columns:repeat(3,1fr);padding:3px;margin:0 15px 6px;background:#02151f87;border-radius:12px}
+#captainTools .walletInfo [aria-selected=true]{background:var(--champagne);color:#122b37}
+#captainTools .walletInfo :focus-visible{outline:2px solid var(--champagne);outline-offset:-2px}
+.walletScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 17px 15px;
+ scrollbar-color:#688794 transparent;scrollbar-width:thin;overflow-wrap:anywhere}
+.walletInfo ol{list-style:none;margin:0;padding:0}
+.walletInfo li{
+ display:grid;align-items:baseline;grid-template-columns:minmax(0,1fr) minmax(0,max-content);
+ column-gap:9px;row-gap:4px;padding:12px 0;border-bottom:1px solid #ceeaff22
+}
+.walletInfo strong{font-weight:600}
+.walletInfo b{font-weight:700;font-size:14px;text-align:right}
+.walletInfo li :is(time,span,small),.walletInfo p{color:#b4cbd3;font-size:11.5px;line-height:1.45}
+.walletInfo time{font-size:11px;text-align:right}
+.walletInfo .in{color:#83e8b5}
+.walletInfo .out{color:#ff938d}
+.walletInfo .walletMessage{color:#c4d7dd;padding:24px 0;text-align:center}
+#captainTools .walletInfo .walletMore{width:100%;margin-top:10px;color:var(--champagne);background:#ffffff0d}
+.walletInfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 8px;padding:10px;background:#e4f6ff0c;border-radius:10px;font-size:12px}
+.walletInfo dd{margin:0;text-align:right;font-weight:600}
+.walletInfo dd:last-child,.walletInfo .walletState{color:var(--champagne)}
+.walletInfo p{margin:0}
 /* SPIRIT-01C/D. Only the actual controls take pointer input. */
 .hudPC{
  --naval:linear-gradient(112deg,rgba(11,28,37,.92),rgba(14,31,42,.79));
@@ -356,8 +365,6 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 .hudPC #walletBalance::before{content:attr(title);font:500 11px var(--sans);color:#dfd7be}
 .hudPC #captainControl{box-shadow:0 0 0 1px #ddc89cdd}
 .hudPC #captainTools #walletBalance:hover{background:#f9ead813;transform:none}
-.hudPC .walletInfo{background:linear-gradient(130deg,#122b37fc,#0a1b29f7);border:var(--naval-line);z-index:3}
-.hudPC .walletInfo dd:last-child{color:var(--champagne)}
 .hudPC #spiritVessel{
  position:absolute;top:80px;left:30px;transform:translateX(-50%);pointer-events:none;
  display:grid;justify-items:center;gap:7px;font:500 12px/1.5 var(--sans);color:var(--ivory)
@@ -386,8 +393,9 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #spiritTip b{color:#acfbff;font-weight:650}
 #spiritTip small{color:#ccdadb;font-size:11px}
 #spiritVessel:not(:has(#spiritPreview)) .spiritGlass:is(:hover,:focus-visible)~#spiritTip{visibility:visible;opacity:1}
-#captainTools:has(#walletBalance[aria-expanded=true]) #spiritTip{left:calc(100% + 318px)}
-#spiritPreview{top:8px;gap:9px;pointer-events:auto}
+body:has(#aiSpiritInfo:not([hidden])) #spiritTip,
+#captainTools:has(#spiritPreview,#walletBalance[aria-expanded=true],#characterSwitch[aria-expanded=true]) #spiritTip{visibility:hidden;opacity:0}
+#spiritPreview{top:8px;gap:9px;pointer-events:auto;overflow:auto;overscroll-behavior:contain}
 #spiritPreview div{display:grid;grid-template-columns:repeat(4,46px);gap:4px}
 #captainTools #spiritPreview button{
  min-height:30px;padding:4px;font:500 12px var(--sans);border-radius:6px;border:1px solid #cdc7b640;background:#ffffff08
@@ -480,7 +488,6 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 #spiritVessel[data-live] .spiritValue small{font-size:11.5px;color:var(--ivory)}
 #spiritVessel[data-live] #spiritTip{top:0;white-space:pre-line;font-size:12px}
 #spiritVessel[data-live] #spiritTip,#spiritVessel[data-live] #spiritPreview{left:calc(100% + 14px);text-shadow:none}
-#captainTools:has(#walletBalance[aria-expanded=true],#characterSwitch[aria-expanded=true]) #spiritVessel[data-live]{visibility:hidden}
 /* UI-ZOOM-01: keep the 36px rail and a 12px gap clear in short desktop windows. */
 @media(max-height:960px){
  .hudPC #spiritVessel:not([data-live]){margin-left:60px}
@@ -517,7 +524,6 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 .hudPC:has(#aiSpirit:not([hidden])) #spiritVessel[data-live] .spiritHome,
 .hudPC:has(#aiSpirit:not([hidden])) #spiritVessel:not([data-live]){margin-left:168px}
-.hudPC:has(#aiSpirit:not([hidden])) .walletInfo{left:calc(100% + 24px)}
 .hudPC:has(#aiSpirit:not([hidden])) #captainTools #characterChoices{left:calc(100% + 24px)}
 .hudPC button.aiBottle,.hudPC button.aiBottle:is(:hover,:active,:disabled){
  display:block;box-sizing:border-box;position:relative;isolation:isolate;flex:none;
@@ -549,7 +555,7 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 }
 .hudPC[data-hud-mode=GAME_ONLY] .characterNameplate .aiMini{pointer-events:none}
 #aiSpiritInfo{
- position:fixed;z-index:24;box-sizing:border-box;width:256px;padding:16px 17px;
+ overflow:auto;overscroll-behavior:contain;position:fixed;z-index:24;box-sizing:border-box;width:256px;padding:16px 17px;
  background:linear-gradient(145deg,#143747fa,#081e2bf7);border-radius:15px;color:#fffaed;
  border:1px solid #e7dcb239;box-shadow:0 8px 22px #06152145;
  font:500 13px/1.45 var(--sans);font-variant-numeric:tabular-nums

@@ -28,7 +28,7 @@ export function ResidentHUD(group,session,send){
  fallback.innerHTML='<i></i>'
  glass.append(still,fallback)
  group.append(el)
- let renderer,selected,name,active=false,pending=0,menu,failed=false,over=false
+ let renderer,selected,name,active=false,pending=0,menu,previewSlot,failed=false,over=false
  function refresh(){
   const {level,source}=data.current()
   const value=Math.round(level*100)+'%'
@@ -51,6 +51,7 @@ export function ResidentHUD(group,session,send){
  }
  function close(){
   pending++
+  previewSlot?.dispose();previewSlot=null
   if(menu){menu.remove();menu=null}
   if(glass.hasAttribute('aria-expanded'))glass.setAttribute('aria-expanded','false')
   data.preview(null)
@@ -84,7 +85,10 @@ export function ResidentHUD(group,session,send){
    menu.children[1].append(b)
   }
   menu.lastElementChild.onclick=()=>{close();glass.focus({preventScroll:true})}
-  glass.parentElement.append(menu)
+  group.append(menu)
+  previewSlot=globalThis.islandHUDLayout?.register({panel:menu,anchor:glass,container:group,
+   maxWidth:236,maxHeight:260,minHeight:165,dismiss:close})
+  if(previewSlot&&!previewSlot.open())return close()
   glass.setAttribute('aria-expanded','true')
   refresh()
   menu.querySelector('button').focus({preventScroll:true})
@@ -97,7 +101,7 @@ export function ResidentHUD(group,session,send){
    if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)void open()}
   },{signal})
   document.addEventListener('pointerdown',e=>{
-   if(!el.contains(e.target)){if(menu)close();else pending++}
+   if(!el.contains(e.target)&&!menu?.contains(e.target)){if(menu)close();else pending++}
   },{signal,capture:true})
   document.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&menu){
@@ -114,6 +118,7 @@ export function ResidentHUD(group,session,send){
  addEventListener('languagechange',refresh,{signal})
  signal.addEventListener('abort',()=>{
   pending++
+  previewSlot?.dispose();menu?.remove()
   el.remove()
   renderer=null
   islandWallet.unmount(group)

@@ -202,7 +202,10 @@ function bindIslandRuler(panel){
   hud.classList.remove('rulerDragging')
   if(id!=null&&track.hasPointerCapture(id))track.releasePointerCapture(id)
  }
+ let releasePanel
  function expand(value){
+  if(value&&!expanded)releasePanel=globalThis.islandHUDLayout?.claim(hud,()=>expand(false))
+  if(!value){releasePanel?.();releasePanel=null}
   expanded=value
   hud.classList.toggle('rulerOpen',value)
   panel.setAttribute('aria-expanded',String(value))
@@ -278,7 +281,7 @@ function bindIslandRuler(panel){
     closing=false
     if(expanded&&!drag&&!hud.contains(e.target)&&!e.target.closest('.languagePicker')){
      expand(false)
-     closing=!isInput(e)
+     closing=!isInput(e)&&!e.target.closest('#walletCluster,#aiSpirit,#characterSwitch,.spiritGlass')
     }
    }
    if(!closing)return

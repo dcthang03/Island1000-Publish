@@ -86,7 +86,10 @@ export function createPortrait(focus,choose,saveDefault,initial){
   if(!loading)status.textContent=next==='offline'?'Chưa đọc được lựa chọn. Bạn vẫn có thể đổi nhân vật.':
    next==='uncertain'?'Chưa xác nhận được. Bấm lưu để thử lại.':''
  }
+ const slot=globalThis.islandHUDLayout?.register({panel,anchor:group,container:group,
+  maxWidth:272,maxHeight:416,minHeight:174,offset:120,dismiss:close,signal})
  function close(){
+  slot?.release()
   panel.hidden=true
   change.setAttribute('aria-expanded','false')
  }
@@ -114,6 +117,7 @@ export function createPortrait(focus,choose,saveDefault,initial){
    panel.append(status)
    paint()
   }
+  if(slot&&!slot.open())return
   panel.hidden=false
   change.setAttribute('aria-expanded','true')
  }

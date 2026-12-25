@@ -270,6 +270,7 @@ class Payment{
   const w=islandWallet,field=this.field,n=w.parse(field.value)
   w.begin(n,(request,amount)=>{
    this.request=request
+   w.rememberPeer(request,this.f.name)
    this.render()
    this.chat.owner.link.send('payment',{meeting:this.f.meeting,request,amount})
   },()=>this.box&&this.field===field&&field.isConnected&&w.parse(field.value)===n&&this.valid()&&w.chat&&(w.chatMax==null||n<=w.chatMax))

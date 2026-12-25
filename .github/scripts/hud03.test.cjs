@@ -206,7 +206,9 @@ async function zoomBounds(page){
    return {x,y,width,height}
   })
   const box=await bounds(rail)
-  assert.deepEqual(box,{x:20,y:page.viewportSize().height/2-108,width:36,height:216})
+  const vessel=await bounds(page.locator('#aiSpirit'))
+  const top=Math.max(page.viewportSize().height/2-108,Math.ceil(vessel.y+vessel.height+12))
+  assert.deepEqual(box,{x:20,y:top,width:36,height:216})
   if(await page.evaluate(()=>document.body.dataset.hudMode==='GAME_ONLY')){
    await Promise.all([rail,page.locator('#aiSpirit')].map(el=>el.waitFor({state:'hidden'})))
    return box
@@ -313,12 +315,12 @@ async function run(){
   assert.deepEqual(await page.locator('.walletInfo dd').allTextContents(),['$001.23','$000.00','$001.23'])
   assert.match(await page.locator('#walletBalance').getAttribute('aria-label'),/\$001\.23$/)
   assert.match(await page.locator('.walletInfo').innerText(),/không thể rút/)
-  assert.match(await page.locator('.walletInfo li').innerText(),/Thu \$0.01/)
+  assert.match(await page.locator('.walletInfo li').innerText(),/\+\$0\.01/)
   await click('#hudIdentity [data-language=en]')
   assert.equal(await page.locator('#walletBalance').getAttribute('aria-expanded'),'false')
   await click('#walletBalance')
-  assert.match(await page.locator('.walletInfo').innerText(),/My wallet/)
-  assert.match(await page.locator('.walletInfo li').innerText(),/In \$0.01/)
+  assert.match(await page.locator('.walletInfo').innerText(),/Transaction history/)
+  assert.match(await page.locator('.walletInfo li').innerText(),/\+\$0\.01/)
   await page.evaluate(()=>islandLocale.select('vi'))
   await click('.walletClose')
   const at=await page.evaluate(()=>{mapMenu.open([680,520],{kind:'ground'});return worldAt([680,520])})

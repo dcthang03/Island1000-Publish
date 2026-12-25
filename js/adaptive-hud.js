@@ -1,5 +1,102 @@
 // UI-DISPLAY-02: keep the real panels mounted, including their form state.
 ;(()=>{
+ // WALLET-UI-02. Measure expansion slots independently of their contents and open
+ // state. Coordinates are viewport CSS pixels, never projected world units.
+ const slots=new Set()
+ let active=null,layoutNow=()=>{}
+ function closeAll(){
+  const current=active
+  active=null
+  current?.dismiss()
+ }
+ function register({panel,anchor,container,maxWidth,maxHeight,minWidth=maxWidth,minHeight,offset=0,dismiss,signal}){
+  const slot={panel,anchor,container,maxWidth,maxHeight,minWidth,minHeight,offset,dismiss,rect:null}
+  slots.add(slot)
+  const release=()=>{if(active===slot)active=null}
+  const dispose=()=>{release();slots.delete(slot)}
+  signal?.addEventListener('abort',dispose,{once:true})
+  layoutNow()
+  return {
+   open(){
+    if(!slots.has(slot))return false
+    if(active!==slot)closeAll()
+    // Validate against fresh geometry even when another control just closed.
+    layoutNow()
+    if(!slot.rect)return false
+    active=slot
+    return true
+   },
+   release,dispose
+  }
+ }
+ // Intrinsic panels (e.g. the centered calendar) retain their own positioning,
+ // but share exclusive ownership and are dismissed on a collision.
+ function claim(panel,dismiss){
+  closeAll()
+  const current=active={panel,dismiss,intrinsic:true}
+  return ()=>{if(active===current)active=null}
+ }
+ globalThis.islandHUDLayout={register,claim,closeAll}
+ const gap=12
+ function rightSlot(slot,bounds,boxes,dockRight){
+  const a=slot.anchor.getBoundingClientRect()
+  if(!a.width||!a.height||a.right>bounds.right||a.bottom>bounds.bottom)return null
+  const left=Math.ceil(Math.max(a.right,dockRight)+gap)
+  const width=Math.floor(Math.min(slot.maxWidth,bounds.right-gap-left))
+  if(width<slot.minWidth)return null
+  const top=Math.ceil(Math.max(a.top,bounds.top+gap))
+  // The centered clock may block the first few rows at 1280px. Try the
+  // nearest free band below it, always to the right of the original anchor.
+  const candidates=[top,...boxes.map(r=>Math.ceil(r.bottom+gap)).filter(y=>y>top&&y<=top+slot.offset)]
+  let best=null
+  for(const y of candidates){
+   const bottom=Math.min(bounds.bottom-gap,y+slot.maxHeight)
+   let w=width,h=bottom-y
+   for(const r of boxes){
+    if(r.right+gap<=left||r.bottom+gap<=y||r.left>=left+w+gap||r.top>=y+h+gap)continue
+    if(r.left-gap-left>=slot.minWidth)w=Math.floor(r.left-gap-left)
+    else h=Math.floor(r.top-gap-y)
+   }
+   if(h>=slot.minHeight&&(!best||w*h>best.width*best.height))best={left,top:y,width:w,height:h}
+  }
+  return best
+ }
+ function plan(bounds,parts){
+  const boxes=[]
+  let dockRight=0
+  const modal=document.querySelector('dialog[open]')
+  const fixed=active?.intrinsic?active.panel:null
+  let blocked=!!modal
+  for(const el of parts.keys()){
+   if(fixed?.contains(el)||el.matches('#resident:not([data-state=open]),.miOut'))continue
+   const r=el.getBoundingClientRect()
+   if(!r.width||!r.height)continue
+   if(el.matches('#captainTools,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit'))dockRight=Math.max(dockRight,r.right)
+   boxes.push(r)
+  }
+  if(fixed){
+   const r=fixed.getBoundingClientRect()
+   if(blocked||!r.width||!r.height||r.left<bounds.left||r.top<bounds.top||r.right>bounds.right||r.bottom>bounds.bottom||
+    boxes.some(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))closeAll()
+   else blocked=true
+  }
+  for(const slot of slots){
+   const {panel,container}=slot
+   if(panel.hasAttribute('data-world-anchor'))continue
+   const r=slot.rect=blocked?null:rightSlot(slot,bounds,boxes,dockRight)
+   if(!r){
+    if(active===slot)closeAll()
+    panel.removeAttribute('data-hud-slot')
+    continue
+   }
+   const parent=container?.getBoundingClientRect()
+   const pos={left:r.left-(parent?.left||0),top:r.top-(parent?.top||0),width:r.width,maxHeight:r.height}
+   for(const [key,value] of Object.entries(pos)){
+    if(panel.style[key]!==value+'px')panel.style[key]=value+'px'
+   }
+   if(!panel.hasAttribute('data-hud-slot'))panel.setAttribute('data-hud-slot','right')
+  }
+ }
  const full='FULL_HUD',world='GAME_ONLY'
  const hideGap=24,restoreGap=48
  const critical='#busy,#residentClaim,[role=alert],[role=alertdialog],'+
@@ -23,7 +120,7 @@
   const docks=[
    // Mail is in-flow in #hudIdentity until .spiritEnergy takes over. Its
    // current parent already includes it, even while character data loads.
-   '#captainTools,#walletInfo,#characterChoices,#spiritVessel,.spiritEnergy,.spiritHome,#spiritPreview,#aiSpirit',
+   '#captainTools,#walletCluster,#residentMailbox,#characterSwitch,#spiritVessel,.spiritEnergy,.spiritHome,#aiSpirit',
    '#hudIdentity,#hudTime,#clockDetails,#clockEvents,#releaseNotice',
    '#places,header nav',
    '#zoom,#archive,#clouds',
@@ -31,7 +128,7 @@
    '#blueprint,.orbit',
    '#room>.title,#floors,#spiritStation'
   ]
-  const panels='#mapZoom,#mpBar,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
+  const panels='#mapZoom,#mpBar,#toast,#mpDebug,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
   const selector=[...docks,panels].join(',')
   const layers='body > :not(script,style,link,template,#stage,#tools,#busy,#residentClaim),#tools > :not(#room),#room > :not(canvas)'
   const parts=new Map(),muted=new Set()
@@ -79,8 +176,7 @@
      resize.observe(el)
     }
     const filter=['class','hidden','open','data-state','data-mode']
-    if(el.id!=='aiSpirit')filter.push('style')
-    if(el.id==='walletInfo')filter.push('inert')
+    if(el.id!=='aiSpirit'&&el.id!=='mapZoom')filter.push('style')
     attributes.observe(el,{attributeFilter:filter,attributeOldValue:true})
    }
    for(const el of document.querySelectorAll(layers))el.toggleAttribute('data-hud-layer',true)
@@ -96,7 +192,7 @@
    for(const [el,group] of parts){
     // Wall slides in from outside the viewport. Its open state schedules the
     // measurement at the settled position, never at a transient animation frame.
-    if(el.matches(critical)||el.matches('#room,#walletInfo[inert],#resident:not([data-state=open]),.miOut'))continue
+    if(el.matches(critical)||el.matches('#room,#resident:not([data-state=open]),.miOut'))continue
     if(el.matches('#office[open],#mapContextMenu,.ghChat,.ghInvite')&&
        el.getAnimations().some(a=>a.animationName&&a.playState==='running')){
      if(restoring)return false
@@ -155,12 +251,30 @@
    const top=Math.ceil(bottom+16)+'px'
    if(meter.style.getPropertyValue('--spirit-top')!==top)meter.style.setProperty('--spirit-top',top)
   }
-  function measure(){
-   frame=0
+  function positionRail(bounds){
+   const rail=document.getElementById('mapZoom'),meter=document.getElementById('aiSpirit')
+   if(!rail)return
+   const bottle=meter?.getBoundingClientRect(),r=rail.getBoundingClientRect()
+   const centered=bounds.top+(bounds.height-r.height)/2
+   const lower=bottle?.width&&bottle.left<r.right+gap&&bottle.right+gap>r.left&&bottle.bottom+gap>centered
+   const y=lower?Math.ceil(bottle.bottom+gap+r.height/2)+'px':''
+   if(rail.style.top!==y)rail.style.top=y
+  }
+  layoutNow=()=>{
    if(dirty)collect()
    positionSpirit()
+   const bounds=stage.getBoundingClientRect()
+   positionRail(bounds)
+   plan(bounds,parts)
+  }
+  function measure(){
+   frame=0
+   layoutNow()
    const restoring=body.dataset.hudMode===world
-   const mode=fits(restoring)?full:world
+   // A resident's basic HUD stays interactive. Only dismiss expansions when
+   // their reserved space runs out. Keep the existing guest/editor policy.
+   const resident=document.querySelector('#walletCluster:not([hidden])')
+   const mode=resident||fits(restoring)?full:world
    if(mode!==body.dataset.hudMode||layersChanged)display(mode)
   }
   for(const type of ['resize','pageshow'])addEventListener(type,schedule,{signal})
@@ -168,6 +282,7 @@
   window.visualViewport?.addEventListener('resize',schedule,{signal})
   addEventListener('pagehide',event=>{
    if(event.persisted)return
+   closeAll();slots.clear()
    life.abort()
    resize.disconnect()
    changes.disconnect()

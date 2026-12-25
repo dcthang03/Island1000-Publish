@@ -112,11 +112,13 @@ export function aiSpirit(session){
   for(const host of [stage,hud])host?.style.setProperty('--mini-glass','url("'+url+'")')
  }).catch(()=>{})
  document.body.append(hud,info)
+ const slot=globalThis.islandHUDLayout?.register({panel:info,anchor:hud,maxWidth:256,maxHeight:394,minHeight:185,dismiss:close,signal})
 
  function close(restore=false){
   if(!opened)return
   const {anchor}=opened
   anchor.setAttribute('aria-expanded','false')
+  slot?.release();info.removeAttribute('data-world-anchor')
   opened=null;info.hidden=true;cancelAnimationFrame(frame)
   if(restore&&anchor.isConnected)anchor.focus({preventScroll:true})
  }
@@ -126,6 +128,7 @@ export function aiSpirit(session){
   const {anchor}=opened
   if(hud.hidden||!anchor.isConnected||!anchor.getClientRects().length)return close()
   const world=anchor.classList.contains('aiMini')
+  if(slot&&!world)return
   const rect=anchor.getBoundingClientRect()
   const edge=world?rect.right:Math.max(rect.right,hud.getBoundingClientRect().right)
   const left=Math.min(edge+14,innerWidth-info.offsetWidth-10)
@@ -168,6 +171,11 @@ export function aiSpirit(session){
   if(!ui.active||!ui.visual.expand)return
   if(opened?.anchor===anchor)return close()
   close()
+  if(anchor.classList.contains('aiMini')){
+   globalThis.islandHUDLayout?.closeAll()
+   info.setAttribute('data-world-anchor','')
+  }
+  else if(slot&&!slot.open())return
   opened={anchor,id};info.hidden=false
   anchor.setAttribute('aria-expanded','true')
   details()
