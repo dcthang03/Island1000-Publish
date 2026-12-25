@@ -100,9 +100,7 @@ async function run(){
   db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
    aiTest.reads++
    const {revision,level}=aiTest
-   const row={pct:level,status:'Active',name:'Arthur',day:new Date(Date.now()+600000),month:new Date(Date.now()+600000)}
-   return {data:{revision,at:new Date(),personal:{id:'m',pct:level,status:'Active',available:150},npcs:{arthur:row},
-    visual:{color:'#26e7ff',refill:true,scale:1,show:true,x:0,y:0,distance:60,min:24,max:54,percent:true,glow:1}}}
+   return {data:{revision,personal:{id:'m',pct:level,status:'Active'},npcs:{},visual:{refill:true}}}
   }}
   db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
    mocked:true,on(_,__,fn){aiTest.change=fn;return this},subscribe(fn){aiTest.connect=fn;fn('SUBSCRIBED')}
@@ -153,64 +151,28 @@ async function run(){
  await waitReady()
  await p.evaluate(()=>document.fonts.ready)
  await settle()
- // One shared projection drives the nameplate and the chat gauge.
+ // The private vessel survives chat and reconnects without an NPC projection.
  await p.waitForFunction(()=>document.querySelector('#aiSpirit b')?.textContent==='85%')
- const metrics=await evaluate(async()=>{
-  const url=performance.getEntriesByType('resource').find(r=>r.name.includes('/spirit/ai.js?')).name
-  const {focusSpirit,worldSpirit}=await import(url)
-  focusSpirit('arthur')
-  const parent=document.createElement('div')
-  document.getElementById('stage').append(parent)
-  const labels=Array.from({length:100},(_,i)=>{
-   const node=document.createElement('span')
-   node.className='characterNameplate';node.textContent='Arthur'
-   node.style.transform='translate('+(200+155*(i%10))+'px,'+(100+80*Math.floor(i/10))+'px)'
-   parent.append(node)
-   return {node}
-  })
-  const npc={position:[1,2],npcId:'arthur'},actor={position:[0,0]}
-  const draw=()=>{for(const l of labels)worldSpirit(l,npc,actor,40)}
-  const w=labels[0].node.offsetWidth
-  draw()
-  const first=labels[0].mini,reads=aiTest.reads,start=performance.now()
-  for(let k=0;k<100;k++)draw()
-  const ms=performance.now()-start
-  globalThis.miniFixture={parent,draw,first}
-  const stable=first===labels[0].mini&&labels[0].node.offsetWidth===w
-  npc.position=[100,100];draw()
-  const culled=first.hidden
-  npc.position=[1,2];draw()
-  return {ms,stable,culled,extraReads:aiTest.reads-reads,pointer:getComputedStyle(first).pointerEvents}
- })
- assert.ok(metrics.stable&&metrics.culled&&!metrics.extraReads&&metrics.pointer==='none')
+ await p.waitForFunction(()=>document.querySelector('#aiSpirit canvas'))
+ const reads=await evaluate(()=>aiTest.reads)
+ const before=await $('#aiSpirit').boundingBox()
+ await evaluate(()=>v.chat.show(v.captain))
+ await $('.npc-dialog').waitFor()
+ assert.equal(await $('#aiSpirit section').count(),1)
+ assert.equal(await $('.aiMini').count(),0)
+ assert.deepEqual(await $('#aiSpirit').boundingBox(),before)
+ assert.equal(await evaluate(()=>aiTest.reads),reads)
  await evaluate(()=>{aiTest.level=42;aiTest.revision=2;aiTest.change({new:{revision:2}})})
- await p.waitForFunction(()=>document.querySelector('#aiSpirit section:nth-child(2) b')?.textContent==='42%')
- assert.equal(await evaluate(()=>{miniFixture.draw();return miniFixture.first.innerText.trim()}),'42%')
- const [ai,places]=await Promise.all(['#aiSpirit','#places'].map(s=>$(s).boundingBox()))
- assert.ok(ai.y+ai.height<places.y)
- for(const [width,height] of [[1280,720],[1366,768],[1600,900],[1920,1080]]){
-  await p.setViewportSize({width,height})
-  await p.waitForFunction(w=>mapViewport.w===w,width)
-  const [gauges,rail,nav]=await Promise.all(['#aiSpirit','#mapZoom','#places'].map(s=>$(s).boundingBox()))
-  assert.ok(gauges.x>=rail.x+rail.width+8||gauges.y>=rail.y+rail.height+8,'AI Spirit overlaps zoom at '+width)
-  assert.ok(gauges.y+gauges.height<nav.y,'AI Spirit overlaps navigation at '+width)
- }
- await p.waitForFunction(()=>document.querySelector('#aiSpirit section:nth-child(2) canvas'))
- await p.waitForTimeout(700)
- if(shots)await p.screenshot({path:path.join(shots,'AI-filled.png'),clip:{x:0,y:640,width:540,height:440}})
+ await p.waitForFunction(()=>document.querySelector('#aiSpirit b').textContent==='42%')
+ await evaluate(()=>v.chat.reset())
+ await p.waitForTimeout(750)
+ if(shots)await p.screenshot({path:path.join(shots,'AI-filled.png'),clip:{x:0,y:0,width:540,height:440}})
  await evaluate(()=>{aiTest.connect('CHANNEL_ERROR');aiTest.change({new:{revision:1}})})
  assert.equal(await $('#aiSpirit em').textContent(),'Reconnecting')
  await evaluate(()=>{aiTest.level=0;aiTest.revision=3;aiTest.connect('SUBSCRIBED')})
  await p.waitForFunction(()=>document.querySelector('#aiSpirit b').textContent==='0%')
- if(shots)await p.screenshot({path:path.join(shots,'AI.png')})
- await evaluate(async()=>{
-  miniFixture.parent.remove()
-  const url=performance.getEntriesByType('resource').find(r=>r.name.includes('/spirit/ai.js?')).name
-  ;(await import(url)).focusSpirit(null)
- })
- assert.ok(await $('#aiSpirit section:nth-child(2)').isHidden())
- assert.ok(await $('#aiSpirit section:first-child').isVisible())
- console.log('AI · 100 labels / 100 passes',metrics)
+ assert.ok(await $('#aiSpirit').isVisible())
+ console.log('PASS Private Spirit, NPC chat, realtime and reconnect')
  const layout=[]
  for(const width of [1920,2560,3840]){
   const height=width*9/16
@@ -222,12 +184,12 @@ async function run(){
   layout.push({width,face,tube,wallet,brand,time,bar,rail})
   const mid=r=>r.x+r.width/2
   assert.equal(face.x,24);assert.equal(face.y,20);assert.equal(face.height,60)
-  assert.equal(tube.y-face.y-face.height,20);assert.equal(tube.height,220);assert.ok(Math.abs(mid(face)-mid(tube))<.05)
+  assert.equal(tube.y-face.y-face.height,20);assert.equal(tube.height,220);assert.ok(tube.x>(await $('#aiSpirit').boundingBox()).width+20)
   assert.ok(wallet.x>face.x+face.width&&wallet.x+wallet.width<brand.x)
   assert.ok(mid(brand)===width/2&&mid(time)===width/2&&brand.y+brand.height<time.y)
   assert.ok(bar.x>time.x+time.width&&bar.y+bar.height<rail.y)
   assert.equal(await $('#walletName').textContent(),'Hạ Vy')
-  assert.equal(await $('canvas').first().evaluate(el=>document.elementFromPoint(300,240).id),'view')
+  assert.equal(await $('canvas').first().evaluate(()=>document.elementFromPoint(300,240).id),'view')
   await shot('HUD-'+width)
   await $('#walletBalance').click()
   const info=await $('#walletInfo').boundingBox()
@@ -382,7 +344,7 @@ async function run(){
   assert.equal(bar.x,group.x-edge);assert.equal(track.width,group.width+2*edge)
   assert.equal(bar.y-group.y-group.height-edge,12)
   assert.equal(track.height,10)
-  assert.equal(tank.x,group.x-edge);assert.equal(tank.width,40);assert.equal(tank.height,110)
+  assert.equal(tank.x,group.x-edge+168);assert.equal(tank.width,40);assert.equal(tank.height,110)
   assert.equal(tank.y-track.y-track.height,24)
   assert.equal(await $('.spiritHeading b').textContent(),'SPIRIT ENERGY')
   await shot('Spirit-Layout-'+width)
@@ -404,7 +366,7 @@ async function run(){
  const liveBounds=async()=>Promise.all(['.spiritGlass','.spiritTrack'].map(s=>$(s).boundingBox()))
  const [tank,bar]=await liveBounds()
  assert.equal(bar.width,177)
- assert.equal(tank.x,bar.x+10)
+ assert.equal(tank.x,bar.x+168+10)
  assert.equal(tank.y-bar.y-bar.height,22)
  assert.ok(await $('.spiritValue').isHidden())
  assert.equal(await glass.getAttribute('data-marks'),'false')

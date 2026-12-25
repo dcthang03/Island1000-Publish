@@ -23,9 +23,9 @@
   const docks=[
    // Mail is in-flow in #hudIdentity until .spiritEnergy takes over. Its
    // current parent already includes it, even while character data loads.
-   '#captainTools,#walletInfo,#characterChoices,#spiritVessel,.spiritEnergy,.spiritHome,#spiritPreview',
+   '#captainTools,#walletInfo,#characterChoices,#spiritVessel,.spiritEnergy,.spiritHome,#spiritPreview,#aiSpirit',
    '#hudIdentity,#hudTime,#clockDetails,#clockEvents,#releaseNotice',
-   '#places,#aiSpirit,header nav',
+   '#places,header nav',
    '#zoom,#archive,#clouds',
    '.build,#library,#detail,#work,#back,#mpCancel',
    '#blueprint,.orbit',
@@ -78,7 +78,8 @@
      parts.set(el,group||el)
      resize.observe(el)
     }
-    const filter=['class','hidden','open','data-state','data-mode','style']
+    const filter=['class','hidden','open','data-state','data-mode']
+    if(el.id!=='aiSpirit')filter.push('style')
     if(el.id==='walletInfo')filter.push('inert')
     attributes.observe(el,{attributeFilter:filter,attributeOldValue:true})
    }
@@ -142,9 +143,22 @@
     focus=null
    }
   }
+  // Mail is inside .spiritEnergy. Measure the dock even when a panel or
+  // GAME_ONLY makes it invisible. No dependency on any panel's geometry.
+  function positionSpirit(){
+   const meter=document.getElementById('aiSpirit')
+   if(!meter||meter.hidden)return
+   const portrait=document.getElementById('captainTools')
+   if(!portrait)return
+   const energy=portrait.querySelector('.spiritEnergy')
+   const bottom=Math.max(portrait.getBoundingClientRect().bottom,energy?.getBoundingClientRect().bottom||0)
+   const top=Math.ceil(bottom+16)+'px'
+   if(meter.style.getPropertyValue('--spirit-top')!==top)meter.style.setProperty('--spirit-top',top)
+  }
   function measure(){
    frame=0
    if(dirty)collect()
+   positionSpirit()
    const restoring=body.dataset.hudMode===world
    const mode=fits(restoring)?full:world
    if(mode!==body.dataset.hudMode||layersChanged)display(mode)

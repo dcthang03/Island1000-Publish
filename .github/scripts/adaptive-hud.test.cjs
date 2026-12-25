@@ -53,6 +53,7 @@ async function panels(browser){
  for(const [w,h] of [[1920,1080],[2560,1440],[3840,2160]]){
   await resize(page,w,h,full)
   const box=await $('#mapZoom').boundingBox()
+  const meter=await $('#aiSpirit').boundingBox()
   assert.deepEqual(box,{x:20,y:h/2-108,width:36,height:216})
   await page.evaluate(()=>openChat())
   const input=$('.ghComposer textarea')
@@ -61,6 +62,11 @@ async function panels(browser){
   await mode(page,full)
   assert.deepEqual(await $('#mapZoom').boundingBox(),box)
   await resize(page,680,h,world)
+  await page.evaluate(value=>{
+   aiTest.pct=value
+   aiTest.change({new:{revision:++aiTest.revision}})
+  },w/100)
+  await page.waitForFunction(value=>document.querySelector('#aiSpirit b').textContent===value,w/100+'%')
   for(const selector of ['#captainControl','#walletBalance','#spiritVessel','.spiritEnergy','#aiSpirit','#mapZoom',
    '#places','#gameClock','#mpBar','#residentMailbox','#zoom','.ghChat']){
    assert.ok(await $(selector).evaluate(el=>el.getBoundingClientRect().width>0&&el.closest('[inert]')!==null&&
@@ -72,6 +78,9 @@ async function panels(browser){
   assert.equal(await page.evaluate(()=>document.activeElement.closest('[data-hud-layer]')?.id||''),'')
   await resize(page,w,520,world)
   await resize(page,w,h,full)
+  assert.deepEqual(await $('#aiSpirit').boundingBox(),meter)
+  assert.equal(await $('#aiSpirit b').textContent(),w/100+'%')
+  assert.equal(await page.evaluate(()=>aiTest.channels),1)
   assert.deepEqual(await input.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,document.activeElement===el]),
    ['Chưa gửi 🌴 '+w,2,6,true])
   assert.equal(await $('.ghMini').count(),0)
@@ -80,6 +89,23 @@ async function panels(browser){
   console.log('PASS',w,h,'Chat, draft, selection, keyboard, fixed zoom')
  }
  await resize(page,1920,1080,full)
+ // A stale or wrong membership must never be allowed to paint another balance.
+ const reads=await page.evaluate(()=>{
+  aiTest.id='other'
+  aiTest.pct=100
+  aiTest.change({new:{revision:++aiTest.revision}})
+  return aiTest.reads
+ })
+ await page.waitForFunction(previous=>aiTest.reads>previous,reads)
+ assert.equal(await $('#aiSpirit b').textContent(),'38.4%')
+ await page.evaluate(()=>{
+  aiTest.id='a'
+  aiTest.pct=null
+  aiTest.change({new:{revision:++aiTest.revision}})
+ })
+ await page.waitForFunction(()=>document.querySelector('#aiSpirit b').textContent==='—')
+ assert.match(await $('#aiSpirit small').textContent(),/Chưa cấu hình|Not Configured/)
+ assert.equal(await $('#aiSpirit section').count(),1)
  await page.evaluate(async()=>{
   const {NpcDialog}=await import('./js/characters/crowd/npc-dialog.js')
   testView.chat=new NpcDialog(testView)

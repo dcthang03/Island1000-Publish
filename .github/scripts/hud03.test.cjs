@@ -49,7 +49,18 @@ async function makePage(browser,context,resident=zoomOnly){
    const portrait=createPortrait(()=>{},null,null,'RES_F001')
    if(zoomOnly){
     const {ResidentHUD}=await import('./js/characters/spirit/resident-hud.js')
-    const hud=ResidentHUD(portrait.group,{life:new AbortController(),role:'resident'},()=>{})
+    const db=islandData.client,rpc=db.rpc.bind(db),channel=db.channel.bind(db),remove=db.removeChannel.bind(db)
+    const ai=globalThis.aiTest={reads:0,channels:0,revision:1,pct:83.5,id:'a'}
+    db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
+     ai.reads++
+     return {data:{revision:ai.revision,visual:{refill:true},npcs:{},
+      personal:{id:ai.id,pct:ai.pct,status:ai.pct==null?'Not Configured':'Active'}}}
+    }}
+    db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
+     mocked:true,on(_,__,fn){ai.change=fn;return this},subscribe(fn){ai.channels++;fn('SUBSCRIBED')}
+    }
+    db.removeChannel=c=>c.mocked?Promise.resolve():remove(c)
+    const hud=ResidentHUD(portrait.group,{life:new AbortController(),role:'resident',member:'a'},()=>{})
     hud.sync({instanceId:'aa',displayName:'Hạ Vy'},true)
     const visual={hudEnabled:true,scale:1,positionX:0,positionY:0,barHeight:10,barRadius:6,fontSize:12,
      reservoirWidth:40,reservoirHeight:110,gap:24,showPercentage:true}
@@ -169,6 +180,7 @@ async function verifyTabs(browser){
   console.log('PASS two tabs, one cent, one send, other tab resolves first and both synchronize')
 }
 async function zoomBounds(page){
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
   const rail=page.locator('#mapZoom')
   assert.equal(await rail.count(),1)
   assert.equal(await rail.locator('[data-zoom-level]').count(),4)
@@ -180,6 +192,10 @@ async function zoomBounds(page){
   })
   const box=await bounds(rail)
   assert.deepEqual(box,{x:20,y:page.viewportSize().height/2-108,width:36,height:216})
+  if(await page.evaluate(()=>document.body.dataset.hudMode==='GAME_ONLY')){
+   await Promise.all([rail,page.locator('#aiSpirit')].map(el=>el.waitFor({state:'hidden'})))
+   return box
+  }
   for(const selector of ['#captainControl','#walletCluster','.spiritTrack','#residentMailbox','.spiritHome','#aiSpirit']){
    const rect=await bounds(page.locator(selector))
    assert.ok(rect.y+rect.height<box.y||rect.y>box.y+box.height||rect.x>box.x+box.width,
@@ -190,9 +206,26 @@ async function zoomBounds(page){
 // UI-ZOOM-01: exercise actual panels without sending a message or opening a live session.
 async function verifyZoom(page){
   const rail=page.locator('#mapZoom'),box=await zoomBounds(page)
+  const meter=page.locator('#aiSpirit')
+  await meter.waitFor()
+  const anchor=await meter.boundingBox()
+  const mail=await page.locator('#residentMailbox').boundingBox()
+  assert.equal(anchor.x,box.x)
+  assert.ok(anchor.y>=mail.y+mail.height&&anchor.y+anchor.height+48<=box.y,JSON.stringify({anchor,mail,box}))
+  assert.equal(await meter.locator('b').textContent(),'83.5%')
+  assert.ok(await meter.locator('button').isDisabled())
+  assert.equal(await meter.locator('button').getAttribute('title'),'Coming Soon')
+  if(process.env.SPIRIT_UI_SHOT&&page.viewportSize().width===1920){
+   await page.waitForTimeout(750)
+   await page.screenshot({path:process.env.SPIRIT_UI_SHOT,clip:{x:0,y:0,width:500,height:680}})
+  }
   const fixed=async selector=>{
    if(selector)await page.locator(selector).waitFor()
    assert.deepEqual(await rail.boundingBox(),box,selector)
+   assert.deepEqual(await meter.boundingBox(),anchor,selector)
+   assert.equal(await meter.locator('section').count(),1)
+   assert.equal(await page.locator('.aiMini').count(),0)
+   assert.equal(await page.evaluate(()=>aiTest.channels),1)
   }
   await page.locator('#walletBalance').click()
   await fixed('#walletInfo:not([inert])')

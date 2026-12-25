@@ -203,17 +203,6 @@ function texturesFor(signal){
   }
   return banks.get(signal)
 }
-// Render the same unfilled glass and caps once for the entire nameplate layer.
-export async function worldTexture(signal){
-  const bank=await texturesFor(signal)
-  if(!bank||signal.aborted)return
-  const v=create(bank.images,{spiritLevel:0})
-  const small=document.createElement('canvas')
-  small.width=60;small.height=200
-  small.getContext('2d').drawImage(v.canvas,0,0,60,200)
-  v.release()
-  return small.toDataURL()
-}
 export async function mountVessel(host,signal,settings={}) {
   const bank=await texturesFor(signal)
   if(!bank||signal.aborted)return
