@@ -63,5 +63,36 @@ async function test(browser,mobile,viewport){
   fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,name+'-'+viewport.width+'.png')}).catch(()=>{});await ctx.close()
  }
 }
-;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
+
+// Actual published XP module and styles, mocked authenticated RPC only.
+// This proves PC/iPhone layout and level changes without editing any live resident.
+async function xpFixture(browser,mobile,viewport){
+ const ctx=await browser.newContext({viewport,hasTouch:mobile,isMobile:mobile,userAgent:mobile?iphoneUA:undefined})
+ const page=await ctx.newPage(),u=new URL('/__character_exp_smoke',url)
+ await page.route(u.href,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/hud.css"><link rel="stylesheet" href="/css/iphone-hud.css"><body class="hudPC '+(mobile?'hudTouch':'')+'"><div id="captainTools" style="width:200px;height:60px"><div id="walletCluster"><div class="walletIdentityRow"><span id="walletName">Test resident</span><span id="characterLevel" hidden></span></div></div></div></body>'}))
+ try{
+  await page.goto(u.href)
+  await page.evaluate(async()=>{
+   const {mountProgression}=await import('/js/characters/spirit/progression.js')
+   let row={island:'fixture',member:'fixture',level:1,maxLevel:100,total:10,xp:10,next:100,revision:1,color:'#369bc4',badgeColor:'#b58a40'},cb
+   const client={rpc:()=>({abortSignal:async()=>({data:row})}),channel:()=>({on(a,b,c){cb=c;return this},subscribe(){return this}}),removeChannel(){}}
+   const life=new AbortController()
+   mountProgression(document.querySelector('#captainTools'),{member:'fixture',life},{client,lang:()=> 'en',notice:()=>{}}).sync(true)
+   window.xpFixtureAdvance=()=>{row={...row,level:2,total:110,xp:10,next:105,revision:2};cb()}
+  })
+  await page.locator('#characterLevel').waitFor({state:'visible'})
+  assert.equal(await page.locator('#characterLevel').textContent(),'Lv. 1')
+  assert.equal(await page.locator('.characterEXP .spiritTrack').getAttribute('aria-valuenow'),'10')
+  for(const selector of ['#characterLevel','.characterEXP','.spiritTrack']){
+   const r=await page.locator(selector).boundingBox()
+   assert(r&&r.width>0&&r.x>=0&&r.y>=0&&r.x+r.width<=viewport.width+1&&r.y+r.height<=viewport.height+1,selector+' outside viewport')
+  }
+  await page.evaluate(()=>window.xpFixtureAdvance())
+  await page.waitForFunction(()=>document.querySelector('#characterLevel')?.textContent==='Lv. 2')
+  await page.screenshot({path:path.join(shots,(mobile?'iphone':'desktop')+'-xp-'+viewport.width+'.png')})
+  console.log('PASS published EXP HUD '+viewport.width+'x'+viewport.height+' — level, percent, realtime fixture, no clipping')
+ }finally{await ctx.close()}
+}
+
+;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375});await xpFixture(browser,false,{width:1440,height:900});await xpFixture(browser,true,{width:390,height:844});await xpFixture(browser,true,{width:320,height:568});await xpFixture(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})
 

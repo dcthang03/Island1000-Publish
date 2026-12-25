@@ -257,7 +257,11 @@ globalThis.islandWallet=(()=>{
   output.setAttribute('aria-expanded','false')
   output.setAttribute('aria-controls','walletInfo')
   panel=historyPanel()
-  cluster.append(residentName,output,panel)
+  const identityRow=document.createElement('div')
+  identityRow.className='walletIdentityRow'
+  const level=document.createElement('span');level.id='characterLevel';level.hidden=true
+  identityRow.append(residentName,level)
+  cluster.append(identityRow,output,panel)
   // Portrait already isolates pointer events. Keep keyboard actions in the wallet.
   cluster.addEventListener('keydown',e=>e.stopPropagation())
   cluster.addEventListener('click',event=>{

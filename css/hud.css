@@ -640,3 +640,17 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 #spiritRefill .rfSummary{font-variant-numeric:tabular-nums;margin-bottom:8px}
 #spiritRefill .rfUpgrade{width:100%;margin:4px 0 12px}
 #spiritRefill[data-multi] .rfInputs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+
+/* CHARACTER-EXP-01: same HUD dock and adaptive collision group as old health. */
+.hudPC .walletIdentityRow{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%}
+.hudPC #walletName{min-width:0}
+.hudPC #characterLevel{flex:none;border-radius:4px;padding:1px 5px;font:700 11px/16px var(--sans);color:#101b26;white-space:nowrap}
+.hudPC .characterEXP{width:100%;margin-top:8px;pointer-events:auto;font-size:12px}
+.characterEXP .spiritTrack{height:11px;border-radius:5px;background:#172331cc;border-color:#c4d9df66}
+.characterEXP .spiritTrack i{transition-duration:400ms}
+.characterEXP.xpLevelUp{animation:xp-levelup 1.5s ease-out}
+@keyframes xp-levelup{0%,40%{filter:drop-shadow(0 0 8px #ffe39c)}100%{filter:none}}
+@media(prefers-reduced-motion:reduce){.characterEXP.xpLevelUp{animation:none}.characterEXP .spiritTrack i{transition:none}}
+.hudPC.hudTouch #walletName{max-width:15ch}
+.hudPC.hudTouch #characterLevel{font-size:10px;padding:0 3px}
+.hudPC.hudTouch .characterEXP{font-size:11px;margin-top:5px}
