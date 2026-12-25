@@ -51,7 +51,8 @@ async function run(){
    const before=await hud()
    assert.equal(await wallet.innerText(),'$001.23')
    assert.equal(await wallet.evaluate(el=>getComputedStyle(el,'::after').content),'none')
-   assert.equal(before.mapZoom.y,Math.max(height/2-108,Math.ceil(before.aiSpirit.y+before.aiSpirit.height+12)))
+   const spiritBottom=await p.evaluate(()=>Math.max(...Array.from(document.querySelectorAll('#aiSpirit,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b'),e=>e.getBoundingClientRect().bottom)))
+   assert.equal(before.mapZoom.y,Math.max(height/2-108,Math.ceil(spiritBottom+12)))
    assert.equal(await panel.getAttribute('data-hud-slot'),'right')
    const reserved=await panel.evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.maxHeight])
    await $('#walletName').click()
@@ -121,9 +122,13 @@ async function run(){
   for(const [width,height] of [[1650,850],[1520,745],[1280,657],[1090,550],[865,470],[800,355],[650,320]]){
    await p.setViewportSize({width,height});await settle(p)
    if(await panel.isVisible())await safe()
-   assert.ok(await $('#captainControl').isVisible())
+   if(await p.evaluate(()=>document.body.dataset.hudMode==='GAME_ONLY')){
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('#captainControl')).visibility==='hidden')
+    assert.ok(await panel.isHidden())
+   }
   }
   assert.ok(await panel.isHidden())
+  assert.equal(await p.evaluate(()=>document.body.dataset.hudMode),'GAME_ONLY')
   await p.evaluate(()=>document.querySelector('#walletBalance').click())
   assert.ok(await panel.isHidden())
   await p.setViewportSize({width:1920,height:1080});await settle(p)

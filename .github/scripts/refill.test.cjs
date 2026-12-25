@@ -65,7 +65,7 @@ async function run(){
   await value('charge','$4.80000000');assert.ok(await usd.isEnabled())
   assert.equal(await page.evaluate(()=>aiTest.posts.length),0)
   await page.setViewportSize({width:590,height:600})
-  await page.waitForFunction(()=>document.body.dataset.hudMode==='FULL_HUD')
+  await page.waitForFunction(()=>document.body.dataset.hudMode==='GAME_ONLY')
   assert.ok(await page.locator('#spiritRefill[open]').isVisible())
   await page.setViewportSize({width:1920,height:1080})
   await page.waitForFunction(()=>document.body.dataset.hudMode==='FULL_HUD')

@@ -207,7 +207,8 @@ async function zoomBounds(page){
   })
   const box=await bounds(rail)
   const vessel=await bounds(page.locator('#aiSpirit'))
-  const top=Math.max(page.viewportSize().height/2-108,Math.ceil(vessel.y+vessel.height+12))
+  const bottom=await page.evaluate(()=>Math.max(...Array.from(document.querySelectorAll('#aiSpirit,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b'),e=>e.getBoundingClientRect().bottom)))
+  const top=Math.max(page.viewportSize().height/2-108,Math.ceil(bottom+12))
   assert.deepEqual(box,{x:20,y:top,width:36,height:216})
   if(await page.evaluate(()=>document.body.dataset.hudMode==='GAME_ONLY')){
    await Promise.all([rail,page.locator('#aiSpirit')].map(el=>el.waitFor({state:'hidden'})))

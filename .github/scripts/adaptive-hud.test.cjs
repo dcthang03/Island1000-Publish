@@ -61,7 +61,7 @@ async function panels(browser){
   await input.evaluate(e=>e.setSelectionRange(2,6))
   await mode(page,full)
   assert.deepEqual(await $('#mapZoom').boundingBox(),box)
-  await resize(page,680,h,full)
+  await resize(page,680,h,world)
   await page.evaluate(value=>{
    aiTest.pct=value
    aiTest.change({new:{revision:++aiTest.revision}})
@@ -69,12 +69,12 @@ async function panels(browser){
   await page.waitForFunction(value=>document.querySelector('#aiSpirit [data-vessel=personal] b').textContent===value,w/100+'%')
   for(const selector of ['#captainControl','#walletBalance','#spiritVessel','.spiritEnergy','#aiSpirit','#mapZoom',
    '#places','#gameClock','#mpBar','#residentMailbox','#zoom','.ghChat']){
-   assert.ok(await $(selector).evaluate(el=>el.getBoundingClientRect().width>0&&!el.closest('[inert]')&&
-    getComputedStyle(el).visibility==='visible'),selector)
+   assert.ok(await $(selector).evaluate(el=>el.getBoundingClientRect().width>0&&el.closest('[inert]')!==null&&
+    getComputedStyle(el).visibility==='hidden'),selector)
   }
-  // Never suspend a resident's base HUD or discard an in-progress chat.
-  assert.ok(await input.evaluate(e=>document.activeElement===e))
-  await resize(page,w,520,full)
+  // Hide unsafe HUD, preserve the in-progress chat and restore its state.
+  assert.equal(await input.inputValue(),'Chưa gửi 🌴 '+w)
+  await page.setViewportSize({width:w,height:520})
   await resize(page,w,h,full)
   assert.deepEqual(await $('#aiSpirit').boundingBox(),meter)
   assert.equal(await $('#aiSpirit [data-vessel=personal] b').textContent(),w/100+'%')
@@ -121,7 +121,7 @@ async function panels(browser){
  await $('#resident').waitFor({state:'hidden'})
  await $('#residentMailbox').click()
  await mode(page,full)
- await resize(page,680,540,full)
+ await resize(page,680,540,world)
  assert.ok(await $('#residentMailDialog').isVisible())
  assert.equal(await $('#residentMailDialog[open]').count(),1)
  await resize(page,1920,1080,full)
@@ -135,8 +135,7 @@ async function panels(browser){
  await page.evaluate(()=>document.exitFullscreen())
  await mode(page,full)
  assert.ok(await $('#hudTop').evaluate(el=>getComputedStyle(el).transitionDuration.startsWith('0.15s')))
- // The original 24/48px hysteresis still applies to the guest view.
- await page.evaluate(()=>islandWallet.sync(null))
+ // The 24/48px hysteresis also applies with a signed-in wallet.
  await mode(page,full)
  // Drive exact gaps with a real HUD resize, independent of window resolution.
  await page.evaluate(()=>{

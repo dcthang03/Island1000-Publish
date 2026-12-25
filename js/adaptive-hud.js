@@ -61,12 +61,12 @@
   }
   return best
  }
- function plan(bounds,parts){
+ function plan(bounds,parts,unsafe=false){
   const boxes=[],base=[]
   let dockRight=0
   const modal=document.querySelector('dialog[open]')
   const fixed=active?.intrinsic?active.panel:null
-  let blocked=!!modal
+  let blocked=unsafe||!!modal
   for(const el of parts.keys()){
    if(fixed?.contains(el)||el.matches('#resident:not([data-state=open]),.miOut'))continue
    const r=el.getBoundingClientRect()
@@ -107,7 +107,47 @@
  }
  const full='FULL_HUD',world='GAME_ONLY'
  const hideGap=24,restoreGap=48
- const critical='#busy,#residentClaim,[role=alert],[role=alertdialog],'+
+ // HUD-04: the resident used to bypass fits() entirely. Measure only the
+ // fixed controls here; a transient panel must not hide an otherwise safe HUD.
+ // Controls intentionally packed into one dock need no 24/48px internal
+ // margin, but unrelated rectangles in that dock still must not overlap.
+ const baseDocks=[
+  '#captainTools,#walletCluster,#residentMailbox,.spiritEnergy,.spiritHome,#spiritVessel:not([data-live]),#aiSpirit,#aiSpirit .aiBottle span,#aiSpirit .aiBottle b',
+  '#hudIdentity,#hudTime,#clockDetails',
+  '#mpBar,#minimap,#miniMap',
+  '#places,header nav',
+  '#zoom,#archive,#clouds',
+  '#mapZoom'
+ ]
+ const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
+ function residentFits(bounds,parts,restoring){
+  if(!bounds.width||!bounds.height)return false
+  const boxes=[]
+  for(const el of parts.keys()){
+   const dock=baseDocks.findIndex(selector=>el.matches(selector))
+   if(dock<0)continue
+   const r=el.getBoundingClientRect()
+   if(!r.width||!r.height)continue
+   if(r.left<bounds.left||r.top<bounds.top||r.right>bounds.right||r.bottom>bounds.bottom)return false
+   for(const [other,b,key] of boxes){
+    // Parent and child represent the same control, not a collision.
+    if(el.contains(other)||other.contains(el))continue
+    // The Spirit rail is explicitly positioned 12px below the bottles.
+    // It must not touch them, but its authored gap is not a collision.
+    if(dock===key||(dock===5&&key===0)||(dock===0&&key===5)){
+     if(overlap(r,b))return false
+     continue
+    }
+    const dx=Math.max(0,r.left-b.right,b.left-r.right)
+    const dy=Math.max(0,r.top-b.bottom,b.top-r.bottom)
+    const distance=Math.hypot(dx,dy)
+    if(restoring?distance<restoreGap:distance<=hideGap)return false
+   }
+   boxes.push([el,r,dock])
+  }
+  return boxes.length>0
+ }
+ const critical='#busy,#residentClaim,[role=alert],[role=alertdialog],#spiritRefill[open],#residentMailDialog[open],'+
   '#office:is([data-mode=login],[data-mode=register],[data-mode=password],[data-mode=expired],[data-mode=unavailable])'
  const life=new AbortController(),{signal}=life
  const body=document.body
@@ -137,7 +177,7 @@
    '#room>.title,#floors,#spiritStation'
   ]
   const panels='#mapZoom,#mpBar,#toast,#mpDebug,#mpTake,#resident,#buildingMenu,#mapContextMenu,#portInvite,#navDebug,.npc-dialog,.ghChat,.ghInvite,dialog'
-  const selector=[...docks,panels].join(',')
+  const selector=[...docks,panels,...baseDocks].join(',')
   const layers='body > :not(script,style,link,template,#stage,#tools,#busy,#residentClaim),#tools > :not(#room),#room > :not(canvas)'
   const parts=new Map(),muted=new Set()
   let frame=0,dirty=true,layersChanged=true,focus=null
@@ -157,7 +197,7 @@
   const attributes=new MutationObserver(records=>{
    for(const r of records){
     if(r.target.getAttribute(r.attributeName)===r.oldValue)continue
-    if(r.attributeName==='data-mode')layersChanged=true
+    if(r.attributeName==='data-mode'||r.attributeName==='open')layersChanged=true
     schedule()
    }
   })
@@ -263,9 +303,10 @@
    const rail=document.getElementById('mapZoom'),meter=document.getElementById('aiSpirit')
    if(!rail)return
    const bottle=meter?.getBoundingClientRect(),r=rail.getBoundingClientRect()
+   const bottom=Math.max(bottle?.bottom||0,...Array.from(meter?.querySelectorAll('.aiBottle span,.aiBottle b')||[],label=>label.getBoundingClientRect().bottom))
    const centered=bounds.top+(bounds.height-r.height)/2
-   const lower=bottle?.width&&bottle.left<r.right+gap&&bottle.right+gap>r.left&&bottle.bottom+gap>centered
-   const y=lower?Math.ceil(bottle.bottom+gap+r.height/2)+'px':''
+   const lower=bottle?.width&&bottle.left<r.right+gap&&bottle.right+gap>r.left&&bottom+gap>centered
+   const y=lower?Math.ceil(bottom+gap+r.height/2)+'px':''
    if(rail.style.top!==y)rail.style.top=y
   }
   layoutNow=()=>{
@@ -273,16 +314,23 @@
    positionSpirit()
    const bounds=stage.getBoundingClientRect()
    positionRail(bounds)
-   plan(bounds,parts)
+   const restoring=body.dataset.hudMode===world
+   const resident=document.querySelector('#walletCluster:not([hidden])')
+   let safe=resident?residentFits(bounds,parts,restoring):fits(restoring)
+   // A wide calendar can be the reason fixed controls collide. Dismiss it
+   // before deciding whether the collapsed HUD itself needs hiding.
+   if(!safe&&active){
+    closeAll()
+    safe=resident?residentFits(bounds,parts,restoring):fits(restoring)
+   }
+   // Recompute reservations even when their panels are closed; an unsafe
+   // viewport cannot be used to force a panel open programmatically.
+   plan(bounds,parts,!safe)
+   return safe
   }
   function measure(){
    frame=0
-   layoutNow()
-   const restoring=body.dataset.hudMode===world
-   // A resident's basic HUD stays interactive. Only dismiss expansions when
-   // their reserved space runs out. Keep the existing guest/editor policy.
-   const resident=document.querySelector('#walletCluster:not([hidden])')
-   const mode=resident||fits(restoring)?full:world
+   const mode=layoutNow()?full:world
    if(mode!==body.dataset.hudMode||layersChanged)display(mode)
   }
   for(const type of ['resize','pageshow'])addEventListener(type,schedule,{signal})
