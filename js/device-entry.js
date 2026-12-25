@@ -78,6 +78,8 @@
   welcome()
   return
  }
+ const device=policy.classify(policy.signals(navigator,q=>globalThis.matchMedia?.(q).matches===true))
+ if(device==='iphone')document.body.dataset.device='iphone'
  const entry=document.body.dataset.entry
  if(!desktop){redirect(entry);return}
  if(entry==='catalog'&&location.protocol!=='file:'&&new URLSearchParams(location.search).get('mode')!=='local'){

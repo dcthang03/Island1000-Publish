@@ -1,0 +1,48 @@
+// Production UI regression: read-only, isolated browser contexts; no resident
+// login, wallet, AI requests, or changes to shared state.
+const {chromium}=require(process.env.PLAYWRIGHT_CORE||'playwright-core')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const url=process.env.DIARY_SMOKE_URL||'https://diary.rivebase.com/'
+const shots=process.env.DIARY_SMOKE_SHOTS||'iphone-smoke'
+const iphoneUA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'
+async function test(browser,mobile,viewport){
+ const ctx=await browser.newContext({viewport,hasTouch:mobile,isMobile:mobile,userAgent:mobile?iphoneUA:undefined,deviceScaleFactor:mobile?2:1,serviceWorkers:'block'})
+ const page=await ctx.newPage(),name=mobile?'iphone':'desktop',errors=[]
+ page.on('pageerror',e=>errors.push(String(e.message)))
+ await page.addInitScript(mobile=>{if(mobile)Object.defineProperty(navigator,'platform',{value:'iPhone'})},mobile)
+ const u=new URL(url);u.searchParams.set('mode','local');u.searchParams.set('smoke',String(Date.now()))
+ try{
+  await page.goto(u.href,{waitUntil:'domcontentloaded',timeout:90000})
+  await page.waitForFunction(()=>typeof mobileHUD!=='undefined'&&!!document.querySelector('#mapZoom')&&typeof document.querySelector('#view')?.onpointerup==='function',null,{timeout:90000})
+  assert.equal(await page.evaluate(()=>mobileHUD),mobile)
+  assert.equal(await page.evaluate(()=>desktopHUD),true)
+  assert.equal(await page.locator('body').getAttribute('data-device'),mobile?'iphone':null)
+  assert.deepEqual(await page.locator('#mapZoom [data-zoom-level]').evaluateAll(els=>els.map(e=>Number(e.dataset.zoomLevel))),[4,3,2])
+  for(const level of [3,2,4,3]){
+   const stop=page.locator('#mapZoom [data-zoom-level="'+level+'"]')
+   if(mobile)await stop.tap();else await stop.click()
+   await page.waitForFunction(level=>document.querySelector('#mapZoom [data-zoom-level="'+level+'"]').getAttribute('aria-pressed')==='true',level)
+  }
+  if(mobile){
+   const before=await page.evaluate(()=>camera.pos.slice())
+   const session=await ctx.newCDPSession(page),x=Math.round(viewport.width*.55),y=Math.round(viewport.height*.58)
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]})
+   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-45,y:y-35,id:1}]})
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   await page.waitForFunction(before=>camera.pos.some((n,i)=>Math.abs(n-before[i])>0.01),before,{timeout:5000})
+   const checks=await page.evaluate(()=>[...document.querySelectorAll('#hudIdentity,#hudTime,#mapZoom,#places,#zoom')].filter(e=>e.getBoundingClientRect().width&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect();return [e.id,r.left,r.top,r.right,r.bottom,innerWidth,innerHeight]}))
+   for(const [id,l,t,r,b,w,h] of checks)assert(l>=-1&&t>=-1&&r<=w+1&&b<=h+1,id+' outside viewport')
+  }else{
+   await page.mouse.move(viewport.width/2,viewport.height/2)
+   await page.mouse.wheel(0,-100)
+   await page.waitForFunction(()=>document.querySelector('#mapZoom [data-zoom-level="4"]').getAttribute('aria-pressed')==='true')
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS production '+name+' '+viewport.width+'x'+viewport.height+' — admitted, 3 levels, '+(mobile?'touch pan and viewport':'mouse wheel')+' verified')
+ }finally{
+  fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:path.join(shots,name+'-'+viewport.width+'.png')}).catch(()=>{});await ctx.close()
+ }
+}
+;(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});try{await test(browser,false,{width:1440,height:900});await test(browser,true,{width:390,height:844});await test(browser,true,{width:320,height:568});await test(browser,true,{width:667,height:375})}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})

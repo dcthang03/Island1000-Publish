@@ -1,9 +1,10 @@
-// DEVICE-01. Product policy only. No DOM, storage, screen dimensions or network.
+// DEVICE-02: open an explicit iPhone client; other handhelds keep the existing policy. No DOM, storage, screen dimensions or network.
 ;(()=>{
  'use strict'
  const handheld=/android|iphone|ipad|ipod|windows phone|windows ce|iemobile|webos|blackberry|bb10|kindle|silk\/|playbook|opera mini|opera mobi|mobile|tablet|fennec|symbian|kaios|harmonyos|openharmony|touchpad|palm os|nintendo|playstation|xbox|smart-tv|smarttv|tizen|visionos/i
  function classify({ua='',platform='',os='',mobile=false,touch=0,coarse=false,hoverless=false,fine=false,hover=false,forms=[]}={}){
   const device=[ua,platform,os].join(' ')
+  if(/\biphone\b/i.test(device)&&! /ipad|ipod|android/i.test(device)&&!forms?.some?.(x=>/tablet|watch/i.test(x)))return 'iphone'
   if(mobile||handheld.test(device)||/^(ios|ipados)$/i.test(os)||
     Array.isArray(forms)&&forms.some(value=>/^(mobile|tablet|watch|automotive|xr|eink)$/i.test(value)))return 'mobile'
   const mac=/macintosh|macintel|mac os x|macos|macppc/i.test(device)
@@ -24,7 +25,7 @@
    touch:nav.maxTouchPoints,coarse:match('(pointer: coarse)'),hoverless:match('(hover: none)'),
    fine:match('(any-pointer: fine)'),hover:match('(any-hover: hover)'),forms:hints?.formFactors}
  }
- const allows=s=>['windows','mac','linux'].includes(classify(s))
+ const allows=s=>['windows','mac','linux','iphone'].includes(classify(s))
  async function admit(nav,match){
   const input=signals(nav,match)
   if(!allows(input))return false

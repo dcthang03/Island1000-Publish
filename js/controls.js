@@ -12,6 +12,11 @@ function discreteWheelZoom(stepZoom,blocked,now=()=>performance.now()){
   stepZoom(next)
  }
 }
+// Pinch thresholds advance whole zoom stops, never fractional scale.
+function pinchZoomDirection(distance,baseline){
+ if(!(baseline>0)||!(distance>0))return 0
+ return distance/baseline>=1.22?1:distance/baseline<=1/1.22?-1:0
+}
 function mapControls(){
  const releaseFollow=()=>{if(syncNightCamera())return;npcSystem?.control?.encounters?.manualCamera();npcSystem?.control?.link?.unfollow();npcSystem?.control?.camera.releaseFollow()}
  for(const el of $$('#places button')){
@@ -91,7 +96,8 @@ function mapControls(){
   window.addEventListener('blur',clearPointer)
   document.addEventListener('visibilitychange',clearPointer)
  }
- let start,drag=false,moving=false,offset,tapPlayer,tapSurface
+ let start,drag=false,moving=false,offset,tapPlayer,tapSurface,pinchBase=0
+ const tolerance=e=>mobileHUD&&e.pointerType==='touch'?10:4
  view.onpointerdown=e=>{
   if(e.pointerType==='mouse'&&e.button===2&&gameplay()){
    e.preventDefault()
@@ -124,6 +130,7 @@ function mapControls(){
    if(moving)offset=minus(draft.parcel.center,q)
   }else{moving=false;drag=true}
   fingers.set(e.pointerId,xy(e))
+  if(fingers.size===2)pinchBase=dist(...fingers.values())
  }
  const pointAt=pt=>{
   const picker=targets()
@@ -146,13 +153,16 @@ function mapControls(){
    return
   }
   const prev=fingers.get(e.pointerId)
-  if(dist(now,start)>4)drag=true
+  if(dist(now,start)>tolerance(e))drag=true
   if(drag){if(shared)mapMenu.close();releaseFollow()}
-  if(drag&&shared)thoughts.moving()
+  if(drag&&shared&&!mobileHUD)thoughts.moving()
   view.classList.toggle('drag',drag)
   if(fingers.size===2){
    const peer=[...fingers].find(([k])=>k!==e.pointerId)[1]
-   zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer),mid(prev,peer))
+   if(mobileHUD){
+    const distance=dist(now,peer),direction=pinchZoomDirection(distance,pinchBase)
+    if(direction){pinchBase=distance;stepZoom(direction)}
+   }else zoomBy(dist(now,peer)/Math.max(1,dist(prev,peer)),mid(now,peer),mid(prev,peer))
   }else if(drag&&fingers.size===1){
    if(moving&&draft){draft.locked=true;moveDraft(plus(worldAt(now),offset))}
    else if(!syncNightCamera()&&nightCamera.canPan){
@@ -173,6 +183,7 @@ function mapControls(){
    return
   }
   if(!fingers.delete(e.pointerId))return
+  pinchBase=0
   if(!fingers.size){
    view.classList.remove('drag')
    if(!draft){
@@ -180,12 +191,29 @@ function mapControls(){
     else gameCursor()
    }
   }
-  if(dismiss){dismiss=false;return}
+  if(dismiss){
+   dismiss=false
+   if(mobileHUD&&e.pointerType==='touch'&&e.type==='pointerup'&&!drag&&dist(xy(e),start)<=tolerance(e)&&tapRevision===revision&&tapPlayer===activePlayer()&&gameplay()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
+    const target=mapTarget(xy(e));if(target.kind!=='ground'&&(!target.house||completed(target.house)))mapMenu.context(xy(e),target)
+   }
+   return
+  }
   // Discard a gesture spanning a change of owner, editor, dialog or sheet.
-  if(tapRevision===revision&&!drag&&e.button===0&&e.type==='pointerup'&&dist(xy(e),start)<=4&&tapPlayer===activePlayer()&&tapSurface===surface()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
+  if(tapRevision===revision&&!drag&&e.button===0&&e.type==='pointerup'&&dist(xy(e),start)<=tolerance(e)&&tapPlayer===activePlayer()&&tapSurface===surface()&&(!e.isTrusted||document.elementFromPoint(...xy(e))===view)){
    if(!$('#library').hidden)$('#library').hidden=true
    else if(draft)pin(worldAt(xy(e)))
-   else if(!visiting&&!$('dialog[open]'))hit(xy(e),e.pointerType==='mouse')
+   else if(!visiting&&!$('dialog[open]')){
+    const pt=xy(e)
+    if(mobileHUD&&e.pointerType==='touch'&&gameplay()){
+     const target=mapTarget(pt)
+     if(target.kind!=='ground'&&(!target.house||completed(target.house))){
+      if(target.kind!=='character'&&npcSystem?.control?.encounters?.guard())return
+      if(target.kind==='character'&&!npcSystem?.control?.ready)return
+      npcSystem?.control?.cancelPreview();mapMenu.context(pt,target);return
+     }
+    }
+    hit(pt,e.pointerType==='mouse')
+   }
   }
  }
  view.addEventListener('wheel',discreteWheelZoom(stepZoom,()=>!desktopHUD||!!(draft||visiting||right||fingers.size||$('dialog[open],#library:not([hidden]),#resident:not([hidden]),#portInvite:not([hidden])'))),{passive:false})

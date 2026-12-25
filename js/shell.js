@@ -2,7 +2,8 @@ const lab=document.body.classList.contains('blueprint-preview')
 const growth=document.body.classList.contains('growth-preview')
 const page=document.body.className
 document.body.classList.toggle('simple-glass',navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2)
-const pixelScale=Math.min(2,devicePixelRatio)
+// iPhone retains sharp sprites without rendering a full 3x framebuffer.
+const pixelScale=Math.min(document.body.dataset.device==='iphone'?1.5:2,devicePixelRatio)
 Object.assign(icons,{
  pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0m-4 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
  sprout:'M12 21v-7C12 8 6 8 3 8c0 5 2 8 9 8m0-3c0-8 5-9 10-9-1 7-4 9-10 9',

@@ -8,8 +8,9 @@ class NightCameraLock{
  phase=null
  level=3
  suspended=false
+ touchPan=false
  get period(){return this.phase==='NIGHT'?'night':'day'}
- get locked(){return !!this.actor&&!this.suspended&&this.config.lock&&this.config[this.period+'Lock']}
+ get locked(){return !!this.actor&&!this.suspended&&this.config.lock&&this.config[this.period+'Lock']&&!(this.touchPan&&this.period==='day'&&this.config.manualPan)}
  get min(){return Math.max(2,this.actor?this.config[this.period+'Min']:2)}
  get max(){return Math.max(this.min,this.actor?this.config[this.period+'Max']:4)}
  get canPan(){return !this.locked&&(!this.actor||this.config.manualPan)}

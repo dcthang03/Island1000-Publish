@@ -158,7 +158,7 @@ const mapMenu=(()=>{
   // Capture the world coordinate before the ring is fitted or the camera moves.
   const goal=!target&&v.cursor(pt)==='move'?[...worldAt(pt)]:null
   const runner=action('Chạy','run',()=>v.runTo(target,goal),ring)
-  runner.caption.remove()
+  if(!mobileHUD)runner.caption.remove()
   position(runner.b,4)
   bind(runner.b)
   const talk=action('Nói chuyện','talk',()=>{
@@ -166,13 +166,13 @@ const mapMenu=(()=>{
    if(target.npcId)v.chat.start(target)
    else v.encounters.invite(target,ticket)
   },ring)
-  talk.caption.remove()
+  if(!mobileHUD)talk.caption.remove()
   const bubble=talk.b
   bubble.classList.add('miTalk')
   position(bubble,0)
   bind(bubble)
   function fixed(label,icon,slot,run,enabled){
-   const a=action(label,icon,run,ring);a.caption.remove()
+   const a=action(label,icon,run,ring);if(!mobileHUD)a.caption.remove()
    a.b.setAttribute('aria-label',islandLocale.text(label));a.b.disabled=!enabled
    position(a.b,slot);bind(a.b);return a.b
   }
@@ -211,7 +211,7 @@ const mapMenu=(()=>{
    for(const prior of ring.querySelectorAll('[data-slot]'))if(!['0','1','2','4'].includes(prior.dataset.slot))prior.remove()
    if(wave){
     const a=action('Vẫy tay','greet',()=>v.actions.invoke(v,wave.actionKey,catalog,target),ring)
-    a.caption.remove();a.b.setAttribute('aria-label',islandLocale.text('Vẫy tay'));position(a.b,7);bind(a.b);buttons.push({b:a.b,item:wave})
+    if(!mobileHUD)a.caption.remove();a.b.setAttribute('aria-label',islandLocale.text('Vẫy tay'));position(a.b,7);bind(a.b);buttons.push({b:a.b,item:wave})
    }else fixed('Vẫy tay','greet',7,()=>{},false)
    for(let i=1;i<=perPage;i++){
     const item=options[page*perPage+i-1]
@@ -223,7 +223,7 @@ const mapMenu=(()=>{
     }
     const {b,caption}=action(item.displayName,item.icon==='wave'?'greet':item.icon,
      ()=>v.actions.invoke(v,item.actionKey,catalog,target),ring)
-    caption.remove()
+    if(!mobileHUD)caption.remove()
     b.setAttribute('aria-label',item.displayName)
     bind(b)
     buttons.push({b,item})
@@ -289,7 +289,7 @@ const mapMenu=(()=>{
   const face=make(core,'div','miAvatar');glyph(face,'home')
   face.title=nameOf(e);face.setAttribute('aria-label',nameOf(e))
   function at(label,icon,slot,run,enabled=true){
-   const a=action(label,icon,run,ring);a.caption.remove()
+   const a=action(label,icon,run,ring);if(!mobileHUD)a.caption.remove()
    const b=a.b;wheelPosition(b,slot)
    b.setAttribute('aria-label',islandLocale.text(label));b.title=islandLocale.text(label);b.disabled=!enabled
    b.onpointerenter=b.onfocus=()=>tip.textContent=b.title
@@ -340,6 +340,7 @@ const mapMenu=(()=>{
  }
  function fit(){
   if(!current)return
+  if(mobileHUD){panel.style.left='';panel.style.top='';return}
   const [x,y]=current.pt,w=panel.offsetWidth,h=panel.offsetHeight
   const wheel=panel.classList.contains('miWheel')
   const left=wheel?x-w/2:x+w+22<=innerWidth?x+13:x-w-13
@@ -404,6 +405,12 @@ const mapMenu=(()=>{
   }else if(target.house)house(v,target.house)
   else if(buildings.has(target.kind))buildings.get(target.kind).show(v,target)
   else wheel(v,null)
+  if(mobileHUD){
+   const head=make(panel,'div','miTouchHead')
+   make(head,'strong','',a?.displayName||(target.house?nameOf(target.house):islandLocale.text('Hành động')))
+   const closeButton=make(head,'button','miTouchClose','×');closeButton.type='button';closeButton.setAttribute('aria-label',islandLocale.text('Đóng'));closeButton.onclick=()=>close(true)
+   panel.prepend(head)
+  }
   observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
   fit()
  }

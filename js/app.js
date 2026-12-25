@@ -64,6 +64,7 @@ function IslandConnectionHUD(){
 }
 if(desktopHUD){
  document.body.classList.add('hudPC')
+ if(mobileHUD)document.body.classList.add('hudTouch')
  // Đồng hồ căn giữa theo viewport, tách nút ngôn ngữ.
  $('header').insertAdjacentHTML('beforeend','<div id="hudTime"><div id="gameClock" hidden></div></div>')
  bindClockHUD()
