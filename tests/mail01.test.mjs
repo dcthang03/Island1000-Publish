@@ -21,9 +21,10 @@ function setup(){
  const root=new Node('body'),energy=new Node('div'),hud=new Node('div')
  root.append(energy);root.append(hud)
  let record={membership_id:home,house_id:home}
- const ctx={shared:true,identity:{current:()=>({phase:record?'ready':'visitor',record})},islandLocale:{lang:'vi',locale:'vi'},npcSystem:{control:{actor:{id:'me'}}},document:{hidden:false,body:root,createElement:t=>new Node(t),querySelector:s=>s.startsWith('.spiritEnergy')?energy:hud},setInterval:()=>1,clearInterval(){},Date,crypto:{randomUUID:()=>other},islandData:{mail:async(action,member,args)=>{calls.push({action,member,args});if(action==='resolve')return {name:'Cư dân thử',recipient:person,house:other,self:false};if(action==='send')return {id:other};return {unread:2,letters:[]}}}}
+ const house={remote:{id:other}};let near=true
+ const ctx={shared:true,entries:[house],buildingInteractions:{near:e=>e===house&&near},notice:()=>{},identity:{current:()=>({phase:record?'ready':'visitor',record})},islandLocale:{lang:'vi',locale:'vi'},npcSystem:{control:{actor:{id:'me'}}},document:{hidden:false,body:root,createElement:t=>new Node(t),querySelector:s=>s.startsWith('.spiritEnergy')?energy:hud},setInterval:()=>1,clearInterval(){},Date,crypto:{randomUUID:()=>other},islandData:{mail:async(action,member,args)=>{calls.push({action,member,args});if(action==='resolve')return {name:'Cư dân thử',recipient:person,house:other,self:false};if(action==='send')return {id:other};return {unread:2,letters:[]}}}}
  vm.runInNewContext(source,ctx)
- return {api:ctx.islandMailbox,root,energy,calls,logout:()=>record=null}
+ return {api:ctx.islandMailbox,root,energy,calls,logout:()=>record=null,far:()=>near=false}
 }
 test('MAIL-01: one mailbox under energy, house and CAR route to authenticated RPC',async()=>{
  const {api,root,energy,calls}=setup();api.sync()
@@ -51,13 +52,45 @@ test('MAIL-01: logout removes mailbox and clears private dialog',async()=>{
 })
 test('INTERACT-02: reserved slots and shared source versioning',()=>{
  const menu=read('js/context-menu.js')
- assert.match(menu,/slots=12/)
- assert.match(menu,/position\(runner\.b,6\)/)
+ assert.match(menu,/slots=8,scale=1\.07/)
+ assert.match(menu,/position\(runner\.b,4\)/)
  assert.match(menu,/position\(bubble,0\)/)
  assert.match(menu,/fixed\('Xem tường','book',1/)
- assert.match(menu,/fixed\('Gửi thư','mail',3/)
- assert.match(menu,/position\(a\.b,11\)/)
+ assert.match(menu,/fixed\('Gửi thư','mail',2/)
+ assert.match(menu,/position\(a\.b,7\)/)
  assert.match(menu,/at\('Xem tường','book',1/)
- assert.match(menu,/at\('Gửi thư','mail',3/)
+ assert.match(menu,/at\('Gửi thư','mail',2/)
+ assert.match(menu,/for\(const slot of \[3,5,6\]\)vacant/)
+ assert.doesNotMatch(menu,/Ghé thăm/)
  assert.match(read('index.html'),/js\/mailbox\.js\?v=[a-f0-9]{16}/)
+})
+
+test('INTERACT-02: house actions need an active outdoor player within 12 m of the door',()=>{
+ const e={parcel:{parcelId:'P001'}},calls=[],ctx={shared:true,community:{ownerName:()=>''},entries:[e],completed:()=>true,npcSystem:{},draft:false,visiting:false,$:()=>null,select:()=>calls.push('wall'),notice:()=>calls.push('blocked'),islandLocale:{lang:'vi'}}
+ vm.createContext(ctx)
+ vm.runInContext(read('js/building-interactions.js')+';globalThis.interactions=buildingInteractions',ctx)
+ const api=ctx.interactions
+ const view={player:{position:[12.01,0]},link:{outdoors:true},navigation:{door:()=>[0,0]}}
+ ctx.npcSystem.control=view
+ assert.equal(api.near(e),false)
+ const action=api.describe(e).actions.find(x=>x.id==='VIEW_WALL')
+ api.run(e,action);assert.deepEqual(calls,['blocked'])
+ view.player.position=[12,0];assert.equal(api.near(e),true)
+ api.run(e,action);assert.deepEqual(calls,['blocked','wall'])
+ view.player.position=[8,9];assert.equal(api.near(e),false)
+ view.player.position=[0,0];view.link.outdoors=false;assert.equal(api.near(e),false)
+ view.link.outdoors=true;view.player=null;assert.equal(api.near(e),false)
+ assert.ok(!api.describe(e).actions.some(x=>x.id==='VISIT'))
+})
+test('MAIL-01: distant house cannot open composer or submit after leaving range; street mail stays available',async()=>{
+ const {api,root,calls,far}=setup();api.sync()
+ const to=api.house({remote:{id:other}})
+ await api.compose(to)
+ const d=root.children.find(x=>x.id==='residentMailDialog')
+ const form=d.children[1].children.find(x=>x.tag==='form')
+ form.children.find(x=>x.tag==='textarea').value='test'
+ far();await form.onsubmit({preventDefault(){}})
+ assert.equal(calls.filter(x=>x.action==='send').length,0)
+ d.close();await api.compose(to);assert.equal(d.open,false)
+ await api.compose(api.actor({instanceId:person}));assert.equal(d.open,true)
 })
