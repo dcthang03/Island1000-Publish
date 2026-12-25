@@ -510,7 +510,8 @@ body:not(.hudPC) #mpLatency::before{content:'Ping '}
 /* SPIRIT-AI-01I. Both HUD and nameplate art stay in CSS pixels. */
 .hudPC #aiSpirit{
  display:flex;align-items:flex-start;position:fixed;pointer-events:none;z-index:11;
- left:max(20px,env(safe-area-inset-left));top:var(--spirit-top,100px)
+ left:max(4px,calc(max(20px,env(safe-area-inset-left)) + var(--personal-x,0px)));
+ top:max(4px,calc(var(--spirit-top,100px) + var(--personal-y,0px)))
 }
 #aiSpirit[hidden],#aiSpirit [hidden],.aiBottle[hidden],.aiBottle [hidden],#aiSpiritInfo[hidden],#aiSpiritInfo [hidden],
 body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
@@ -531,6 +532,11 @@ body:not(.hudPC) :is(#aiSpirit,#aiSpiritInfo,.aiMini){display:none!important}
 .aiBottle :is(span,b){position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
 .aiBottle span{bottom:calc(100% + 3px);color:#fff6e3;max-width:96px;text-overflow:ellipsis;overflow:hidden}
 .aiBottle b{top:calc(100% + 3px);font-variant-numeric:tabular-nums}
+#aiSpirit .aiBottle span{
+ bottom:auto;top:calc(100% + 4px);width:calc(100% + 8px);white-space:normal;
+ overflow-wrap:anywhere;font-size:11px;line-height:1.2
+}
+#aiSpirit .aiBottle:has(b:not([hidden])) span{top:calc(100% + 21px)}
 .hudPC button.aiMini,.hudPC button.aiMini:is(:hover,:active){
  position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);font-size:10px
 }
