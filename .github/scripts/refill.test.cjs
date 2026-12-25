@@ -85,6 +85,15 @@ async function run(){
   await update(100,'10.00000000')
   assert.ok(await page.locator('#aiSpirit button').isDisabled())
   await launch();assert.ok(await full.isDisabled()&&await pay.isDisabled())
+  await page.evaluate(()=>{
+   aiTest.pct=0
+   aiTest.sale={...aiTest.sale,level:'0',fullNow:true,pending:true,price:null}
+   aiTest.change({new:{revision:++aiTest.revision}})
+  })
+  await value('current','0%')
+  assert.match(await $('[role=status]').innerText(),/tạm giữ|on hold/)
+  assert.match(await page.locator('#aiSpirit small').textContent(),/tạm giữ|On hold/)
+  assert.ok(await full.isDisabled()&&await pay.isDisabled())
   await $('.rfHistory').click();await $('.rfList').waitFor()
   assert.ok(!/token|api|provider|ngân sách/i.test(await page.locator('#spiritRefill').innerText()))
   assert.equal(await page.evaluate(()=>aiTest.channels),1)

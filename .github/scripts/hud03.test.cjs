@@ -54,7 +54,7 @@ async function makePage(browser,context,resident=zoomOnly){
     db.rpc=(name,...args)=>name!=='spirit_ai_snapshot'?rpc(name,...args):{abortSignal:async()=>{
      ai.reads++
      return {data:{revision:ai.revision,visual:{refill:true},npcs:{},sale:ai.sale,
-      personal:{id:ai.id,pct:ai.pct,status:ai.pct==null?'Not Configured':'Active'}}}
+      personal:{id:ai.id,pct:ai.pct,status:ai.pct==null?'Not Configured':ai.pct===0?'Exhausted':'Active'}}}
     }}
     db.channel=(name,...args)=>!name.startsWith('ai-spirit-')?channel(name,...args):{
      mocked:true,on(_,__,fn){ai.change=fn;return this},subscribe(fn){ai.channels++;fn('SUBSCRIBED')}

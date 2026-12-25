@@ -1,7 +1,7 @@
 import {mountVessel} from './vessel.js?v=f173c600fb29759e'
 import {watchSpirit} from './ai-live.js?v=46b59240862009a5'
 
-import {refillPanel} from './refill.js?v=6ead6e60335db915'
+import {refillPanel} from './refill.js?v=0893ed248c863486'
 // The session owns one personal meter and subscription, independent of NPC focus.
 export function aiSpirit(session){
  const {signal}=session.life
@@ -19,7 +19,7 @@ export function aiSpirit(session){
  document.body.append(hud)
  signal.addEventListener('abort',()=>hud.remove(),{once:true})
  const tint='#ffcf28'
- let render,row
+ let render,row,pending=false
  body.addEventListener('pointerenter',()=>render?.hover(true),{signal})
  body.addEventListener('pointerleave',()=>render?.hover(false),{signal})
  function draw(){
@@ -27,7 +27,8 @@ export function aiSpirit(session){
   const level=(row?.pct??0)/100
   pct.textContent=row?.pct==null?'—':Number(row.pct.toFixed(1))+'%'
   const labels={'Not Configured':'Chưa cấu hình',Locked:'Đã khóa',Exhausted:'Đã hết',Connecting:'Đang kết nối'}
-  state.textContent=status==='Active'?'':islandLocale.lang==='en'?status:labels[status]??status
+  state.textContent=pending&&status==='Exhausted'?(islandLocale.lang==='en'?'On hold':'Đang tạm giữ'):
+   status==='Active'?'':islandLocale.lang==='en'?status:labels[status]??status
   hud.style.setProperty('--fill',level*100+'%')
   body.setAttribute('aria-label',[name.textContent,pct.textContent,state.textContent,'Refill'].filter(Boolean).join(' · '))
   render?.level(level)
@@ -45,8 +46,9 @@ export function aiSpirit(session){
   if(next.personal.id!==session.member)return
   if(row&&row.refilled!==next.personal.refilled)void islandWallet.refresh()
   row=next.personal
+  pending=!!next.sale?.pending
   refill.hidden=next.visual?.refill===false
-  refill.disabled=!next.sale||!!next.sale.fullNow
+  refill.disabled=!next.sale||(!pending&&!!next.sale.fullNow)
   panel.update(next)
   draw()
  },s=>{

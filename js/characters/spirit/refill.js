@@ -46,7 +46,7 @@ export function refillPanel(session,refresh){
   unconfigured:t('Bình Spirit chưa được cấu hình.','Your Spirit vessel is not configured.'),
   disabled:t('Thanh toán đang tạm khóa.','Payments are currently disabled.'),
   locked:t('Bình Spirit đang khóa.','Your vessel is locked.'),
-  pending:t('Đang xử lý lượt sử dụng Spirit. Vui lòng đợi.','A Spirit usage is still being settled. Please wait.'),
+  pending:t('Một phần Spirit đang được tạm giữ. Bạn có thể nạp sau khi đối soát.','Spirit is on hold. Please wait for settlement before refilling.'),
   full:t('Bình đã đầy.','Your vessel is full.'),
   insufficient:t('Số dư USD không đủ. Hãy chọn số tiền nhỏ hơn.','Insufficient USD. Please choose a smaller amount.'),
   limit_exceeded:t('Vượt giới hạn dịch vụ. Hãy chọn số tiền nhỏ hơn.','Service limit reached. Choose a smaller amount.'),
@@ -93,8 +93,10 @@ export function refillPanel(session,refresh){
   if(receipt)return render(receipt.quote,'',t('Đã nạp thành công · ','Refill successful · ')+receipt.id)
   const s=snapshot?.sale
   if(mode&&(!s?.[mode]||!s.price)){mode='';usd.value=percent.value=''}
-  const issue=snapshot?.personal.status==='Locked'?'locked':s?.fullNow?'full':!s?.configured?'unconfigured':
-   s.pending?'pending':!s.price||!s.usd&&!s.percent&&!s.full?'unavailable':null
+  // The booked balance can be full while reservations leave 0% available.
+  // Match the server's precedence so a hold is never labelled as a full vessel.
+  const issue=snapshot?.personal.status==='Locked'?'locked':!s?.configured?'unconfigured':
+   s.pending?'pending':s.fullNow?'full':!s.price||!s.usd&&!s.percent&&!s.full?'unavailable':null
   if(issue)return render(null,issue)
   if(!mode)return render(null,s.enabled?'':'disabled')
   const value=mode==='full'?'':fields[mode].value.trim().replace(',','.')
