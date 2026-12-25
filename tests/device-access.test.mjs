@@ -13,13 +13,15 @@ test('DEVICE-01A · desktop, hybrid and tiny windows never require viewport chec
  }
 })
 test('DEVICE-01A · phones, tablets, iPad desktop and conflicting hints',()=>{
- for(const device of [{ua:'iPhone'},{ua:'Android 13; Pixel 7 Mobile'},{ua:'Android 14; SM-X810'},{platform:'iPad'},
+ for(const device of [{ua:'Android 13; Pixel 7 Mobile'},{ua:'Android 14; SM-X810'},{platform:'iPad'},
   {ua:'Windows Phone 10'},{ua:'Kindle Fire Silk/2'},{ua:'BlackBerry'}, {...windows,mobile:true},
   {...mac,...touch,fine:true,hover:true},{...linux,os:'Android',mobile:false},{...linux,...touch},
   {...windows,forms:['Tablet']},{ua:'KaiOS'},{}]){
   assert.equal(allows(device),false,JSON.stringify(device))
  }
  assert.equal(classify({...mac,touch:5}),'ipad')
+ assert.equal(classify({ua:'iPhone',mobile:true}),'iphone')
+ assert.equal(allows({ua:'iPhone',platform:'iPhone',mobile:true}),true)
  const nav={userAgent:linux.ua,platform:linux.platform,maxTouchPoints:5,userAgentData:{mobile:false,platform:'Android'}}
  assert.equal(allows(signals(nav,()=>false)),false)
 })

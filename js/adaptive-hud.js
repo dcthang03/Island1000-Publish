@@ -163,6 +163,22 @@
 
  function start(){
   if(!body.classList.contains('hudPC'))return life.abort()
+  if(body.dataset.device==='iphone'){
+   // Mobile has its own explicit compact docks; don't let the desktop collision
+   // policy hide every control. Expanded slots use one safe-area sheet at a time.
+   body.dataset.hudMode=full
+   layoutNow=()=>{
+    const vv=window.visualViewport,w=vv?.width||innerWidth,h=vv?.height||innerHeight
+    for(const slot of slots){
+     const width=Math.min(slot.maxWidth,w-24),height=Math.min(slot.maxHeight,h*.58)
+     slot.rect=width>=Math.min(slot.minWidth,w-24)&&height>=slot.minHeight?{width,height}:null
+     if(!slot.rect){if(active===slot)closeAll();continue}
+     slot.panel.setAttribute('data-hud-slot','mobile')
+     slot.panel.style.width=width+'px';slot.panel.style.maxHeight=height+'px'
+    }
+   }
+   addEventListener('resize',layoutNow,{signal});window.visualViewport?.addEventListener('resize',layoutNow,{signal});layoutNow();return
+  }
   const stage=document.querySelector('#stage')
   // Multiple rectangles per dock: don't count internal gaps or fill empty space
   // between the pieces. Each remaining panel is independent, including dialogs.

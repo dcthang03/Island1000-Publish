@@ -13,7 +13,7 @@ function setup(){
  let phase='DAY',free=0
  const actor={position:[20,30],renderPosition:[20,30],height:2,visualScale:1}
  const v={ready:true,link:{online:true,unfollow:()=>{}},actor,camera:{free:()=>free++},encounters:{manualCamera:()=>{}}}
- const context={desktopHUD:true,npcSystem:{control:v},islandClock:{read:()=>({light:phase?{phase}:null})},camera:{pos:[0,0],scale:4},cameraSlide:null,zoomLevels:[4,6.472,10.472,16.944],cameraZoom:{overview:()=>2},zoomDuration:450,boundedCamera:(pos,scale)=>({pos,scale}),project:p=>p,mapViewport:{w:1000,h:600},performance:{now:()=>0},invalidate:()=>{},islandLocale:{lang:'vi'},$:s=>nodes[s],$$:s=>s==='#places button'?places:stops}
+ const context={desktopHUD:true,mobileHUD:false,npcSystem:{control:v},islandClock:{read:()=>({light:phase?{phase}:null})},camera:{pos:[0,0],scale:4},cameraSlide:null,zoomLevels:[4,6.472,10.472,16.944],cameraZoom:{overview:()=>2},zoomDuration:450,boundedCamera:(pos,scale)=>({pos,scale}),project:p=>p,mapViewport:{w:1000,h:600},performance:{now:()=>0},invalidate:()=>{},islandLocale:{lang:'vi'},$:s=>nodes[s],$$:s=>s==='#places button'?places:stops}
  vm.createContext(context)
  vm.runInContext(read('js/night-camera.js')+'\nconst nightCamera=new NightCameraLock();\n'+part+'\n;globalThis.api={syncNightCamera,applyNightCamera,setCamera,zoomBy,zoomToLevel,nextZoomLevel,syncCameraHUD,slideCamera};globalThis.lock=nightCamera',context)
  return {api:context.api,lock:context.lock,camera:context.camera,phase:p=>phase=p,actor,v,stops,places,nodes,free:()=>free,context}

@@ -2,7 +2,9 @@
 const renderer=new VillageRenderer()
 let npcSystem=null
 const guide=$('#guide'),g=guide.getContext('2d')
-const desktopHUD=page==='index'&&matchMedia('(any-pointer: fine)').matches
+const mobileHUD=page==='index'&&document.body.dataset.device==='iphone'
+// Same network, permission, chat, clock and economy features. Only the input/layout differs.
+const desktopHUD=page==='index'&&(mobileHUD||matchMedia('(any-pointer: fine)').matches)
 const maxCameraZoom=44
 // Keep the original 400% view as the new HUD baseline at every resolution.
 const baseCameraScale=4
@@ -10,6 +12,7 @@ const phi=(1+Math.sqrt(5))/2
 const zoomLevels=Array.from({length:4},(_,index)=>baseCameraScale*Math.pow(phi,index))
 const zoomDuration=450
 const nightCamera=new NightCameraLock()
+nightCamera.touchPan=mobileHUD
 function cameraLimit(){
  // 4K needs more than 44 pixels per projected unit for the highest stop. Pan still uses the terrain bounds.
  return desktopHUD?Math.max(maxCameraZoom,cameraZoom.overview()*zoomLevels.at(-1)):maxCameraZoom
@@ -160,7 +163,8 @@ function minZoom(){
  return Math.max((w+2)/terrainRect.w,(h+2)/terrainRect.h)
 }
 function boundedCamera(pos,zoom){
- const scale=clamp(zoom,minZoom(),cameraLimit())
+ const touch=mobileHUD&&!(typeof visiting!=='undefined'&&visiting)&&!(typeof draft!=='undefined'&&draft)
+ const scale=touch?clamp(zoom,zoomLevels[nightCamera.min-1]*cameraZoom.overview(),zoomLevels[nightCamera.max-1]*cameraZoom.overview()):clamp(zoom,minZoom(),cameraLimit())
  const {x,y,w,h}=terrainRect
  const dx=Math.max(0,(w-(mapViewport.w+2)/scale)/2)
  const dy=Math.max(0,(h-(mapViewport.h+2)/scale)/2)
@@ -251,6 +255,7 @@ function zoomToLevel(level){
  if(level<nightCamera.min||level>nightCamera.max)return
  if(!zoomLevels[level-1]||cameraSlide?.level===level||!cameraSlide&&zoomLevelAt(camera.scale)===level)return
  const pos=camera.pos.slice()
+ if(mobileHUD){nightCamera.setLevel(level);setCamera(pos,zoomLevels[level-1]*cameraZoom.overview());syncCameraHUD();return}
  if(!slideCamera(()=>({pos,scale:zoomLevels[level-1]*cameraZoom.overview()}),null,zoomDuration))return
  nightCamera.setLevel(level)
  cameraSlide.level=level
